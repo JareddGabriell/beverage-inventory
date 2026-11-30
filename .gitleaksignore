@@ -7,5 +7,15 @@
 # in each of them. History cannot be rewritten, so the findings stay here.
 # The current infra/.env.example leaves POSTGRES_PASSWORD empty, so a scan of
 # the working tree, or of a clone without history, finds nothing in it.
+#
+# Who needs this file: the CI secret-scan job, which scans the whole history on
+# every run and fails on these two findings without it. The pre-push hook scans
+# only the pushed commits, which never include these two (they are in main), so
+# it does not need the file today, but it reads it with the same flags.
+#
+# LANDMINE: Betterleaks 1.x loads .gitleaksignore from the scanned directory
+# even when --gitleaks-ignore-path points somewhere else. To check whether an
+# entry is still needed, delete this file in a throwaway clone and scan there;
+# pointing the flag at an empty folder in this checkout still applies it.
 29bef4fad17616e7b001a9b6232579ab63766467:infra/.env.example:generic-password:4
 626b4b82bc9fae5cc714042bd462ed8a5324a5e6:infra/.env.example:generic-password:4

@@ -5,9 +5,10 @@
 #   2. commit subjects, AI attribution and emoji in the pushed commit messages
 #   3. emoji in every tracked file
 #   4. Betterleaks secret scan of the pushed commits, when Betterleaks 1.x is
-#      installed (the CI secret-scan job runs it on every PR). It reads .gitleaks.toml
-#      and .gitleaksignore, passed explicitly because Betterleaks does not
-#      auto-load them.
+#      installed (the CI secret-scan job runs it on every PR). It reads
+#      .gitleaks.toml, passed explicitly because Betterleaks does not
+#      auto-load it, and .gitleaksignore, which Betterleaks also loads on its
+#      own from the scanned directory (see the LANDMINE in that file).
 #
 # LANDMINE: the scan uses the Betterleaks 1.x CLI (--log-opts,
 # --gitleaks-ignore-path). Betterleaks 2 removes --log-opts and .gitleaksignore,

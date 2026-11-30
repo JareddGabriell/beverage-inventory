@@ -20,6 +20,14 @@ on:
 permissions:
   contents: read
 
+env:
+  # ShellCheck is shared by the shellcheck job and by actionlint, which runs it
+  # on the run: scripts of the workflows.
+  # LANDMINE: bump version and checksum together, from the release page
+  # of koalaman/shellcheck. Keep it in step with the version developers run.
+  SHELLCHECK_VERSION: v0.11.0
+  SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   # Cancel superseded PR runs; let every run on main finish.
@@ -151,11 +159,6 @@ jobs:
     name: shellcheck
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    env:
-      # LANDMINE: bump version and checksum together, from the release page
-      # of koalaman/shellcheck. Keep it in step with the version developers run.
-      SHELLCHECK_VERSION: v0.11.0
-      SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,6 +188,53 @@ jobs:
           printf '  %s\n' "${scripts[@]}"
           shellcheck "${scripts[@]}"
 
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      # LANDMINE: bump version and checksum together, from
+      # actionlint_<version>_checksums.txt of the rhysd/actionlint release.
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pinned ShellCheck, not the one in the runner image, so the run:
+      # scripts are checked by the same version as the hook scripts.
+      - name: Install ShellCheck
+        run: |
+          archive="shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/${archive}"
+          echo "${SHELLCHECK_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          tar -xJf "${RUNNER_TEMP}/${archive}" -C "$RUNNER_TEMP"
+          echo "${RUNNER_TEMP}/shellcheck-${SHELLCHECK_VERSION}" >> "$GITHUB_PATH"
+      - name: Install actionlint
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/actionlint"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/actionlint" actionlint
+          echo "${RUNNER_TEMP}/actionlint" >> "$GITHUB_PATH"
+      # With no file arguments, actionlint checks every *.yml and *.yaml file
+      # in .github/workflows/, so new workflows are covered without editing
+      # this job.
+      # LANDMINE: actionlint silently disables its shellcheck rule when it
+      # cannot run the binary. The assignment below fails the step first
+      # (run: uses bash -e) if the pinned ShellCheck is not on PATH.
+      - name: Run actionlint
+        run: |
+          sc=$(command -v shellcheck)
+          actionlint -version
+          "$sc" --version
+          printf 'Checking:\n'
+          git ls-files -- '.github/workflows/*.yml' '.github/workflows/*.yaml' | sed 's/^/  /'
+          actionlint -no-color -shellcheck "$sc"
+
   secret-scan:
     name: secret-scan
     runs-on: ubuntu-24.04
@@ -210,7 +260,9 @@ jobs:
           tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/betterleaks" betterleaks
           echo "${RUNNER_TEMP}/betterleaks" >> "$GITHUB_PATH"
       # Same flags and files as .githooks/pre-push. Without --log-opts it scans
-      # the whole history of the checkout, not only the pushed range.
+      # the whole history of the checkout, not only the pushed range. The whole
+      # history includes the two old findings listed in .gitleaksignore, so
+      # this job fails without that file.
       - name: Scan the git history
         run: |
           betterleaks version

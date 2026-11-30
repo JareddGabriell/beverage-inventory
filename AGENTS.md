@@ -78,7 +78,8 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | No emoji in tracked files and file names | `[gate]` | pre-push hook and CI `policy`: `no-emoji.sh --tracked` |
 | The check scripts and Claude Code hooks pass their own tests | `[gate]` | pre-push hook and CI `policy`: `.githooks/run-tests.sh` |
 | Shell scripts in `.githooks/` and `.claude/hooks/` pass ShellCheck | `[gate]` | CI `shellcheck` job, ShellCheck 0.11.0 pinned by checksum, settings in `.shellcheckrc`. Every tracked `*.sh` file or file with a shell shebang under those folders is checked |
-| No secrets in the repository | `[gate]` | CI `secret-scan` job: Betterleaks 1.10.1 pinned by checksum, whole history, with `.gitleaks.toml` and `.gitleaksignore`. pre-push runs it on the pushed commits only when Betterleaks 1.x is installed |
+| GitHub Actions workflows pass actionlint | `[gate]` | CI `actionlint` job, actionlint 1.7.12 pinned by checksum, on every `*.yml` and `*.yaml` file in `.github/workflows/`, with the pinned ShellCheck on the `run:` scripts |
+| No secrets in the repository | `[gate]` | CI `secret-scan` job: Betterleaks 1.10.1 pinned by checksum, whole history, with `.gitleaks.toml` and `.gitleaksignore` (the job fails without the ignore file; see `docs/ci.md`). pre-push runs it on the pushed commits only when Betterleaks 1.x is installed |
 | PR title follows the commit rules | `[gate]` | `pr-title` workflow: `commit-subject.sh --subject`, `no-emoji.sh` and `no-ai-coauthor.sh` on the title |
 | No AI attribution in PR bodies | `[gate]` | `pr-title` workflow: `no-ai-coauthor.sh` on the body. Claude Code PR attribution is disabled |
 | Server build and tests pass | `[gate]` | CI `server` job: `./gradlew build` on JDK 25. Runs on PRs that change `server/**` or `ci.yml`, and on every push to `main` |
