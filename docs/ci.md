@@ -51,30 +51,64 @@ LANDMINE: Betterleaks 1.x loads `.gitleaksignore` from the scanned directory eve
 
 ## Required checks
 
-CI reports on every PR, but a red check blocks the merge only when the `main` ruleset requires it. The checks to require are `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` and `pr-title`.
+CI reports on every PR, but a red check blocks the merge only when the `main` ruleset requires it. The ruleset requires `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` and `pr-title`.
 
 ### `main` ruleset
 
 `.github/rulesets/main.json` is the source of truth for the protection of `main`, in the format of the GitHub rulesets API. It allows only squash merges through a PR, requires resolved conversations, the nine checks above with the branch up to date, and a linear history, and blocks force pushes and deletion of `main`. The only bypass is the repository admin role (`actor_id` 5), and only through a PR (`bypass_mode: pull_request`), so a broken CI can still be fixed. `integration_id` 15368 is the GitHub Actions app, read from the `app.id` of this repository's check runs.
 
-A human applies it. First time:
+The ruleset is applied on GitHub with id `28423607`. `main.json` matches what `gh api repos/JareddGabriell/beverage-inventory/rulesets/28423607` returns, without the read-only fields (`id`, `node_id`, `created_at`, `updated_at`, `_links`, `source`, `source_type`, `current_user_can_bypass`). GitHub added `required_reviewers: []` and `require_extra_approval_for_unattributed_changes: true` to the `pull_request` rule when the ruleset was created; the file keeps both, so reapplying it does not change the applied state.
+
+Any change to the ruleset goes through a PR that edits `main.json`. After the merge, a human reapplies it:
 
 ```bash
-gh api -X POST repos/JareddGabriell/beverage-inventory/rulesets --input .github/rulesets/main.json
+gh api -X PUT repos/JareddGabriell/beverage-inventory/rulesets/28423607 --input .github/rulesets/main.json
 ```
 
-Any change to the ruleset goes through a PR that edits `main.json`. After the merge, reapply it to the existing ruleset:
+To check for drift, compare the applied ruleset with the file:
 
 ```bash
-id=$(gh api repos/JareddGabriell/beverage-inventory/rulesets --jq '.[] | select(.name == "main") | .id')
-gh api -X PUT "repos/JareddGabriell/beverage-inventory/rulesets/${id}" --input .github/rulesets/main.json
+diff <(gh api repos/JareddGabriell/beverage-inventory/rulesets/28423607 \
+  | jq -S 'del(.id, .node_id, .created_at, .updated_at, ._links, .source, .source_type, .current_user_can_bypass)') \
+  <(jq -S . .github/rulesets/main.json)
 ```
 
-LANDMINE: running the `POST` again creates a second ruleset named `main` instead of updating the first. Use `PUT` with the id once it exists. A ruleset edited in the GitHub settings page drifts from `main.json`; bring the change back through a PR.
+LANDMINE: `gh api -X POST repos/JareddGabriell/beverage-inventory/rulesets --input .github/rulesets/main.json` creates a second ruleset named `main` instead of updating the first. Use only the `PUT` above. A ruleset edited in the GitHub settings page drifts from `main.json`; bring the change back through a PR.
 
 LANDMINE: a check added to or renamed in `ci.yml` is not required until `main.json` lists it and is reapplied.
 
 LANDMINE: `changes` must be required too. When it fails, `server` and `android` are skipped because they depend on it, and a skipped job counts as a passing required check.
+
+## Repository settings
+
+The merge settings of the repository are not part of the ruleset, and a human applies them:
+
+| Setting | Value | Why |
+|---|---|---|
+| `allow_squash_merge` | `true` | Squash is the only merge method (the ruleset allows only `squash` too) |
+| `allow_merge_commit` | `false` | No merge commits on `main` |
+| `allow_rebase_merge` | `false` | No rebase merges; one commit per PR on `main` |
+| `delete_branch_on_merge` | `true` | Branches are short-lived; GitHub deletes the head branch after the merge |
+| `squash_merge_commit_title` | `PR_TITLE` | The PR title becomes the commit subject on `main`, which is why `pr-title` checks it against the commit rules |
+| `squash_merge_commit_message` | `PR_BODY` | The PR description becomes the commit body on `main`, so the What / Why sections and the `Closes #N` line are what `git show` prints |
+
+```bash
+gh api -X PATCH repos/JareddGabriell/beverage-inventory \
+  -F allow_squash_merge=true \
+  -F allow_merge_commit=false \
+  -F allow_rebase_merge=false \
+  -F delete_branch_on_merge=true \
+  -f squash_merge_commit_title=PR_TITLE \
+  -f squash_merge_commit_message=PR_BODY
+```
+
+Read them back with:
+
+```bash
+gh api repos/JareddGabriell/beverage-inventory --jq '{allow_squash_merge, allow_merge_commit, allow_rebase_merge, delete_branch_on_merge, squash_merge_commit_title, squash_merge_commit_message}'
+```
+
+LANDMINE: with `PR_BODY`, the PR description lands in `main` as written, including the HTML comments of the PR template. Delete the template comments before merging. The commit-message rules apply to the description too: no AI attribution (`pr-title` checks it) and no emoji (only the `policy` run on the push to `main` catches an emoji in the body, after the merge).
 
 ## Running the same checks locally
 
