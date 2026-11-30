@@ -68,7 +68,7 @@ Legend:
 
 Git hooks are local and only run after `.githooks/install.sh`. `--no-verify` skips them, and Claude Code is denied that flag in `.claude/settings.json`. CI (`.github/workflows/`, see `docs/ci.md`) repeats the hook checks on every PR, so skipping the hooks only moves the failure to the PR.
 
-LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it as a required status check. Until that ruleset is applied on GitHub (proposed in issue #3), a `[gate]` enforced by CI fails visibly but does not stop a human from merging.
+LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it as a required status check. Until that ruleset is applied on GitHub (defined in `.github/rulesets/main.json`, see `docs/ci.md`), a `[gate]` enforced by CI fails visibly but does not stop a human from merging.
 
 | Rule | Status | Enforced by |
 |---|---|---|
@@ -92,7 +92,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Claude Code does not run any command containing `--no-verify` | `[gate]` | `permissions.deny` in `.claude/settings.json`. Rules match the command text, so other bypasses (`-n`, `-c core.hooksPath=...`, wrapper scripts) are not caught |
 | No AI attribution in issues | `[backlog]` | Review |
 | Branch naming `<type>/<issue>-<slug>`, `Refs: #N` in commit bodies | `[backlog]` | Review |
-| Squash merge only, no direct commits to `main`, required CI checks | `[backlog]` | A `main` ruleset, proposed in issue #3 and not applied yet. Squash-only is a repository merge setting |
+| Squash merge only, no direct commits to `main`, required CI checks | `[backlog]` | The `main` ruleset in `.github/rulesets/main.json`, not applied yet; a human applies it with the command in `docs/ci.md`. It allows only squash merges through PRs |
 | English everywhere except pt-BR user-facing strings | `[backlog]` | Review |
 | Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. Phases 3 and 4 add the integration tests |
 | Android architecture rules | `[backlog]` | Review and `android-reviewer` (advisory) |

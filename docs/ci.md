@@ -51,7 +51,28 @@ LANDMINE: Betterleaks 1.x loads `.gitleaksignore` from the scanned directory eve
 
 ## Required checks
 
-CI reports on every PR, but a red check blocks the merge only when the `main` ruleset requires it. The ruleset is proposed in issue #3 and applied by a human. The checks to require are `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` and `pr-title`.
+CI reports on every PR, but a red check blocks the merge only when the `main` ruleset requires it. The checks to require are `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` and `pr-title`.
+
+### `main` ruleset
+
+`.github/rulesets/main.json` is the source of truth for the protection of `main`, in the format of the GitHub rulesets API. It allows only squash merges through a PR, requires resolved conversations, the nine checks above with the branch up to date, and a linear history, and blocks force pushes and deletion of `main`. The only bypass is the repository admin role (`actor_id` 5), and only through a PR (`bypass_mode: pull_request`), so a broken CI can still be fixed. `integration_id` 15368 is the GitHub Actions app, read from the `app.id` of this repository's check runs.
+
+A human applies it. First time:
+
+```bash
+gh api -X POST repos/JareddGabriell/beverage-inventory/rulesets --input .github/rulesets/main.json
+```
+
+Any change to the ruleset goes through a PR that edits `main.json`. After the merge, reapply it to the existing ruleset:
+
+```bash
+id=$(gh api repos/JareddGabriell/beverage-inventory/rulesets --jq '.[] | select(.name == "main") | .id')
+gh api -X PUT "repos/JareddGabriell/beverage-inventory/rulesets/${id}" --input .github/rulesets/main.json
+```
+
+LANDMINE: running the `POST` again creates a second ruleset named `main` instead of updating the first. Use `PUT` with the id once it exists. A ruleset edited in the GitHub settings page drifts from `main.json`; bring the change back through a PR.
+
+LANDMINE: a check added to or renamed in `ci.yml` is not required until `main.json` lists it and is reapplied.
 
 LANDMINE: `changes` must be required too. When it fails, `server` and `android` are skipped because they depend on it, and a skipped job counts as a passing required check.
 
