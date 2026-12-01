@@ -27,7 +27,14 @@ A PR that touches only `docs/` runs `changes` and the shared jobs; `server` and 
 
 LANDMINE: the module jobs are filtered inside the workflow, with the `changes` job, not with `on.pull_request.paths`. A job skipped by its `if` condition reports success to a required status check. A workflow that never starts leaves its required checks pending, and the PR cannot be merged.
 
-`pr-title` checks the PR title with `commit-subject.sh --subject` (the squash merge turns the title into the commit subject on `main`), `no-emoji.sh`, and `no-ai-coauthor.sh` on the title and body. The title and body reach the scripts through `env`, never through `${{ }}` inside `run`, so a crafted title cannot inject shell commands.
+`pr-title` runs `.githooks/checks/pull-request.sh` on the PR title and description, because the squash merge turns the title into the commit subject on `main` and the description into the commit body (see [Repository settings](#repository-settings)):
+
+- title: `commit-subject.sh --subject`, `no-emoji.sh` and `no-ai-coauthor.sh`
+- description: `no-emoji.sh --text` and `no-ai-coauthor.sh --text`, which check every line, Markdown headings that start with `#` included (`--file` skips `#` lines, as git does for commit messages), and no HTML comments (`<!--`)
+
+The workflow runs on `opened`, `edited`, `reopened` and `synchronize`, so editing the title or the description runs the check again. The author, title and description reach the script through `env` and stdin, never through `${{ }}` inside `run`, so a crafted title or description cannot inject shell commands. The HTML comment check is textual: a literal `<!--` fails even inside a code span, so write "HTML comment" in prose.
+
+Dependabot PRs, identified by the PR author (`github.event.pull_request.user.login == 'dependabot[bot]'`) and never by the title or the branch, are checked differently: the title gets the Conventional Commits format, emoji and AI attribution checks but not the 72-character limit, and the description is not checked, because it is third-party release notes that never reach `main` (see [Dependabot](#dependabot)).
 
 ## Pinned versions
 
@@ -47,41 +54,90 @@ LANDMINE: Betterleaks 1.x loads `.gitleaksignore` from the scanned directory eve
 
 ## Dependabot
 
-`.github/dependabot.yml` opens one grouped PR per week for each of `server/` (Gradle), `android/` (Gradle) and GitHub Actions. Titles start with `build(deps):` or `ci(deps):`, so they pass `pr-title` as long as they fit in 72 characters. Shorten a longer title before merging.
+`.github/dependabot.yml` opens one grouped PR per week for each of `server/` (Gradle), `android/` (Gradle) and GitHub Actions. Titles start with `build(deps):` or `ci(deps):`. They are often longer than 72 characters, and the descriptions carry the release notes, HTML comments included.
+
+A Dependabot PR is merged only with an explicit subject and body, so neither its title nor its release notes reach `main`:
+
+```bash
+gh pr merge <n> --squash --delete-branch \
+  --subject "build(deps): bump gradle-wrapper to 9.9.3 in /server" \
+  --body "Update the server Gradle wrapper from 9.9.0 to 9.9.3. https://github.com/JareddGabriell/beverage-inventory/pull/<n>"
+```
+
+The subject follows the commit rules (at most 72 characters). The body is a short summary: what was updated, from which version to which, and the PR link.
+
+LANDMINE: the `pr-title` exemption for Dependabot (no description check, no title length check) is safe only because of `--subject` and `--body`. A plain squash merge, or the merge button with the default text, puts the long title and the release notes on `main`. The `policy` job on the push to `main` still fails on a subject over 72 characters, but only after the merge.
 
 ## Required checks
 
-CI reports on every PR, but a red check blocks the merge only when the `main` ruleset requires it. The checks to require are `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` and `pr-title`.
+CI reports on every PR, but a red check blocks the merge only when the `main` ruleset requires it. The ruleset requires `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` and `pr-title`.
 
 ### `main` ruleset
 
 `.github/rulesets/main.json` is the source of truth for the protection of `main`, in the format of the GitHub rulesets API. It allows only squash merges through a PR, requires resolved conversations, the nine checks above with the branch up to date, and a linear history, and blocks force pushes and deletion of `main`. The only bypass is the repository admin role (`actor_id` 5), and only through a PR (`bypass_mode: pull_request`), so a broken CI can still be fixed. `integration_id` 15368 is the GitHub Actions app, read from the `app.id` of this repository's check runs.
 
-A human applies it. First time:
+The ruleset is applied on GitHub with id `28423607`. `main.json` matches what `gh api repos/JareddGabriell/beverage-inventory/rulesets/28423607` returns, without the read-only fields (`id`, `node_id`, `created_at`, `updated_at`, `_links`, `source`, `source_type`, `current_user_can_bypass`). GitHub added `required_reviewers: []` and `require_extra_approval_for_unattributed_changes: true` to the `pull_request` rule when the ruleset was created; the file keeps both, so reapplying it does not change the applied state.
+
+Any change to the ruleset goes through a PR that edits `main.json`. After the merge, a human reapplies it:
 
 ```bash
-gh api -X POST repos/JareddGabriell/beverage-inventory/rulesets --input .github/rulesets/main.json
+gh api -X PUT repos/JareddGabriell/beverage-inventory/rulesets/28423607 --input .github/rulesets/main.json
 ```
 
-Any change to the ruleset goes through a PR that edits `main.json`. After the merge, reapply it to the existing ruleset:
+To check for drift, compare the applied ruleset with the file:
 
 ```bash
-id=$(gh api repos/JareddGabriell/beverage-inventory/rulesets --jq '.[] | select(.name == "main") | .id')
-gh api -X PUT "repos/JareddGabriell/beverage-inventory/rulesets/${id}" --input .github/rulesets/main.json
+diff <(gh api repos/JareddGabriell/beverage-inventory/rulesets/28423607 \
+  | jq -S 'del(.id, .node_id, .created_at, .updated_at, ._links, .source, .source_type, .current_user_can_bypass)') \
+  <(jq -S . .github/rulesets/main.json)
 ```
 
-LANDMINE: running the `POST` again creates a second ruleset named `main` instead of updating the first. Use `PUT` with the id once it exists. A ruleset edited in the GitHub settings page drifts from `main.json`; bring the change back through a PR.
+LANDMINE: `gh api -X POST repos/JareddGabriell/beverage-inventory/rulesets --input .github/rulesets/main.json` creates a second ruleset named `main` instead of updating the first. Use only the `PUT` above. A ruleset edited in the GitHub settings page drifts from `main.json`; bring the change back through a PR.
 
 LANDMINE: a check added to or renamed in `ci.yml` is not required until `main.json` lists it and is reapplied.
 
 LANDMINE: `changes` must be required too. When it fails, `server` and `android` are skipped because they depend on it, and a skipped job counts as a passing required check.
 
+## Repository settings
+
+The merge settings of the repository are not part of the ruleset, and a human applies them:
+
+| Setting | Value | Why |
+|---|---|---|
+| `allow_squash_merge` | `true` | Squash is the only merge method (the ruleset allows only `squash` too) |
+| `allow_merge_commit` | `false` | No merge commits on `main` |
+| `allow_rebase_merge` | `false` | No rebase merges; one commit per PR on `main` |
+| `delete_branch_on_merge` | `true` | Branches are short-lived; GitHub deletes the head branch after the merge |
+| `squash_merge_commit_title` | `PR_TITLE` | The PR title becomes the commit subject on `main`, which is why `pr-title` checks it against the commit rules |
+| `squash_merge_commit_message` | `PR_BODY` | The PR description becomes the commit body on `main`, so the What / Why sections and the `Closes #N` line are what `git show` prints |
+
+```bash
+gh api -X PATCH repos/JareddGabriell/beverage-inventory \
+  -F allow_squash_merge=true \
+  -F allow_merge_commit=false \
+  -F allow_rebase_merge=false \
+  -F delete_branch_on_merge=true \
+  -f squash_merge_commit_title=PR_TITLE \
+  -f squash_merge_commit_message=PR_BODY
+```
+
+Read them back with:
+
+```bash
+gh api repos/JareddGabriell/beverage-inventory --jq '{allow_squash_merge, allow_merge_commit, allow_rebase_merge, delete_branch_on_merge, squash_merge_commit_title, squash_merge_commit_message}'
+```
+
+With `PR_BODY`, the PR description lands in `main` as written, so `pr-title` holds it to the commit message rules: no emoji, no AI attribution and no HTML comments, which GitHub hides when it renders the PR but which would end up in `git show`. The PR template has no HTML comments for the same reason: its guidance is short text that the author replaces.
+
 ## Running the same checks locally
+
+`gh pr view` shows the Dependabot author as `app/dependabot`; pass `dependabot[bot]`, the login the workflow receives.
 
 ```bash
 .githooks/run-tests.sh
 .githooks/checks/commit-subject.sh --range origin/main..HEAD
 .githooks/checks/no-emoji.sh --tracked
+gh pr view <n> --json body --jq .body | .githooks/checks/pull-request.sh --author "<login>" --title "<title>" --body -
 shellcheck .githooks/commit-msg .githooks/pre-push .githooks/*.sh .githooks/*/*.sh .claude/hooks/*.sh .claude/hooks/lib/*.sh
 actionlint
 betterleaks git --no-banner --redact --config .gitleaks.toml --gitleaks-ignore-path . .

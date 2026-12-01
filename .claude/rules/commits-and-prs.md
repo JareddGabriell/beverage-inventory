@@ -23,10 +23,11 @@
 
 - MUST open one PR per issue, targeting `main`, and leave the merge to a human.
 - MUST give the PR a title that follows the commit rules. PRs are squash-merged, so the title becomes the commit subject on `main`.
-- MUST fill in the template sections: What, Why, How to verify, Risk and rollback.
+- MUST fill in the template sections: What, Why, How to verify, Risk and rollback. PRs are squash-merged with the description as the commit body on `main`, so replace the template guidance and NEVER leave HTML comments in the description.
 - MUST state in the PR description any test or threshold that was skipped, disabled or lowered, and why.
-- NEVER put AI attribution in the PR title or body, or in issues.
+- NEVER put AI attribution or emoji in the PR title or body, or AI attribution in issues.
 - MUST merge only with `gh pr merge <n> --squash --delete-branch`, and only after the human explicitly approves the merge in the session.
+- MUST merge a Dependabot PR (author `dependabot[bot]`) only with `gh pr merge <n> --squash --delete-branch --subject "<subject of at most 72 characters>" --body "<short summary: what was updated, from which version to which, and the PR link>"`. Its long title and its release notes must never reach `main`, because `pr-title` does not check its description or its title length.
 - NEVER merge a PR with failing or pending checks.
 
 ## Specs
@@ -40,4 +41,4 @@
 
 ## Enforcement
 
-The commit-msg and pre-push hooks run `.githooks/checks/commit-subject.sh`, `no-ai-coauthor.sh` and `no-emoji.sh`. Install them with `.githooks/install.sh`. The CI `policy` job runs the same checks on the PR commits, and the `pr-title` workflow runs them on the PR title (and `no-ai-coauthor.sh` on the body). Branch naming and `Refs:` lines are not enforced yet; see the quality bar in `AGENTS.md`.
+The commit-msg and pre-push hooks run `.githooks/checks/commit-subject.sh`, `no-ai-coauthor.sh` and `no-emoji.sh`. Install them with `.githooks/install.sh`. The CI `policy` job runs the same checks on the PR commits, and the `pr-title` workflow runs `.githooks/checks/pull-request.sh` on the PR title and description (emoji, AI attribution and HTML comments in the description; Dependabot PRs exempted as described in `docs/ci.md`). Branch naming and `Refs:` lines are not enforced yet; see the quality bar in `AGENTS.md`.

@@ -32,6 +32,13 @@ expect_fail "flag" "$check" --file "$(file h "made in ${flag_br}")"
 expect_output_contains "U+1F37A" "report names the code point" "$check" --file "$(file i "x ${beer}")"
 expect_pass "emoji only in git comment lines of a message" "$check" --file "$(file j $'feat: x\n# '"${beer}")"
 expect_fail "stdin input" pipe_to "title ${beer}" "$check" --file -
+
+# --text mode: every line counts, "#" lines included (Markdown headings of a PR description).
+expect_pass "--text with clean text" "$check" --text "$(file t1 $'## What\n\nAdd the outbox ${arrow} worker.')"
+expect_fail "--text: emoji in a Markdown heading" "$check" --text "$(file t2 $'## Why '"${beer}"$'\n\nBody.')"
+expect_fail "--text: emoji after a scissors line" "$check" --text "$(file t3 $'Body.\n# ------------------------ >8 ------------------------\nmore '"${star}")"
+expect_fail "--text stdin input" pipe_to "# heading ${beer}" "$check" --text -
+expect_pass "--text clean stdin input" pipe_to "# heading" "$check" --text -
 expect_status 2 "usage error without arguments" "$check"
 
 # --tracked mode.
