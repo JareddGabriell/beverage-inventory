@@ -11,6 +11,8 @@
 #
 # Usage:
 #   no-ai-coauthor.sh --file <path>       check a message file ("-" reads stdin)
+#   no-ai-coauthor.sh --text <path>       like --file, but "#" lines count too (a PR
+#                                         description, whose Markdown headings start with "#")
 #   no-ai-coauthor.sh --range <rev-range> check every commit message in the range
 #
 # Exit status: 0 when clean, 1 when attribution is found, 2 on usage errors.
@@ -28,11 +30,16 @@ usage() {
     exit 2
 }
 
-# check_message <label> [file]: checks the file, or stdin when no file is given.
+# check_message <label> [file] [text]: checks the file, or stdin when no file is
+# given. With "text", every line counts; otherwise git comment lines and
+# everything below the "git commit -v" scissors line are dropped, as git does.
 check_message() {
-    local label=$1 file=${2:--} hits
-    # Drop git comment lines and everything below the "git commit -v" scissors line.
-    hits=$(awk '/^# -+ >8 -+$/ { exit } !/^#/' "$file" | grep -Ein -e "$COMBINED" || true)
+    local label=$1 file=${2:--} mode=${3:-message} hits
+    if [[ $mode == text ]]; then
+        hits=$(grep -Ein -e "$COMBINED" "$file" || true)
+    else
+        hits=$(awk '/^# -+ >8 -+$/ { exit } !/^#/' "$file" | grep -Ein -e "$COMBINED" || true)
+    fi
     if [[ -n $hits ]]; then
         echo "no-ai-coauthor: ${label}: AI co-author or attribution found (remove it):" >&2
         printf '  %s\n' "$hits" >&2
@@ -43,12 +50,14 @@ check_message() {
 [[ $# -eq 2 ]] || usage
 
 case "$1" in
-    --file)
+    --file | --text)
+        mode=message
+        [[ $1 == --text ]] && mode=text
         if [[ $2 == - ]]; then
-            check_message "stdin"
+            check_message "stdin" - "$mode"
         else
             [[ -r $2 ]] || { echo "no-ai-coauthor: cannot read $2" >&2; exit 2; }
-            check_message "$2" "$2"
+            check_message "$2" "$2" "$mode"
         fi
         ;;
     --range)

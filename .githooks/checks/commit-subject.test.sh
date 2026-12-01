@@ -33,6 +33,11 @@ expect_fail "uppercase scope" "$check" --subject "feat(Sync): add push"
 expect_fail "empty scope" "$check" --subject "feat(): add push"
 expect_fail "git default revert subject" "$check" --subject 'Revert "feat: add login"'
 expect_fail "fixup subject" "$check" --subject "fixup! feat: add login"
+
+# --format-only: the format rules without the length limit (Dependabot PR titles).
+expect_pass "--format-only accepts a valid subject over 72 characters" "$check" --format-only "build(deps): bump gradle-wrapper from 9.9.0 to 9.9.3 in /server in the server group"
+expect_fail "--format-only still rejects an unknown type" "$check" --format-only "Bump gradle-wrapper from 9.9.0 to 9.9.3"
+expect_fail "--format-only still rejects a trailing period" "$check" --format-only "build(deps): bump the android group."
 expect_status 2 "usage error without arguments" "$check"
 
 # --file mode: subject is the first non-comment line.

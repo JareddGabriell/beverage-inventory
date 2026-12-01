@@ -16,6 +16,8 @@
 # Usage:
 #   no-emoji.sh --tracked              check every tracked text file and path in the working tree
 #   no-emoji.sh --file <path>          check one file, e.g. a commit message ("-" reads stdin)
+#   no-emoji.sh --text <path>          like --file, but "#" lines count too (a PR description,
+#                                      whose Markdown headings start with "#")
 #   no-emoji.sh --range <rev-range>    check every commit message in the range
 #
 # Exit status: 0 when clean, 1 when emoji are found, 2 on usage errors.
@@ -82,13 +84,15 @@ case "$1" in
         done < <(git grep -I -z -l -e '' -- . || true)
         [[ -z $report ]] || fail "$report"
         ;;
-    --file)
+    --file | --text)
         [[ $# -eq 2 ]] || usage
+        skip_comments=1
+        [[ $1 == --text ]] && skip_comments=0
         if [[ $2 == - ]]; then
-            add scan 1 "stdin"
+            add scan "$skip_comments" "stdin"
         else
             [[ -r $2 ]] || { echo "no-emoji: cannot read $2" >&2; exit 2; }
-            add scan 1 "$2" "$2"
+            add scan "$skip_comments" "$2" "$2"
         fi
         [[ -z $report ]] || fail "$report"
         ;;

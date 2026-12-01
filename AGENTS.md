@@ -62,13 +62,13 @@ Each file in `.claude/rules/` uses MUST / NEVER statements. Read the ones that m
 
 Legend:
 
-- `[gate]`: enforced automatically by a git hook, a Claude Code hook or a CI job. It fails and blocks.
+- `[gate]`: enforced automatically by a git hook, a Claude Code hook, a CI job or the GitHub ruleset. It fails and blocks.
 - `[measured]`: reported automatically, but does not block.
 - `[backlog]`: not enforced yet. It relies on review, or on a tool planned for a later phase (noted).
 
 Git hooks are local and only run after `.githooks/install.sh`. `--no-verify` skips them, and Claude Code is denied that flag in `.claude/settings.json`. CI (`.github/workflows/`, see `docs/ci.md`) repeats the hook checks on every PR, so skipping the hooks only moves the failure to the PR.
 
-LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it as a required status check. Until that ruleset is applied on GitHub (defined in `.github/rulesets/main.json`, see `docs/ci.md`), a `[gate]` enforced by CI fails visibly but does not stop a human from merging.
+LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it as a required status check. The ruleset is applied on GitHub (id 28423607, defined in `.github/rulesets/main.json`, see `docs/ci.md`); a CI job added later is only visible, not blocking, until `main.json` lists it and is reapplied.
 
 | Rule | Status | Enforced by |
 |---|---|---|
@@ -80,19 +80,20 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Shell scripts in `.githooks/` and `.claude/hooks/` pass ShellCheck | `[gate]` | CI `shellcheck` job, ShellCheck 0.11.0 pinned by checksum, settings in `.shellcheckrc`. Every tracked `*.sh` file or file with a shell shebang under those folders is checked |
 | GitHub Actions workflows pass actionlint | `[gate]` | CI `actionlint` job, actionlint 1.7.12 pinned by checksum, on every `*.yml` and `*.yaml` file in `.github/workflows/`, with the pinned ShellCheck on the `run:` scripts |
 | No secrets in the repository | `[gate]` | CI `secret-scan` job: Betterleaks 1.10.1 pinned by checksum, whole history, with `.gitleaks.toml` and `.gitleaksignore` (the job fails without the ignore file; see `docs/ci.md`). pre-push runs it on the pushed commits only when Betterleaks 1.x is installed |
-| PR title follows the commit rules | `[gate]` | `pr-title` workflow: `commit-subject.sh --subject`, `no-emoji.sh` and `no-ai-coauthor.sh` on the title |
-| No AI attribution in PR bodies | `[gate]` | `pr-title` workflow: `no-ai-coauthor.sh` on the body. Claude Code PR attribution is disabled |
+| PR title follows the commit rules | `[gate]` | `pr-title` workflow: `.githooks/checks/pull-request.sh` runs `commit-subject.sh --subject`, `no-emoji.sh` and `no-ai-coauthor.sh` on the title. For Dependabot PRs (author `dependabot[bot]`) it checks the format but not the 72-character limit |
+| PR description (the commit body on `main`): no emoji, no AI attribution, no HTML comments | `[gate]` | `pr-title` workflow: `pull-request.sh` runs `no-emoji.sh --text`, `no-ai-coauthor.sh --text` and an HTML comment check on the description, again on every edit. Skipped for Dependabot PRs. Claude Code PR attribution is disabled |
+| Dependabot PRs merged with `--subject` and `--body` | `[backlog]` | Review. The `policy` job on the push to `main` catches an invalid subject, but only after the merge. See `docs/ci.md` |
 | Server build and tests pass | `[gate]` | CI `server` job: `./gradlew build` on JDK 25. Runs on PRs that change `server/**` or `ci.yml`, and on every push to `main` |
 | Android build, lint and unit tests pass | `[gate]` | CI `android` job: `assembleDebug lintDebug testDebugUnitTest`. Runs on PRs that change `android/**` or `ci.yml`, and on every push to `main` |
 | `infra/docker-compose.yml` is valid | `[gate]` | CI `compose-validate` job: `docker compose config -q` with `infra/.env.example` |
 | Claude Code does not edit Flyway migrations merged into main | `[gate]` | PreToolUse hook: `.claude/hooks/protect-tracked-file.sh flyway` blocks files present in `origin/main`, and fails closed when `origin/main` is missing locally. Covers Write, Edit and MultiEdit only, not shell commands or humans, and is only as fresh as the last fetch |
 | Claude Code does not edit Room schema JSON merged into main | `[gate]` | PreToolUse hook: `.claude/hooks/protect-tracked-file.sh room` (same criterion and limits) |
 | Claude Code leaves `server/src` and `android/` compiling with unit tests green | `[gate]` | Stop hook: `.claude/hooks/stop-verify.sh` (uncommitted changes only) |
+| Squash merge only, no direct commits to `main`, required CI checks | `[gate]` | The `main` ruleset (`.github/rulesets/main.json`, applied as id 28423607) and the repository merge settings in `docs/ci.md`. The repository admin can bypass it, through a PR only |
 | Claude Code runs `gh pr merge` only after the human confirms it | `[gate]` | `.claude/settings.json` allows only the everyday `gh pr` subcommands (`view`, `create`, `checks`, `list`, `diff`, `status`, `edit`, `comment`), so any other `gh pr` form gets no allow rule. Commands with no rule only prompt in the default permission mode (auto mode decides them with its classifier), so `permissions.ask` names the merge forms explicitly, in every mode and ahead of the allow rules: `Bash(*pr merge*)` (`pr merge` anywhere in the command, including `gh -R owner/repo pr merge`), `Bash(gh pr -R *)` (the repository flag after `pr`, as in `gh pr -R owner/repo merge`) and `Bash(gh api *merge*)` (the REST merge endpoint). They also ask for other commands that match the same text. Same text-matching limits as the row below |
 | Claude Code does not run any command containing `--no-verify` | `[gate]` | `permissions.deny` in `.claude/settings.json`. Rules match the command text, so other bypasses (`-n`, `-c core.hooksPath=...`, wrapper scripts) are not caught |
 | No AI attribution in issues | `[backlog]` | Review |
 | Branch naming `<type>/<issue>-<slug>`, `Refs: #N` in commit bodies | `[backlog]` | Review |
-| Squash merge only, no direct commits to `main`, required CI checks | `[backlog]` | The `main` ruleset in `.github/rulesets/main.json`, not applied yet; a human applies it with the command in `docs/ci.md`. It allows only squash merges through PRs |
 | English everywhere except pt-BR user-facing strings | `[backlog]` | Review |
 | Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. Phases 3 and 4 add the integration tests |
 | Android architecture rules | `[backlog]` | Review and `android-reviewer` (advisory) |

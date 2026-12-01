@@ -11,6 +11,8 @@
 #
 # Usage:
 #   commit-subject.sh --subject "<subject>"   check one subject (also PR titles)
+#   commit-subject.sh --format-only "<subject>"  check the format but not the length
+#                                             (Dependabot PR titles, see docs/ci.md)
 #   commit-subject.sh --file <msg-file>       check the subject of a commit message file
 #   commit-subject.sh --range <rev-range>     check every non-merge commit, e.g. origin/main..HEAD
 #
@@ -27,17 +29,17 @@ usage() {
     exit 2
 }
 
-# check_subject <subject> [<label>]
+# check_subject <subject> [<label>] [<max-length>, 0 for no limit]
 check_subject() {
-    local subject=$1 label=${2:-subject}
+    local subject=$1 label=${2:-subject} max=${3:-$MAX_LENGTH}
     local ok=0
     if [[ ! $subject =~ $PATTERN ]]; then
         echo "commit-subject: ${label}: not a valid Conventional Commits subject: \"${subject}\"" >&2
         echo "  expected <type>(<scope>)!: <description>, type in: ${ALLOWED_TYPES//|/, }; no trailing period" >&2
         ok=1
     fi
-    if (( ${#subject} > MAX_LENGTH )); then
-        echo "commit-subject: ${label}: subject is ${#subject} characters, the limit is ${MAX_LENGTH}: \"${subject}\"" >&2
+    if (( max > 0 && ${#subject} > max )); then
+        echo "commit-subject: ${label}: subject is ${#subject} characters, the limit is ${max}: \"${subject}\"" >&2
         ok=1
     fi
     return "$ok"
@@ -48,6 +50,9 @@ check_subject() {
 case "$1" in
     --subject)
         check_subject "$2"
+        ;;
+    --format-only)
+        check_subject "$2" subject 0
         ;;
     --file)
         [[ -r $2 ]] || { echo "commit-subject: cannot read $2" >&2; exit 2; }
