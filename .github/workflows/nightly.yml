@@ -1,10 +1,12 @@
 name: Nightly
 
-# Slow checks that do not fit in a PR run. Phase 3 fills in mutation testing
-# (PIT on the server domain classes, report uploaded as an artifact) and
-# Phase 4 fills in Android mutation testing and the Maestro E2E flow.
-# Until then each job only states that it is not configured, so a green
-# nightly run proves nothing yet.
+# Slow checks that do not fit in a PR run. server-mutation runs PIT on the
+# server domain classes and uploads the report. Phase 4 fills in Android
+# mutation testing and the Maestro E2E flow; until then android-e2e only states
+# that it is not configured.
+#
+# Mutation scores are [measured]: the job fails only when PIT itself fails, not
+# on a low score. Read the report artifact.
 
 on:
   schedule:
@@ -22,10 +24,33 @@ jobs:
   server-mutation:
     name: server-mutation
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
     steps:
-      - name: Not configured yet
-        run: echo "::notice title=server-mutation::PIT on the server domain classes arrives in Phase 3."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      # LANDMINE: PIT targets app.beverageinventory.domain only (build.gradle.kts).
+      # Pointing it at @QuarkusTest classes makes this job take hours.
+      - name: Mutation testing (PIT)
+        run: ./gradlew pitest --console=plain
+      - name: Upload mutation report
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-pitest-report
+          path: server/build/reports/pitest/
+          if-no-files-found: warn
+          retention-days: 30
 
   android-e2e:
     name: android-e2e

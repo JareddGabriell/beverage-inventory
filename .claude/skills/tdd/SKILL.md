@@ -45,8 +45,10 @@ Start with a test that reproduces the bug as reported, and confirm it fails the 
 
 Suggested order rule: when the last count is at or below the minimum, order `target - counted`, rounded up to whole packages.
 
+Pure business rules live under `app.beverageinventory.domain` (here `domain.order`): that package may depend only on the JDK, and it is the one PIT mutates.
+
 ```java
-package app.beverageinventory.order;
+package app.beverageinventory.domain.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,7 +71,7 @@ class SuggestedQuantityTest {
 }
 ```
 
-Red: the first run fails because `packagesToOrder` returns a placeholder `0`, not because the class is missing. Create the method returning `0` first if needed, so the failure is on the assertion.
+Red: the first run fails because `packagesToOrder` returns a placeholder `0`, not because the class is missing. Create the method returning `0` first if needed, so the failure is on the assertion. Run it with `./gradlew unitTest --tests '*SuggestedQuantityTest'`.
 
 ### Property test (jqwik)
 
@@ -101,7 +103,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
-class SyncPushIdempotencyTest {
+class SyncPushIdempotencyIT {
 
     @Test
     void resendingTheSameBatchDoesNotDuplicateCounts() {
@@ -121,6 +123,9 @@ class SyncPushIdempotencyTest {
 Notes:
 
 - The test artifact in Quarkus 4 is `io.quarkus:quarkus-junit` (formerly `quarkus-junit5`). `@QuarkusTest` is `io.quarkus.test.junit.QuarkusTest`.
+- Every `@QuarkusTest` class is named `*IT`. It runs with `./gradlew integrationTest`, not with `./gradlew test`, and `ArchitectureTest` fails when the name is wrong.
+- A property that fails prints its seed; reproduce with `@Property(seed = "...")`, and add the counterexample as an `@Example` in the same PR as the fix (see `testing.md`).
+- Commands: `./gradlew test` (unit, property and architecture tests, no Docker), `./gradlew integrationTest` (needs Docker), `./gradlew pitest` (domain only). See `docs/testing/README.md`.
 - Credentials come from helpers (`TestUsers`), never as literals next to a key (secret scan).
 - LANDMINE: never run PIT against `@QuarkusTest` classes. Quarkus restarts for every mutant.
 

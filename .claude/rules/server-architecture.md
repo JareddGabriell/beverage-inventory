@@ -21,8 +21,9 @@ Applies to everything under `server/`. Stack: Quarkus 4.0.x, Java 25, Gradle Kot
 - Resource (JAX-RS): HTTP only. It maps DTOs and calls one service method. No business logic, no transactions.
 - Service: orchestration and business rules. It calls repositories and domain code.
 - Repository: data access. The repository owns the transaction (`@Transactional` on repository methods), and the service owns the orchestration.
-- MUST keep pure business rules (order math, last-write-wins comparison) in plain Java classes with no Quarkus, JPA or CDI dependency, so they can be unit-tested and mutation-tested.
+- MUST keep pure business rules (order math, last-write-wins comparison) in plain Java classes with no Quarkus, JPA or CDI dependency, under `app.beverageinventory.domain`, so they can be unit-tested and mutation-tested (PIT mutates only that package).
 - NEVER call a repository from a resource.
+- Packages are named after their layer, at any depth: `..api..`, `..service..`, `..repository..`, `..domain..`. `ArchitectureTest` (ArchUnit) fails the build when a layer is used from below, when a `domain` class depends on anything outside the JDK, or when the top-level packages under `app.beverageinventory` form a cycle.
 
 ## API contract
 

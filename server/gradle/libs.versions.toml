@@ -1,0 +1,37 @@
+# Versions of the libraries and plugins that the Quarkus BOM does not manage.
+# JUnit, Mockito, RestAssured, Testcontainers and JaCoCo come from the Quarkus
+# platform (gradle.properties), so they have no version here.
+#
+# LANDMINE: the Quarkus BOM is an enforcedPlatform. It forces JUnit Platform
+# 6.x on every test library, including jqwik and the PIT JUnit 5 plugin, which
+# are built against JUnit Platform 1.x. Rerun every test task (test,
+# integrationTest, pitest) after bumping Quarkus or any of these versions.
+
+[versions]
+assertj = "3.27.7"
+jqwik = "1.10.2"
+archunit = "1.5.1"
+pitest-core = "1.30.2"
+pitest-junit5 = "1.2.3"
+# LANDMINE: gradle-pitest-plugin 1.19.0 (the latest) calls
+# Configuration.setVisible, which Gradle 11 removes; it prints a deprecation
+# warning today. Check for a fixed release before moving to Gradle 11.
+pitest-gradle = "1.19.0"
+pmd = "7.30.0"
+errorprone = "2.53.0"
+errorprone-gradle = "5.2.0"
+spotbugs-core = "4.10.5"
+spotbugs-gradle = "6.5.15"
+
+[libraries]
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+pmd-cli = { module = "net.sourceforge.pmd:pmd-cli", version.ref = "pmd" }
+pmd-java = { module = "net.sourceforge.pmd:pmd-java", version.ref = "pmd" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+
+[plugins]
+pitest = { id = "info.solidsoft.pitest", version.ref = "pitest-gradle" }
+errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-gradle" }
+spotbugs = { id = "com.github.spotbugs", version.ref = "spotbugs-gradle" }
