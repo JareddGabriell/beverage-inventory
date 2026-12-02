@@ -52,18 +52,28 @@ if ! file_path=$(json_get tool_input.file_path); then
 fi
 [[ -n $file_path ]] || exit 0
 
-# to_posix <path>: converts a Windows path (C:\x) to a POSIX one under Git Bash.
-to_posix() {
-    if command -v cygpath > /dev/null 2>&1; then cygpath -u -- "$1"; else printf '%s\n' "$1"; fi
+# canon <path>: an absolute, normalized path in one consistent representation,
+# so that comparing two canon() results as strings is reliable.
+#
+# LANDMINE: under Git Bash, `git rev-parse --show-toplevel` returns a Windows
+# path (C:/...) while the hook input may be POSIX (/c/...). `cygpath -u` maps a
+# Windows path to the shortest mount form (/tmp/...) but leaves an already-POSIX
+# path unchanged, so the two ends landed in different representations and the
+# containment check below silently failed (the hook allowed a protected file).
+# `cygpath -m -a` maps Windows, mount and POSIX inputs to the same canonical
+# form, so both ends match. On Linux there is no cygpath and realpath suffices.
+canon() {
+    if command -v cygpath > /dev/null 2>&1; then cygpath -m -a -- "$1"; else realpath -m -- "$1"; fi
 }
 
-root=$(to_posix "${CLAUDE_PROJECT_DIR:-$(pwd)}")
+root=$(canon "${CLAUDE_PROJECT_DIR:-$(pwd)}")
 top=$(git -C "$root" rev-parse --show-toplevel 2> /dev/null) || exit 0   # not a git repository
-top=$(realpath -m -- "$(to_posix "$top")")
+top=$(canon "$top")
 
-path=$(to_posix "$file_path")
-[[ $path == /* ]] || path="$root/$path"
-path=$(realpath -m -- "$path")
+path=$file_path
+# A relative path is resolved against the project root, not the current directory.
+[[ $path == /* || $path == \\* || $path =~ ^[A-Za-z]:[\\/] ]] || path="$root/$path"
+path=$(canon "$path")
 [[ $path == "$top"/* ]] || exit 0   # outside the repository
 rel=${path#"$top"/}
 

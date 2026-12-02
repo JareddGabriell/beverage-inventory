@@ -13,9 +13,9 @@ is() { [[ $(get "$1" "$2") == "$3" ]]; }
 invalid_json_fails() { ! (printf 'not json' | JSON_GET_BACKEND=$1 json_get a 2> /dev/null); }
 
 backends=()
-command -v jq > /dev/null 2>&1 && backends+=(jq)
-command -v python3 > /dev/null 2>&1 && backends+=(python3)
-perl -MJSON::PP -e 1 > /dev/null 2>&1 && backends+=(perl)
+json_backend_usable jq && backends+=(jq)
+json_backend_usable python3 && backends+=(python3)
+json_backend_usable perl && backends+=(perl)
 expect_pass "at least one JSON backend is available" test "${#backends[@]}" -gt 0
 
 for b in "${backends[@]}"; do
@@ -27,5 +27,26 @@ for b in "${backends[@]}"; do
     expect_pass "$b: invalid JSON fails" invalid_json_fails "$b"
 done
 echo "backends tested: ${backends[*]}"
+
+# A python3 or jq that exists on PATH but does not run -- like the Microsoft
+# Store execution alias on Windows, which prints a message and exits non-zero --
+# must not be selected. json_get falls through to the next working backend.
+# Proven with perl: it is the only working backend left once python3 and jq are
+# shadowed, so a correct answer can only have come from it.
+fake_bin=$(mktemp -d)
+trap 'rm -rf "$fake_bin"' EXIT
+printf '#!/usr/bin/env bash\necho "Python was not found; run without arguments to install from the Microsoft Store." >&2\nexit 9009\n' > "$fake_bin/python3"
+printf '#!/usr/bin/env bash\nexit 127\n' > "$fake_bin/jq"
+chmod +x "$fake_bin/python3" "$fake_bin/jq"
+falls_through_to_perl() {
+    local got
+    got=$(printf '%s' "$payload" | PATH="$fake_bin:$PATH" JSON_GET_BACKEND='' json_get tool_input.file_path)
+    [[ $got == /repo/server/V1__init.sql ]]
+}
+if perl -MJSON::PP -e 1 > /dev/null 2>&1; then
+    expect_pass "a broken python3 and jq fall through to perl" falls_through_to_perl
+else
+    echo "skip: broken-backend fallthrough needs perl"
+fi
 
 finish
