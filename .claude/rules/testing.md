@@ -23,7 +23,7 @@ The server layers are set up (Phase 3), except the contract test, which is not s
 - Tests are written with AI assistance, and a human reviews every test. Mutation testing is the objective check that a test catches regressions. A mutant that survives in reviewed code is a finding.
 - NEVER mock PostgreSQL to test SQL, migrations or sync. Use Testcontainers through Quarkus Dev Services.
 - NEVER mock the domain itself. Mock only the edges: clock, network and platform services.
-- MUST tag every `@QuarkusTest` and `@QuarkusIntegrationTest` class with `@Tag("integration")`, so it runs in `integrationTest` and stays out of the fast `test` task and of PIT. `ArchitectureTest` enforces it.
+- MUST name every `@QuarkusTest` and `@QuarkusIntegrationTest` class `*IT`, so it runs in `integrationTest` and stays out of the fast `test` task and of PIT. The build selects these classes by file name, because `quarkus-junit` starts the application (and Dev Services, so Docker) as soon as it discovers a Quarkus test class, even one a JUnit tag would then skip. `ArchitectureTest` enforces the name.
 - MUST put pure server business rules under `app.beverageinventory.domain`. It may depend only on the JDK, and it is the package PIT mutates.
 - NEVER add `server/src/test/resources/junit-platform.properties`. It shadows the one in `quarkus-junit`, which sets the Quarkus test class orderer; pass JUnit Platform parameters as system properties in `build.gradle.kts`.
 - MUST keep tests deterministic: inject the clock, use no real network, no `Thread.sleep` or `delay` to wait, and no dependence on test order.
@@ -33,6 +33,14 @@ The server layers are set up (Phase 3), except the contract test, which is not s
 - NEVER lower a coverage or mutation threshold to make a build pass without a justification in the PR.
 - MUST pass test credentials through helper parameters, never as literals next to a key name, so the secret scanner stays useful.
 - MUST cover every bug fix with a test that failed before the fix (see `tdd.md`).
+
+## Property tests (jqwik)
+
+Property tests are the one exception to deterministic tests: they draw random values on every run, so each run explores new inputs.
+
+- MUST let every failing property print its seed and its shrunk sample. The build shows jqwik's failure report on the console and in the CI log; never turn that output off.
+- MUST turn every counterexample a property finds into a fixed case (`@Example`, or a plain unit test) in the same PR as the fix, so the case is checked on every run, not only when the random generator finds it again.
+- NEVER disable, skip or weaken a property test because it fails intermittently. A failing property is a real bug until proven otherwise: reproduce it with the printed seed (`@Property(seed = "...")`, removed again before the merge), then fix the code or, if the property itself is wrong, fix it as its own step (see `tdd.md`).
 
 ## PIT
 

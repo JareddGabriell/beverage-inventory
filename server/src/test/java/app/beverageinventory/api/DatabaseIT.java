@@ -10,7 +10,6 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import javax.sql.DataSource;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -18,8 +17,7 @@ import org.junit.jupiter.api.Test;
  * Dev Services through Testcontainers, and not a mock or an embedded database.
  */
 @QuarkusTest
-@Tag("integration")
-class DatabaseIntegrationTest {
+class DatabaseIT {
 
     @Inject
     DataSource dataSource;

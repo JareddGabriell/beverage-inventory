@@ -6,12 +6,10 @@ import static org.hamcrest.Matchers.equalTo;
 
 import io.quarkus.test.junit.QuarkusTest;
 import java.time.Instant;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
-@Tag("integration")
-class PingResourceTest {
+class PingResourceIT {
 
     @Test
     void pingAnswersOkWithTheServerTime() {

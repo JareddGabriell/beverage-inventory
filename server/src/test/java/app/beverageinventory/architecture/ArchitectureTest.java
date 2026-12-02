@@ -4,14 +4,11 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
-import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import io.quarkus.test.junit.QuarkusIntegrationTest;
 import io.quarkus.test.junit.QuarkusTest;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -68,18 +65,12 @@ class ArchitectureTest {
     }
 
     @Test
-    void quarkusTestsAreTaggedAsIntegration() {
+    void quarkusTestsAreNamedIt() {
         classes().that().areAnnotatedWith(QuarkusTest.class)
                 .or().areAnnotatedWith(QuarkusIntegrationTest.class)
-                .should().beAnnotatedWith(integrationTag())
-                .because("untagged Quarkus tests would run in the fast test task and in PIT,"
-                        + " which restarts the application for every mutant")
+                .should().haveSimpleNameEndingWith("IT")
+                .because("the build keeps *IT classes out of the fast test task and PIT by file name;"
+                        + " any other Quarkus test would start the application and Dev Services there")
                 .check(TESTS);
-    }
-
-    private static DescribedPredicate<JavaAnnotation<?>> integrationTag() {
-        return DescribedPredicate.describe("@Tag(\"integration\")",
-                annotation -> annotation.getRawType().isEquivalentTo(Tag.class)
-                        && "integration".equals(annotation.get("value").orElse(null)));
     }
 }

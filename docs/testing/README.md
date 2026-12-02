@@ -4,15 +4,15 @@ The strategy and the rules live in `.claude/rules/testing.md` and `.claude/rules
 
 ## Server
 
-Run every command from `server/` (or add `-p server` to `./server/gradlew` from the repository root). All test classes live in `src/test/java`. The layers are selected by JUnit Platform engine and tag, not by source set.
+Run every command from `server/` (or add `-p server` to `./server/gradlew` from the repository root). All test classes live in `src/test/java`. Quarkus tests are the classes named `*IT`; the other layers run the remaining classes and are selected by JUnit Platform engine.
 
 | Layer | Tools | Where | Command | Needs Docker |
 |---|---|---|---|---|
-| Unit | JUnit Jupiter, AssertJ, Mockito (edges only) | any test class without the `integration` tag | `./gradlew unitTest` | no |
+| Unit | JUnit Jupiter, AssertJ, Mockito (edges only) | any JUnit Jupiter test class not named `*IT` | `./gradlew unitTest` | no |
 | Property | jqwik | `@Property` methods (jqwik engine) | `./gradlew propertyTest` | no |
 | Architecture | ArchUnit | `app.beverageinventory.architecture.ArchitectureTest` (a unit test) | `./gradlew unitTest --tests '*ArchitectureTest'` | no |
 | Unit + property + architecture | | | `./gradlew test` | no |
-| Integration | `@QuarkusTest`, RestAssured, PostgreSQL 18 started by Dev Services through Testcontainers | classes annotated `@Tag("integration")` | `./gradlew integrationTest` | yes |
+| Integration | `@QuarkusTest`, RestAssured, PostgreSQL 18 started by Dev Services through Testcontainers | classes named `*IT` | `./gradlew integrationTest` | yes |
 | Coverage | JaCoCo (with `quarkus-jacoco` for `@QuarkusTest`) | merged report of `test` and `integrationTest` | `./gradlew jacocoTestReport` | yes |
 | Mutation | PIT (STRONGER mutators) | `app.beverageinventory.domain` and its tests only | `./gradlew pitest` | no |
 | Static analysis | Error Prone (in `javac`), PMD, CPD, SpotBugs | main and test sources (CPD: main only) | `./gradlew pmdMain pmdTest cpdCheck spotbugsMain spotbugsTest` | no |
@@ -41,16 +41,36 @@ Coverage and mutation scores never fail the build. They are `[measured]` until a
 
 ### Conventions
 
-- Tag every `@QuarkusTest` (and `@QuarkusIntegrationTest`) class with `@Tag("integration")`. `ArchitectureTest` fails without it, because an untagged Quarkus test would run in the fast `test` task and in PIT.
+- Name every `@QuarkusTest` (and `@QuarkusIntegrationTest`) class `*IT`. `ArchitectureTest` fails otherwise, because any other Quarkus test would run in the fast `test` task and in PIT.
 - Put pure business rules under `app.beverageinventory.domain` (subpackages allowed). That package may depend only on the JDK (`ArchitectureTest`), and it is the only one PIT mutates.
 - Layers are identified by package name at any depth: `..api..` (resources), `..service..`, `..repository..`, `..domain..`. `ArchitectureTest` checks that a layer is only used from the layer above it and that the top-level packages under `app.beverageinventory` have no cycles.
 - Do not add `src/test/resources/junit-platform.properties`: it would shadow the one in `quarkus-junit`, which sets the Quarkus test class orderer. Pass JUnit Platform parameters as system properties in `build.gradle.kts` instead (as done for `jqwik.database`).
 - Mockito is attached as a Java agent by the build, so it works on JDK 25 without the dynamic agent warning. Mock only the edges (clock, network, platform services), never the domain or the database.
-- jqwik draws new random values on every run. A failing property prints its seed, and jqwik replays the failing seeds first on the next run (`build/jqwik-database`).
+- Property tests are random on purpose; see [Property tests](#property-tests) below.
+
+LANDMINE: the `*IT` classes are kept out of `test`, `unitTest`, `propertyTest` and PIT by file name, before JUnit sees them. A JUnit tag is not enough: `quarkus-junit` builds the application, Dev Services included, as soon as it discovers a Quarkus test class, so a tag-filtered `test` task still needed Docker.
 
 LANDMINE: the Quarkus Gradle plugin creates its own `integrationTest` source set (`src/integrationTest/java`) for `@QuarkusIntegrationTest`, run by its `quarkusIntTest` task. `check` does not run it, so tests placed there do not run in CI. Our `integrationTest` task runs the tagged tests in `src/test/java`.
 
 LANDMINE: the `quarkus.jacoco.*` keys are build-time configuration. Set them in `application.properties` (`%test.` profile), not as system properties of the test task, which Quarkus ignores for them.
+
+### Property tests
+
+Property tests (jqwik) are the one exception to the deterministic-test rule: they draw new random values on every run, so each run explores new inputs. The decision and its rules are in `.claude/rules/testing.md`:
+
+- Every failure prints its seed and its shrunk sample. The build sets `jqwik.reporting.onlyfailures=true` and shows standard output for `test` and `propertyTest`, so jqwik's failure report reaches the console and the CI log:
+
+  ```text
+  seed = -424569808330837592    | random seed to reproduce generated values
+
+  Sample
+  ------
+    units: 589
+  ```
+
+- jqwik replays the last failing sample first on the next local run (`after-failure = SAMPLE_FIRST`, stored in `build/jqwik-database`). To reproduce a CI failure, put the printed seed on the property, `@Property(seed = "-424569808330837592")`, and remove it again before the merge.
+- Every counterexample becomes a fixed case, an `@Example` method (or a plain unit test), in the same PR as the fix.
+- No property test is disabled or weakened because it fails intermittently. A failure is a real bug until proven otherwise.
 
 ### Versions
 

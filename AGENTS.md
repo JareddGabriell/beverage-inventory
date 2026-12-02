@@ -84,7 +84,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | PR description (the commit body on `main`): no emoji, no AI attribution, no HTML comments | `[gate]` | `pr-title` workflow: `pull-request.sh` runs `no-emoji.sh --text`, `no-ai-coauthor.sh --text` and an HTML comment check on the description, again on every edit. Skipped for Dependabot PRs. Claude Code PR attribution is disabled |
 | Dependabot PRs merged with `--subject` and `--body` | `[backlog]` | Review. The `policy` job on the push to `main` catches an invalid subject, but only after the merge. See `docs/ci.md` |
 | Server build and tests pass: unit, property (jqwik) and integration tests (`@QuarkusTest` on PostgreSQL 18 through Dev Services) | `[gate]` | CI `server` job: `./gradlew build` on JDK 25, which runs `check` (`test` and `integrationTest`). Runs on PRs that change `server/**` or `ci.yml`, and on every push to `main`. Commands per layer in `docs/testing/README.md` |
-| Server package boundaries: layers used only from above, `domain` depends only on the JDK, no package cycles, every `@QuarkusTest` tagged `integration` | `[gate]` | `ArchitectureTest` (ArchUnit), part of `./gradlew test`, so of the CI `server` job and the Stop hook |
+| Server package boundaries: layers used only from above, `domain` depends only on the JDK, no package cycles, every `@QuarkusTest` named `*IT` | `[gate]` | `ArchitectureTest` (ArchUnit), part of `./gradlew test`, so of the CI `server` job and the Stop hook |
 | Server static analysis: Error Prone checks at ERROR severity, PMD (`server/config/pmd/ruleset.xml`), CPD (100 tokens, main sources), SpotBugs (default confidence) | `[gate]` | CI `server` job: `./gradlew build` runs them through `check` (Error Prone inside `javac`). Error Prone warnings are printed and do not fail |
 | Android build, lint and unit tests pass | `[gate]` | CI `android` job: `assembleDebug lintDebug testDebugUnitTest`. Runs on PRs that change `android/**` or `ci.yml`, and on every push to `main` |
 | `infra/docker-compose.yml` is valid | `[gate]` | CI `compose-validate` job: `docker compose config -q` with `infra/.env.example` |
@@ -100,7 +100,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. The server integration test layer exists (Phase 3); the sync tests come with the sync endpoints, and the Android ones in Phase 4 |
 | Android architecture rules | `[backlog]` | Review and `android-reviewer` (advisory) |
 | Server architecture rules not covered by `ArchitectureTest` (DTOs only in responses, Bean Validation, problem details, transactions on repositories, an access rule on every endpoint) | `[backlog]` | Review |
-| Flyway owns the schema (`schema-management.strategy=none`) | `[backlog]` | Review. A test can assert it; none does yet |
+| Flyway owns the schema (`schema-management.strategy=none`) | `[backlog]` | Not set in `application.properties` yet: issue #19 sets it in every profile and adds a test, which makes this row `[gate]` |
 | API contract: OpenAPI generated from code and diffed in CI | `[backlog]` | Not set up. No phase of the setup brief covers it yet |
 | Security and observability rules | `[backlog]` | Review |
 | TDD: failing test first, bug fix starts with a reproducing test | `[backlog]` | Review (process rule) |

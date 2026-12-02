@@ -77,13 +77,19 @@ tasks.withType<JavaCompile> {
     }
 }
 
-// Test layers, selected by JUnit Platform engine and tag (docs/testing/README.md):
+// Test layers (docs/testing/README.md). Quarkus tests are the classes named
+// *IT; every other layer runs the remaining classes, selected by engine:
 //   test             unit (JUnit Jupiter) and property (jqwik) tests. Fast, no Docker.
-//   unitTest         JUnit Jupiter tests only, without the integration tag
+//   unitTest         JUnit Jupiter tests only
 //   propertyTest     jqwik properties only
-//   integrationTest  classes tagged "integration": @QuarkusTest, RestAssured,
-//                    PostgreSQL through Dev Services (needs Docker)
+//   integrationTest  *IT classes: @QuarkusTest, RestAssured, PostgreSQL through
+//                    Dev Services (needs Docker)
 // check runs test and integrationTest, so ./gradlew build runs every layer.
+//
+// LANDMINE: the *IT classes are kept out of the other layers by file name,
+// before JUnit sees them, not by a JUnit tag. quarkus-junit builds the
+// application (Dev Services included, so Docker) as soon as a @QuarkusTest
+// class is discovered, even when a tag filter would then skip it.
 //
 // LANDMINE: the Quarkus plugin also creates an "integrationTest" source set
 // (src/integrationTest/java) for @QuarkusIntegrationTest against the packaged
@@ -91,10 +97,10 @@ tasks.withType<JavaCompile> {
 // integrationTest task runs the tagged tests in src/test/java instead. Do not
 // put tests in src/integrationTest/java unless quarkusIntTest is wired into CI.
 //
-// LANDMINE: a @QuarkusTest class without @Tag("integration") would run in test,
-// the fast layer the Claude Code Stop hook relies on, and in PIT.
-// ArchitectureTest fails the build when the tag is missing.
-val integrationTag = "integration"
+// LANDMINE: a @QuarkusTest class not named *IT would run in test, the fast
+// layer the Claude Code Stop hook relies on, and in PIT.
+// ArchitectureTest fails the build when the name is wrong.
+val integrationTests = "**/*IT.class"
 val jqwikDatabase = layout.buildDirectory.file("jqwik-database").get().asFile.absolutePath
 
 tasks.withType<Test>().configureEach {
@@ -107,6 +113,9 @@ tasks.withType<Test>().configureEach {
     // in quarkus-junit, which sets the Quarkus test class orderer.
     // jqwik replays the seeds of failing properties from this file first.
     systemProperty("jqwik.database", jqwikDatabase)
+    // jqwik prints its report (tries, seed, original and shrunk sample) to
+    // standard output, and only for failing properties.
+    systemProperty("jqwik.reporting.onlyfailures", "true")
     testLogging {
         events("failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -114,9 +123,8 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.test {
-    useJUnitPlatform {
-        excludeTags(integrationTag)
-    }
+    exclude(integrationTests)
+    useJUnitPlatform()
 }
 
 val testSourceSet = sourceSets["test"]
@@ -130,24 +138,34 @@ fun registerTestLayer(name: String, text: String, platform: JUnitPlatformOptions
         useJUnitPlatform(platform)
     }
 
-registerTestLayer("unitTest", "Runs the JUnit Jupiter unit tests, without integration tests.") {
+val unitTest = registerTestLayer("unitTest", "Runs the JUnit Jupiter unit tests, without integration tests.") {
     includeEngines("junit-jupiter")
-    excludeTags(integrationTag)
 }
 
-registerTestLayer("propertyTest", "Runs the jqwik property tests.") {
+val propertyTest = registerTestLayer("propertyTest", "Runs the jqwik property tests.") {
     includeEngines("jqwik")
+}
+
+listOf(unitTest, propertyTest).forEach {
+    it.configure { exclude(integrationTests) }
 }
 
 val integrationTest = registerTestLayer(
     "integrationTest",
-    "Runs the integration tests (@QuarkusTest, PostgreSQL through Dev Services; needs Docker).",
+    "Runs the integration tests (*IT: @QuarkusTest, PostgreSQL through Dev Services; needs Docker).",
 ) {
     includeEngines("junit-jupiter")
-    includeTags(integrationTag)
 }
 integrationTest {
+    include(integrationTests)
     shouldRunAfter(tasks.test)
+}
+
+// The seed of a failing property must reach the console and the CI log
+// (testing.md), so the layers that run jqwik show standard output.
+// integrationTest does not: it would print the whole Quarkus log.
+listOf(tasks.test, propertyTest).forEach {
+    it.configure { testLogging.showStandardStreams = true }
 }
 
 // Coverage: report only, no threshold ([measured] in AGENTS.md). Merged report
@@ -191,14 +209,14 @@ tasks.jacocoTestReport {
 // the nightly workflow, not in the PR CI. Report only, no threshold
 // ([measured] in AGENTS.md): build/reports/pitest/.
 // LANDMINE: never widen targetTests to @QuarkusTest classes. Quarkus restarts
-// the application for every mutant, so a run takes hours. excludedGroups is a
-// second guard in case an integration test ever lands in a domain package.
+// the application for every mutant, so a run takes hours. excludedTestClasses
+// is a second guard in case an *IT class ever lands in a domain package.
 pitest {
     pitestVersion = libs.versions.pitest.core.get()
     junit5PluginVersion = libs.versions.pitest.junit5.get()
     targetClasses = setOf("app.beverageinventory.domain.*")
     targetTests = setOf("app.beverageinventory.domain.*")
-    excludedGroups = setOf(integrationTag)
+    excludedTestClasses = setOf("*IT")
     outputFormats = setOf("HTML", "XML")
     timestampedReports = false
     exportLineCoverage = true
@@ -207,6 +225,7 @@ pitest {
     jvmArgs = listOf(
         "-Djava.util.logging.manager=org.jboss.logmanager.LogManager",
         "-Djqwik.database=$jqwikDatabase",
+        "-Djqwik.reporting.onlyfailures=true",
     )
 }
 

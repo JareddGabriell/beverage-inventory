@@ -100,12 +100,10 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 
 import io.quarkus.test.junit.QuarkusTest;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
-@Tag("integration")
-class SyncPushIdempotencyTest {
+class SyncPushIdempotencyIT {
 
     @Test
     void resendingTheSameBatchDoesNotDuplicateCounts() {
@@ -125,7 +123,8 @@ class SyncPushIdempotencyTest {
 Notes:
 
 - The test artifact in Quarkus 4 is `io.quarkus:quarkus-junit` (formerly `quarkus-junit5`). `@QuarkusTest` is `io.quarkus.test.junit.QuarkusTest`.
-- Every `@QuarkusTest` class carries `@Tag("integration")`. It runs with `./gradlew integrationTest`, not with `./gradlew test`, and `ArchitectureTest` fails when the tag is missing.
+- Every `@QuarkusTest` class is named `*IT`. It runs with `./gradlew integrationTest`, not with `./gradlew test`, and `ArchitectureTest` fails when the name is wrong.
+- A property that fails prints its seed; reproduce with `@Property(seed = "...")`, and add the counterexample as an `@Example` in the same PR as the fix (see `testing.md`).
 - Commands: `./gradlew test` (unit, property and architecture tests, no Docker), `./gradlew integrationTest` (needs Docker), `./gradlew pitest` (domain only). See `docs/testing/README.md`.
 - Credentials come from helpers (`TestUsers`), never as literals next to a key (secret scan).
 - LANDMINE: never run PIT against `@QuarkusTest` classes. Quarkus restarts for every mutant.
