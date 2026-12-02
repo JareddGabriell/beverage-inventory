@@ -7,15 +7,32 @@
 # guaranteed everywhere (Fedora splits JSON::PP out of perl; Git for Windows
 # ships perl but not jq or python3). JSON_GET_BACKEND=jq|python3|perl forces
 # one backend; the tests use it to cover every fallback.
+#
+# LANDMINE: a backend that is present but cannot run must be skipped, not
+# selected. On Windows, `python3` is often the Microsoft Store execution alias:
+# it is on PATH, prints "Python was not found" and exits non-zero. Selecting it
+# (or any broken jq) would make json_get fail, and the fail-closed
+# protect-tracked-file hook would then block every edit. So each backend is
+# probed with a real parse of a tiny JSON document before it is trusted.
+json_backend_usable() {
+    case $1 in
+        jq) command -v jq > /dev/null 2>&1 && printf '{}' | jq -e . > /dev/null 2>&1 ;;
+        python3) command -v python3 > /dev/null 2>&1 \
+            && printf '{}' | python3 -I -c 'import json, sys; json.load(sys.stdin)' > /dev/null 2>&1 ;;
+        perl) perl -MJSON::PP -e 'JSON::PP->new->decode("{}")' > /dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
+
 json_get() {
     local path=$1 input backend=${JSON_GET_BACKEND:-}
     input=$(cat)
-    if [[ ${backend:-jq} == jq ]] && command -v jq > /dev/null 2>&1; then
+    if [[ ${backend:-jq} == jq ]] && json_backend_usable jq; then
         printf '%s' "$input" | jq -r --arg p "$path" \
             'getpath($p | split(".")) | if . == null then "" else tostring end'
         return
     fi
-    if [[ ${backend:-python3} == python3 ]] && command -v python3 > /dev/null 2>&1; then
+    if [[ ${backend:-python3} == python3 ]] && json_backend_usable python3; then
         printf '%s' "$input" | python3 -I -c '
 import json, sys
 value = json.load(sys.stdin)
@@ -28,7 +45,7 @@ elif isinstance(value, bool):
 sys.stdout.write(str(value))' "$path"
         return
     fi
-    if [[ ${backend:-perl} == perl ]] && perl -MJSON::PP -e 1 > /dev/null 2>&1; then
+    if [[ ${backend:-perl} == perl ]] && json_backend_usable perl; then
         printf '%s' "$input" | perl -MJSON::PP -0777 -e '
             binmode STDOUT, ":encoding(UTF-8)";
             my $v = JSON::PP->new->decode(<STDIN>);

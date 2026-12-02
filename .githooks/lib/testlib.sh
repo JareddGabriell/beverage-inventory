@@ -70,6 +70,10 @@ make_repo() {
     git -C "$dir" config user.email "test@example.com"
     git -C "$dir" config commit.gpgsign false
     git -C "$dir" config core.hooksPath /dev/null
+    # Keep fixtures byte-for-byte: on Git for Windows the global core.autocrlf
+    # defaults to true, which makes `git add` warn about LF/CRLF conversion of
+    # every text fixture. The hooks do not depend on line endings.
+    git -C "$dir" config core.autocrlf false
     printf '%s\n' "$dir"
 }
 

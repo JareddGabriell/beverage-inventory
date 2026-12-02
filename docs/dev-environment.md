@@ -14,7 +14,7 @@ The project is developed on two machines: a Fedora Linux workstation and a Windo
 | Docker | PostgreSQL and Quarkus Dev Services | On Windows, Docker Desktop (WSL2 backend) |
 | DBeaver | Inspecting the database | — |
 | perl | `no-emoji.sh` check | Shipped with Git for Windows and Fedora |
-| jq or python3 | Claude Code hooks read their JSON input | Either one is enough on Fedora, which has python3. On Windows, jq is required (see below) |
+| jq, python3 or perl | Claude Code hooks read their JSON input | The hooks probe each in turn and use the first that actually parses JSON. perl (shipped with Git for Windows and Fedora) is the universal fallback, so no extra install is strictly required (see the Windows notes about the python3 alias) |
 | Betterleaks 1.x | Secret scan in the pre-push hook | Optional locally (Fedora: `sudo dnf install betterleaks`). When it is missing, pre-push skips the scan. CI always runs it (`secret-scan` job) |
 | ShellCheck | Linting the hook scripts | `shellcheck .githooks/commit-msg .githooks/pre-push .githooks/*.sh .githooks/*/*.sh .claude/hooks/*.sh .claude/hooks/lib/*.sh` (settings in `.shellcheckrc`). CI runs it on every PR (`shellcheck` job) |
 
@@ -27,7 +27,8 @@ The project is developed on two machines: a Fedora Linux workstation and a Windo
 ## Windows
 
 - **Project folder:** keep it outside OneDrive, whose syncing interferes with Gradle, and outside the WSL filesystem.
-- **jq for the Claude Code hooks:** Claude Code runs the hooks with Git Bash, which does not ship jq. Install it with `winget install jqlang.jq` and open a new terminal. Do not rely on python3: under Git Bash, `python3` is often the Microsoft Store alias, which does not run Python. Without jq or a working python3, the PreToolUse hooks block every file edit, because they fail closed.
+- **jq for the Claude Code hooks:** Claude Code runs the hooks with Git Bash, which does not ship jq. Install it with `winget install jqlang.jq` and open a new terminal. The hooks fall back to perl (shipped with Git for Windows) when jq is absent, so jq is a convenience, not a requirement.
+- LANDMINE: under Git Bash, `python3` is usually the Microsoft Store execution alias (`%LOCALAPPDATA%\Microsoft\WindowsApps\python3`). It is on PATH, so `command -v python3` succeeds, but running it only prints "Python was not found" and exits non-zero. The hooks now probe each JSON backend with a real parse before trusting it, so a broken `python3` falls through to perl; before that fix it was selected, `json_get` failed, and the fail-closed `protect-tracked-file` hook blocked every edit. If you want a working `python3`, turn the alias off in Settings > Apps > Advanced app settings > App execution aliases (this may reveal a real Python already installed), or install one with `winget install Python.Python.3.13`.
 - **Emulator:** Docker Desktop enables Hyper-V. Turn on the "Windows Hypervisor Platform" feature so the emulator can run alongside it.
 
 ## Common setup
