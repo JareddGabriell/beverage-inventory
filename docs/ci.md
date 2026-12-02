@@ -8,14 +8,14 @@ GitHub Actions repeats the local git hook checks on every PR, builds the modules
 |---|---|---|
 | `ci.yml` | PR to `main`, push to `main`, manual | `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` |
 | `pr-title.yml` | PR opened, edited, reopened or updated | `pr-title` |
-| `nightly.yml` | Every day at 03:17 (America/Sao_Paulo), manual | `server-mutation`, `android-e2e` (placeholders until Phases 3 and 4) |
+| `nightly.yml` | Every day at 03:17 (America/Sao_Paulo), manual | `server-mutation` (PIT), `android-e2e` (placeholder until Phase 4) |
 
 ## Jobs in `ci.yml`
 
 | Job | Runs | What it does |
 |---|---|---|
 | `changes` | always | On a PR, lists the changed files and tells the module jobs whether to run |
-| `server` | PR that changes `server/**` or `ci.yml`; every push to `main` | JDK 25 Temurin, `./gradlew build` (compile, tests with Testcontainers through Dev Services) |
+| `server` | PR that changes `server/**` or `ci.yml`; every push to `main` | JDK 25 Temurin, `./gradlew build`: compile with Error Prone, `test` (unit, property, architecture), `integrationTest` (`@QuarkusTest` on PostgreSQL through Dev Services and Testcontainers), JaCoCo report, PMD, CPD, SpotBugs. Uploads the coverage report (`server-coverage`) on every run, and the test and analysis reports (`server-reports`) when it fails. See `docs/testing/README.md` |
 | `android` | PR that changes `android/**` or `ci.yml`; every push to `main` | JDK 25 Temurin (the daemon JVM in `android/gradle/gradle-daemon-jvm.properties`), `./gradlew assembleDebug lintDebug testDebugUnitTest`. Uploads the lint report when it fails |
 | `policy` | always | `.githooks/run-tests.sh`; `commit-subject.sh`, `no-ai-coauthor.sh` and `no-emoji.sh` with `--range` on the PR commits (or the pushed commits on `main`); `no-emoji.sh --tracked` |
 | `shellcheck` | always | ShellCheck on every tracked `*.sh` file or file with a shell shebang under `.githooks/` and `.claude/hooks/`, with `.shellcheckrc` |
@@ -35,6 +35,17 @@ LANDMINE: the module jobs are filtered inside the workflow, with the `changes` j
 The workflow runs on `opened`, `edited`, `reopened` and `synchronize`, so editing the title or the description runs the check again. The author, title and description reach the script through `env` and stdin, never through `${{ }}` inside `run`, so a crafted title or description cannot inject shell commands. The HTML comment check is textual: a literal `<!--` fails even inside a code span, so write "HTML comment" in prose.
 
 Dependabot PRs, identified by the PR author (`github.event.pull_request.user.login == 'dependabot[bot]'`) and never by the title or the branch, are checked differently: the title gets the Conventional Commits format, emoji and AI attribution checks but not the 72-character limit, and the description is not checked, because it is third-party release notes that never reach `main` (see [Dependabot](#dependabot)).
+
+## Nightly
+
+`nightly.yml` runs the checks that are too slow for a PR. It is not a required check: a red nightly run does not block merges, so read its result.
+
+| Job | What it does |
+|---|---|
+| `server-mutation` | JDK 25 Temurin, `./gradlew pitest` in `server/`: PIT on `app.beverageinventory.domain` and its tests. Uploads `server/build/reports/pitest/` as the `server-pitest-report` artifact (kept 30 days), also when PIT fails. The mutation score is `[measured]`: there is no threshold, so the job fails only when PIT itself fails |
+| `android-e2e` | Placeholder until Phase 4 (PIT on `:core:domain`, Maestro smoke flow) |
+
+LANDMINE: PIT must never target `@QuarkusTest` classes; Quarkus restarts for every mutant and the job would run for hours. The targets are set in `server/build.gradle.kts`.
 
 ## Pinned versions
 

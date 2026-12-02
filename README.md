@@ -39,6 +39,8 @@ In dev mode, Quarkus Dev Services starts a throwaway PostgreSQL container automa
 - `http://localhost:8080/api/ping`: connectivity check used by the app
 - `http://localhost:8080/q/health`: health check, including the database connection
 
+Tests: `./gradlew test` runs the unit, property and architecture tests (no Docker); `./gradlew build` adds the integration tests on a PostgreSQL started by Dev Services, the coverage report and the static analysis. See [docs/testing/README.md](docs/testing/README.md).
+
 ### Android app
 
 Open `android/` in Android Studio and run the `app` configuration. From the emulator, the API is reachable at `http://10.0.2.2:8080`.
@@ -63,3 +65,4 @@ Never commit the signing keystore, `.env` files, `local.properties` or any real 
 - [Decisions and roadmap](docs/decisions-and-roadmap.md)
 - [Development environment](docs/dev-environment.md)
 - [Continuous integration](docs/ci.md)
+- [Testing](docs/testing/README.md)

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="beverage-inventory"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+    <description>
+        PMD rules for the server. Starts from the quickstart ruleset that PMD
+        maintains for new projects. Exclude a rule here, with a reason, when it
+        does not fit the project. For a single false positive, use
+        @SuppressWarnings("PMD.RuleName") on the smallest element, with a
+        comment that gives the reason.
+    </description>
+
+    <rule ref="rulesets/java/quickstart.xml"/>
+</ruleset>

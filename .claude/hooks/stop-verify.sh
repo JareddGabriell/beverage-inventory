@@ -8,7 +8,8 @@
 # hook, it exits 0 so the session cannot loop.
 #
 # Commands per module:
-#   server:  ./gradlew test               (unit tests; Phase 3 moves integration tests out of it)
+#   server:  ./gradlew test               (unit, property and architecture tests; no Docker.
+#                                          Integration tests run in integrationTest, not here)
 #   android: ./gradlew testDebugUnitTest  (compiles and runs JVM unit tests of Android modules)
 #
 # LANDMINE: only uncommitted changes (including untracked files) are detected.

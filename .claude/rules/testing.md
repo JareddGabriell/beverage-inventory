@@ -7,20 +7,25 @@
 | Unit | JUnit + AssertJ | JUnit + coroutines-test + Turbine + MockK + AssertK |
 | Property | jqwik (order math, idempotency) | Kotest property or jqwik on `:core:domain`, whichever is supported |
 | Integration | `@QuarkusTest` + RestAssured + Testcontainers (real PostgreSQL) | Room in-memory + `MigrationTestHelper`, `work-testing` |
+| Architecture | ArchUnit (package boundaries, no cycles) | n/a |
 | UI | n/a | Compose UI Test on Robolectric |
 | Visual regression | n/a | Roborazzi |
 | Contract | OpenAPI generated from code, diffed in CI | Consumes the same contract |
 | E2E | n/a | Maestro on an emulator or a real phone |
 | Mutation | PIT on domain classes | PIT on `:core:domain` |
 | Coverage | JaCoCo (report only) | Kover (report only) |
+| Static analysis | Error Prone, PMD, CPD, SpotBugs | Android Lint |
 
-Most of these tools are not set up yet. Phase 3 sets up the server layers and Phase 4 the Android ones. The quality bar in `AGENTS.md` shows what actually runs today.
+The server layers are set up (Phase 3), except the contract test, which is not set up yet. `docs/testing/README.md` lists the command for each layer. Phase 4 sets up the Android layers. The quality bar in `AGENTS.md` shows what actually runs today.
 
 ## Rules
 
 - Tests are written with AI assistance, and a human reviews every test. Mutation testing is the objective check that a test catches regressions. A mutant that survives in reviewed code is a finding.
 - NEVER mock PostgreSQL to test SQL, migrations or sync. Use Testcontainers through Quarkus Dev Services.
 - NEVER mock the domain itself. Mock only the edges: clock, network and platform services.
+- MUST tag every `@QuarkusTest` and `@QuarkusIntegrationTest` class with `@Tag("integration")`, so it runs in `integrationTest` and stays out of the fast `test` task and of PIT. `ArchitectureTest` enforces it.
+- MUST put pure server business rules under `app.beverageinventory.domain`. It may depend only on the JDK, and it is the package PIT mutates.
+- NEVER add `server/src/test/resources/junit-platform.properties`. It shadows the one in `quarkus-junit`, which sets the Quarkus test class orderer; pass JUnit Platform parameters as system properties in `build.gradle.kts`.
 - MUST keep tests deterministic: inject the clock, use no real network, no `Thread.sleep` or `delay` to wait, and no dependence on test order.
 - MUST use `runTest` and test dispatchers for coroutines, and Turbine for `Flow`.
 - NEVER disable a flaky test without an open issue linked in the skip annotation. Fix the cause.
