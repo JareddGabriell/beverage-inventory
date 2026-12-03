@@ -100,7 +100,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. The server integration test layer exists (Phase 3); the sync tests come with the sync endpoints, and the Android ones in Phase 4 |
 | Android architecture rules | `[backlog]` | Review and `android-reviewer` (advisory) |
 | Server architecture rules not covered by `ArchitectureTest` (DTOs only in responses, Bean Validation, problem details, transactions on repositories, an access rule on every endpoint) | `[backlog]` | Review |
-| Flyway owns the schema (`schema-management.strategy=none`) | `[backlog]` | Not set in `application.properties` yet: issue #19 sets it in every profile and adds a test, which makes this row `[gate]` |
+| Flyway owns the schema (`schema-management.strategy=none` in every profile) | `[gate]` | `HibernateSchemaIT`, part of `integrationTest`, so of the CI `server` job: fails when the effective strategy in the test profile is not `none`, or when Hibernate creates the table of a test-only entity that has no migration. Not run by the Stop hook (integration tests need Docker) |
 | API contract: OpenAPI generated from code and diffed in CI | `[backlog]` | Not set up. No phase of the setup brief covers it yet |
 | Security and observability rules | `[backlog]` | Review |
 | TDD: failing test first, bug fix starts with a reproducing test | `[backlog]` | Review (process rule) |
