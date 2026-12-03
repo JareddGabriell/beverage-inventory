@@ -75,18 +75,49 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      # Basic provider: the MIT-licensed cache on top of actions/cache. The
-      # default "enhanced" provider is proprietary. The action also validates
-      # the Gradle wrapper checksums.
+      # setup-gradle validates the Gradle wrapper checksums. Its own cache is
+      # off: the Gradle home is cached per module with actions/cache (#16).
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-provider: basic
+          cache-disabled: true
+      # One cache per module. The key follows the module's build files, and
+      # restore-keys falls back to the newest cache of the same module, so a
+      # build file change still starts with the plugins and dependencies
+      # already downloaded. Only pushes to main save it (last steps).
+      # LANDMINE: keep the gradle-server- and gradle-android- prefixes apart.
+      # With one shared key, the job that saved first won, and the other job
+      # restored a Gradle home without its own plugins on every run (#16).
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-server-${{ runner.os }}-${{ hashFiles('server/gradle/wrapper/gradle-wrapper.properties', 'server/gradle.properties', 'server/gradle/libs.versions.toml', 'server/*.gradle.kts') }}
+          restore-keys: gradle-server-${{ runner.os }}-
       # build runs check: unit and property tests (test), integration tests
       # (integrationTest; Dev Services starts PostgreSQL with Testcontainers on
       # the runner's Docker), the JaCoCo report, Error Prone, PMD, CPD and
       # SpotBugs. PIT is not part of it; it runs in nightly.yml.
       - name: Build and test
         run: ./gradlew build --console=plain
+      # Only main writes the cache, and only under a new key (an entry is
+      # never overwritten). The daemon is stopped and the lock files removed
+      # first, so the saved Gradle home is consistent.
+      - name: Prepare Gradle cache for saving
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: |
+          ./gradlew --stop
+          rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
+      - name: Save Gradle cache
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       # Coverage is [measured]: published on every run, no threshold.
       - name: Upload coverage report
         if: success() || failure()
@@ -129,13 +160,40 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      # Wrapper validation only; the Gradle home is cached per module, as in
+      # the server job.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-provider: basic
+          cache-disabled: true
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/gradle/libs.versions.toml', 'android/gradle/gradle-daemon-jvm.properties', 'android/**/*.gradle.kts') }}
+          restore-keys: gradle-android-${{ runner.os }}-
       # The runner image ships the Android SDK with its licenses accepted, so
       # AGP downloads any missing platform (compileSdk) on its own.
       - name: Assemble, lint and unit test
         run: ./gradlew assembleDebug lintDebug testDebugUnitTest --console=plain
+      # Only main writes the cache, and only under a new key (an entry is
+      # never overwritten). The daemon is stopped and the lock files removed
+      # first, so the saved Gradle home is consistent.
+      - name: Prepare Gradle cache for saving
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: |
+          ./gradlew --stop
+          rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
+      - name: Save Gradle cache
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: Upload lint report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

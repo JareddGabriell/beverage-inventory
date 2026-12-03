@@ -50,12 +50,41 @@ LANDMINE: PIT must never target `@QuarkusTest` classes; Quarkus restarts for eve
 ## Pinned versions
 
 - Every action is pinned to a commit SHA, with the release tag in a comment. Dependabot updates both.
-- `gradle/actions/setup-gradle` uses `cache-provider: basic`, the MIT-licensed cache built on `actions/cache`. The default `enhanced` provider is proprietary. The action also validates the Gradle wrapper checksums. Only runs on `main` write the cache; PR runs read it.
+- `gradle/actions/setup-gradle` validates the Gradle wrapper checksums. Its cache is disabled (`cache-disabled: true`): the Gradle home is cached with `actions/cache`, one cache per module (see [Gradle cache and network retries](#gradle-cache-and-network-retries)). Its default `enhanced` cache provider is proprietary, and its `basic` provider caused #16.
 - ShellCheck, actionlint and Betterleaks are downloaded from their GitHub releases and checked against a SHA-256 checksum written in `ci.yml`. A mismatch fails the job before the binary runs. The ShellCheck version is set once, at the workflow level, and shared by the `shellcheck` and `actionlint` jobs.
 
 LANDMINE: change a tool version and its checksum together, in the same commit. Take the checksum from the release (`checksums.txt` for Betterleaks, `actionlint_<version>_checksums.txt` for actionlint, the asset digest for ShellCheck). Betterleaks must stay on 1.x: 2.x drops `--log-opts` and `.gitleaksignore` (see `.gitleaks.toml`).
 
 LANDMINE: actionlint silently skips its ShellCheck rule when it cannot run the binary. The `actionlint` job resolves the pinned ShellCheck first, so a missing binary fails the step instead.
+
+## Gradle cache and network retries
+
+The `server` and `android` jobs, and the nightly `server-mutation` job, restore the Gradle home (`~/.gradle/caches` and `~/.gradle/wrapper`) with `actions/cache/restore`:
+
+| Module | Key | Fallback (`restore-keys`) |
+|---|---|---|
+| `server` | `gradle-server-<os>-<hash>` of `server/gradle/wrapper/gradle-wrapper.properties`, `server/gradle.properties`, `server/gradle/libs.versions.toml`, `server/*.gradle.kts` | newest `gradle-server-<os>-` |
+| `android` | `gradle-android-<os>-<hash>` of `android/gradle/wrapper/gradle-wrapper.properties`, `android/gradle.properties`, `android/gradle/libs.versions.toml`, `android/gradle/gradle-daemon-jvm.properties`, `android/**/*.gradle.kts` | newest `gradle-android-<os>-` |
+
+Only a push to `main` saves, and only when the exact key was not restored: the job stops the Gradle daemon, removes the lock files and saves under the new key. PR runs read the caches of `main` and never write. A PR that changes a build file misses the exact key but restores the newest cache of its module, so only what changed is downloaded. `nightly.yml` restores the server cache and never saves.
+
+Both modules set `systemProp.org.gradle.internal.repository.max.tentatives=6` in their `gradle.properties`. Gradle then makes up to 6 attempts for each repository request that fails with a transient error (socket errors and timeouts, HTTP 408, 429 and server errors), waiting 1 s before the second attempt and doubling the wait each time: about 31 s in all, instead of about 3 s with the default of 3 attempts.
+
+LANDMINE: `org.gradle.internal.repository.max.tentatives` is internal and undocumented. It was read from the Gradle 9.9.3 bytecode (`ErrorHandlingModuleComponentRepository`, default 3; `org.gradle.internal.repository.initial.backoff`, default 1000 ms) and checked by experiment. Gradle ignores an unknown property name without a warning, so check that it still exists after every Gradle upgrade.
+
+### Why: intermittent "plugin was not found" (#16)
+
+Four jobs failed on 2026-12-01 and 2026-12-02 before compiling anything, with `Plugin [id: '...'] was not found in any of the following sources ... could not resolve plugin artifact`: `org.gradle.toolchains.foojay-resolver-convention` 1.0.0 in `android`, `io.quarkus` 4.0.1 in `server`. Rerunning the same commit passed. What the logs and experiments showed:
+
+- **Repository.** Both plugin markers exist only on the Gradle Plugin Portal (`plugins.gradle.org`); Maven Central answers 404 for them, which is normal. So every cold build depended on the Portal. In run 46726040932 both jobs failed at the same moment on different plugins, which points at the Portal or the network, not at a plugin.
+- **HTTP status or timeout.** Not in the logs, and not recoverable. Gradle 9.9.3 hides the network cause of a failed plugin resolution: a refused connection, reproduced locally through a proxy on a closed port, prints exactly the CI message, with no cause under `--stacktrace` or `--info`. After the last failed attempt Gradle disables the repository for the rest of the build and reports the plugin as not found.
+- **Cache.** None of the four jobs restored a cache (`Basic caching did not find an entry to restore`). The `basic` provider of `setup-gradle` used one key for the whole repository, a hash of every Gradle file in both modules, with no fallback. Any build file change in either module emptied it for both jobs, and the two jobs shared the key, so whichever saved first won and the other restored a Gradle home without its own plugins. In practice almost every run resolved its plugins from the Portal, with only 3 attempts within about 3 s.
+
+The fix addresses all three: a cache per module with a fallback (most runs no longer reach the network for plugins), 6 attempts over about 31 s for the runs that still do, and one Portal dependency fewer. `foojay-resolver-convention` was removed from `android/settings.gradle.kts`: the Android build declares no Java toolchain, CI installs JDK 25 with `setup-java`, and Gradle provisions the daemon JVM from the URLs in `android/gradle/gradle-daemon-jvm.properties` without a resolver plugin. The Android build now resolves every plugin from Google Maven and Maven Central (checked with the Plugin Portal removed and `--refresh-dependencies`). Rerunning failed jobs automatically was ruled out: it would hide the failure, not reduce it.
+
+LANDMINE: `./gradlew updateDaemonJvm` needs a toolchain resolver plugin to write the download URLs, and fails without one. To change the daemon JVM version, add `foojay-resolver-convention` back to `android/settings.gradle.kts` in that commit, run the task, and remove the plugin again.
+
+If the failure comes back, the cause still will not be in the log. Look at whether the job restored a cache (`Cache restored from key` in the `Restore Gradle cache` step) and at the Gradle Plugin Portal status page for the time of the run.
 
 ## Secret scan and `.gitleaksignore`
 

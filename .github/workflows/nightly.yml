@@ -38,7 +38,18 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-provider: basic
+          cache-disabled: true
+      # Reads the server cache that the CI server job saves on main; never
+      # writes one.
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-server-${{ runner.os }}-${{ hashFiles('server/gradle/wrapper/gradle-wrapper.properties', 'server/gradle.properties', 'server/gradle/libs.versions.toml', 'server/*.gradle.kts') }}
+          restore-keys: gradle-server-${{ runner.os }}-
       # LANDMINE: PIT targets app.beverageinventory.domain only (build.gradle.kts).
       # Pointing it at @QuarkusTest classes makes this job take hours.
       - name: Mutation testing (PIT)
