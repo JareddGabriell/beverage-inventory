@@ -8,7 +8,7 @@ GitHub Actions repeats the local git hook checks on every PR, builds the modules
 |---|---|---|
 | `ci.yml` | PR to `main`, push to `main`, manual | `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` |
 | `pr-title.yml` | PR opened, edited, reopened or updated | `pr-title` |
-| `nightly.yml` | Every day at 03:17 (America/Sao_Paulo), manual | `server-mutation` (PIT), `android-mutation` (PIT), `android-e2e` (Maestro on an emulator) |
+| `nightly.yml` | Every day at 03:17 (America/Sao_Paulo), manual | `server-mutation` (PIT), `android-mutation` (PIT) |
 
 ## Jobs in `ci.yml`
 
@@ -44,7 +44,8 @@ Dependabot PRs, identified by the PR author (`github.event.pull_request.user.log
 |---|---|
 | `server-mutation` | JDK 25 Temurin, `./gradlew pitest` in `server/`: PIT on `app.beverageinventory.domain` and its tests. Uploads `server/build/reports/pitest/` as the `server-pitest-report` artifact (kept 30 days), also when PIT fails. The mutation score is `[measured]`: there is no threshold, so the job fails only when PIT itself fails |
 | `android-mutation` | JDK 25 Temurin, `./gradlew :core:domain:pitest` in `android/`: PIT on `:core:domain` and its tests. Uploads `android/core/domain/build/reports/pitest/` as the `android-pitest-report` artifact (kept 30 days). `[measured]`, like `server-mutation` |
-| `android-e2e` | Builds the debug APK, installs Maestro 2.13.0 (checked against its SHA-256), opens `/dev/kvm` and starts an Android 17 (API 37, `google_apis`, x86_64) emulator with `ReactiveCircus/android-emulator-runner`, then installs the APK and runs `android/maestro/smoke.yaml`. Fails when the flow fails. Uploads the Maestro output as `android-e2e-maestro` when it fails |
+
+The Maestro smoke flow (`android/maestro/`) is not in CI: a nightly emulator job never passed on the hosted runners, and issue #25 lists what was tried. Run it locally before a release.
 
 LANDMINE: PIT must never target `@QuarkusTest` classes; Quarkus restarts for every mutant and the job would run for hours. The targets are set in `server/build.gradle.kts`.
 
@@ -52,9 +53,9 @@ LANDMINE: PIT must never target `@QuarkusTest` classes; Quarkus restarts for eve
 
 - Every action is pinned to a commit SHA, with the release tag in a comment. Dependabot updates both.
 - `gradle/actions/setup-gradle` validates the Gradle wrapper checksums. Its cache is disabled (`cache-disabled: true`): the Gradle home is cached with `actions/cache`, one cache per module (see [Gradle cache and network retries](#gradle-cache-and-network-retries)). Its default `enhanced` cache provider is proprietary, and its `basic` provider caused #16.
-- ShellCheck, actionlint, Betterleaks and Maestro are downloaded from their GitHub releases and checked against a SHA-256 checksum written in the workflow. A mismatch fails the job before the binary runs. The ShellCheck version is set once, at the workflow level, and shared by the `shellcheck` and `actionlint` jobs.
+- ShellCheck, actionlint and Betterleaks are downloaded from their GitHub releases and checked against a SHA-256 checksum written in the workflow. A mismatch fails the job before the binary runs. The ShellCheck version is set once, at the workflow level, and shared by the `shellcheck` and `actionlint` jobs.
 
-LANDMINE: change a tool version and its checksum together, in the same commit. Take the checksum from the release (`checksums.txt` for Betterleaks, `actionlint_<version>_checksums.txt` for actionlint, `checksums_sha256.txt` for Maestro, the asset digest for ShellCheck). Betterleaks must stay on 1.x: 2.x drops `--log-opts` and `.gitleaksignore` (see `.gitleaks.toml`).
+LANDMINE: change a tool version and its checksum together, in the same commit. Take the checksum from the release (`checksums.txt` for Betterleaks, `actionlint_<version>_checksums.txt` for actionlint, the asset digest for ShellCheck). Betterleaks must stay on 1.x: 2.x drops `--log-opts` and `.gitleaksignore` (see `.gitleaks.toml`).
 
 LANDMINE: actionlint silently skips its ShellCheck rule when it cannot run the binary. The `actionlint` job resolves the pinned ShellCheck first, so a missing binary fails the step instead.
 

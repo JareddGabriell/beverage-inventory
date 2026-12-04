@@ -3,11 +3,12 @@ name: Nightly
 # Slow checks that do not fit in a PR run:
 #   server-mutation   PIT on the server domain classes, report as an artifact
 #   android-mutation  PIT on :core:domain, report as an artifact
-#   android-e2e       the Maestro smoke flow on an Android emulator
 #
 # Mutation scores are [measured]: the jobs fail only when PIT itself fails, not
-# on a low score. Read the report artifacts. android-e2e fails when the flow
-# fails.
+# on a low score. Read the report artifacts.
+#
+# The Maestro smoke flow (android/maestro/) runs locally only. A job that ran
+# it on an emulator here never passed; issue #25 has the attempts.
 
 on:
   schedule:
@@ -102,94 +103,3 @@ jobs:
           path: android/core/domain/build/reports/pitest/
           if-no-files-found: warn
           retention-days: 30
-
-  android-e2e:
-    name: android-e2e
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: android
-    env:
-      # LANDMINE: bump version and checksum together, from
-      # checksums_sha256.txt of the mobile-dev-inc/maestro release.
-      MAESTRO_VERSION: 2.13.0
-      MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
-      MAESTRO_CLI_NO_ANALYTICS: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '25'
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-disabled: true
-      - name: Restore Gradle cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/gradle/libs.versions.toml', 'android/gradle/gradle-daemon-jvm.properties', 'android/**/*.gradle.kts') }}
-          restore-keys: gradle-android-${{ runner.os }}-
-      - name: Build the debug APK
-        run: ./gradlew assembleDebug --console=plain
-      - name: Install Maestro
-        run: |
-          archive="${RUNNER_TEMP}/maestro.zip"
-          curl -fsSL --retry 3 -o "$archive" \
-            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
-          echo "${MAESTRO_SHA256}  ${archive}" | sha256sum --check --strict
-          unzip -q "$archive" -d "$RUNNER_TEMP"
-          echo "${RUNNER_TEMP}/maestro/bin" >> "$GITHUB_PATH"
-      # The hosted Ubuntu runners expose /dev/kvm, but only to root until
-      # this rule opens it (android-emulator-runner README).
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      # Same Android version as targetSdk (37) and the local AVD.
-      # LANDMINE: api-level is pasted into the SDK package names
-      # (platforms;android-<api-level> and the system image), and API 37
-      # packages are named android-37.0, not android-37. Keep the quotes.
-      - name: Run the Maestro smoke flow on an emulator
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: '37.0'
-          target: google_apis
-          arch: x86_64
-          # The action defaults (2 cores, default RAM, 600 s) did not boot
-          # the API 37 image: adb reported the device offline until the
-          # timeout. The hosted runner has 4 vCPUs and 16 GB. The default
-          # data partition was too small to install the APK ("Requested
-          # internal only, but not enough space").
-          cores: 4
-          ram-size: 4096M
-          disk-size: 6G
-          emulator-boot-timeout: 900
-          disable-animations: true
-          working-directory: android
-          # Each line runs on its own. sys.boot_completed turns 1 before the
-          # package manager accepts installs ("Failure calling service
-          # package: Broken pipe"), so wait for pm, retry the install, and
-          # fail here if the app is still not installed.
-          script: |
-            timeout 300 adb shell 'until pm path android > /dev/null 2>&1; do sleep 2; done'
-            for attempt in 1 2 3; do adb install -r app/build/outputs/apk/debug/app-debug.apk && break; echo "install attempt ${attempt} failed"; sleep 15; done
-            adb shell pm path app.beverageinventory
-            mkdir -p build/maestro
-            maestro test --format junit --output build/maestro/report.xml maestro/smoke.yaml
-      - name: Upload Maestro output
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-e2e-maestro
-          path: |
-            android/build/maestro/
-            ~/.maestro/tests/
-          if-no-files-found: ignore
-          retention-days: 7

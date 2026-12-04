@@ -112,4 +112,4 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Server mutation score (PIT) | `[measured]` | `nightly.yml` `server-mutation` job: `./gradlew pitest` on `app.beverageinventory.domain`, report uploaded as the `server-pitest-report` artifact. No threshold; not part of the PR CI |
 | Android coverage (Kover) | `[measured]` | CI `android` job: merged report of `:app` (debug) and `:core:domain`, uploaded as the `android-coverage` artifact on every run. No threshold |
 | Android mutation score (PIT on `:core:domain`) | `[measured]` | `nightly.yml` `android-mutation` job: `./gradlew :core:domain:pitest`, report uploaded as the `android-pitest-report` artifact. No threshold; not part of the PR CI |
-| Android E2E smoke flow (Maestro) | `[measured]` | `nightly.yml` `android-e2e` job: `android/maestro/smoke.yaml` on an API 37 emulator. A failure turns the nightly run red but does not block merges |
+| Android E2E smoke flow (Maestro) | `[backlog]` | Runs locally only (`android/maestro/README.md`). A nightly emulator job never passed on the hosted runners; issue #25 |

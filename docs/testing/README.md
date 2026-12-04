@@ -113,11 +113,11 @@ The examples that prove the Room and WorkManager wiring use a test-only database
 | Coverage | `app/build/reports/kover/html/index.html` (and `report.xml`) | artifact `android-coverage`, every run |
 | Mutation | `core/domain/build/reports/pitest/index.html` (and `mutations.xml`) | artifact `android-pitest-report`, every nightly run |
 | Lint | `app/build/reports/lint-results-debug.html` | artifact `android-reports`, when the `android` job fails |
-| E2E | `build/maestro/report.xml` (JUnit), screenshots and logs in `~/.maestro/tests/` | artifact `android-e2e-maestro`, when the nightly `android-e2e` job fails |
+| E2E | Maestro prints each step; screenshots and logs in `~/.maestro/tests/` | not in CI (#25) |
 
 ### What fails the build
 
-The CI `android` job fails on: a failing test in any layer, a screenshot that differs from its approved image or has none, an Android Lint error, an Android dependency in `:core:domain`, and an exported Room schema that the build created or changed without it being committed. The nightly `android-e2e` job fails when the Maestro flow fails; it does not block merges.
+The CI `android` job fails on: a failing test in any layer, a screenshot that differs from its approved image or has none, an Android Lint error, an Android dependency in `:core:domain`, and an exported Room schema that the build created or changed without it being committed. The Maestro flow runs locally only (#25).
 
 Coverage and mutation scores never fail the build. They are `[measured]` until a CI job enforces a threshold (see the quality bar in `AGENTS.md`).
 

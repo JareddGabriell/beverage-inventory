@@ -1,10 +1,10 @@
 # Maestro flows
 
-End-to-end flows that drive the installed debug app on an emulator or a phone. Today there is one: `smoke.yaml` launches the app from a clean state and checks that the first screen shows up. The nightly workflow runs it on an Android 17 (API 37) emulator (`android-e2e` job in `.github/workflows/nightly.yml`).
+End-to-end flows that drive the installed debug app on an emulator or a phone. Today there is one: `smoke.yaml` launches the app from a clean state and checks that the first screen shows up. It runs locally only: a CI job on an emulator never passed on the hosted runners (issue #25). Run it before a release.
 
 ## Install Maestro
 
-Use the version that CI pins (`MAESTRO_VERSION` in `nightly.yml`), from the official GitHub release, and check the archive against `checksums_sha256.txt` of the same release:
+Use the version the project was checked with, from the official GitHub release, and check the archive against `checksums_sha256.txt` of the same release:
 
 ```bash
 version=2.13.0
