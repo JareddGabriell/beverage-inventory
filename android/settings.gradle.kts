@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Beverage Inventory"
 include(":app")
+include(":core:domain")

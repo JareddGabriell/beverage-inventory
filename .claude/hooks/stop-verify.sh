@@ -10,7 +10,9 @@
 # Commands per module:
 #   server:  ./gradlew test               (unit, property and architecture tests; no Docker.
 #                                          Integration tests run in integrationTest, not here)
-#   android: ./gradlew testDebugUnitTest  (compiles and runs JVM unit tests of Android modules)
+#   android: ./gradlew test               (unit and property tests of :core:domain, and the
+#                                          debug unit tests of :app: JVM, Robolectric and the
+#                                          Roborazzi screenshot verification)
 #
 # LANDMINE: only uncommitted changes (including untracked files) are detected.
 # Committed work is covered by CI, not by this hook.
@@ -43,7 +45,7 @@ if changed server/src; then
     run_check server ./gradlew --quiet --console=plain test
 fi
 if changed android; then
-    run_check android ./gradlew --quiet --console=plain testDebugUnitTest
+    run_check android ./gradlew --quiet --console=plain test
 fi
 
 if [[ -n $failures ]]; then

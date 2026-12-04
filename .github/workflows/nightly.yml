@@ -1,12 +1,14 @@
 name: Nightly
 
-# Slow checks that do not fit in a PR run. server-mutation runs PIT on the
-# server domain classes and uploads the report. Phase 4 fills in Android
-# mutation testing and the Maestro E2E flow; until then android-e2e only states
-# that it is not configured.
+# Slow checks that do not fit in a PR run:
+#   server-mutation   PIT on the server domain classes, report as an artifact
+#   android-mutation  PIT on :core:domain, report as an artifact
 #
-# Mutation scores are [measured]: the job fails only when PIT itself fails, not
-# on a low score. Read the report artifact.
+# Mutation scores are [measured]: the jobs fail only when PIT itself fails, not
+# on a low score. Read the report artifacts.
+#
+# The Maestro smoke flow (android/maestro/) runs locally only. A job that ran
+# it on an emulator here never passed; issue #25 has the attempts.
 
 on:
   schedule:
@@ -63,10 +65,41 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-  android-e2e:
-    name: android-e2e
+  android-mutation:
+    name: android-mutation
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
     steps:
-      - name: Not configured yet
-        run: echo "::notice title=android-e2e::PIT on :core:domain and the Maestro smoke flow arrive in Phase 4."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+      # Reads the android cache that the CI android job saves on main; never
+      # writes one.
+      - name: Restore Gradle cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/gradle/libs.versions.toml', 'android/gradle/gradle-daemon-jvm.properties', 'android/**/*.gradle.kts') }}
+          restore-keys: gradle-android-${{ runner.os }}-
+      - name: Mutation testing (PIT)
+        run: ./gradlew :core:domain:pitest --console=plain
+      - name: Upload mutation report
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-pitest-report
+          path: android/core/domain/build/reports/pitest/
+          if-no-files-found: warn
+          retention-days: 30

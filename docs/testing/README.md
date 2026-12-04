@@ -1,6 +1,6 @@
 # Testing
 
-The strategy and the rules live in `.claude/rules/testing.md` and `.claude/rules/tdd.md`. This page lists what is set up and the command for each layer. Phase 4 adds the Android layers and Phase 5 completes this page (test pyramid, what runs where, manual checklist).
+The strategy and the rules live in `.claude/rules/testing.md` and `.claude/rules/tdd.md`. This page lists what is set up and the command for each layer, for the [server](#server) and the [Android app](#android). Phase 5 completes it (test pyramid, what runs where, manual checklist).
 
 ## Server
 
@@ -77,3 +77,85 @@ Property tests (jqwik) are the one exception to the deterministic-test rule: the
 The Quarkus BOM (4.0.1) manages JUnit (6.1.3), Mockito, RestAssured, Testcontainers and JaCoCo (0.8.16). The other tools are pinned in `server/gradle/libs.versions.toml`, which Dependabot updates. Each was run on JDK 25 with Quarkus 4.0.1 before it was added.
 
 LANDMINE: jqwik and the PIT JUnit 5 plugin are built against JUnit Platform 1.x, and the Quarkus BOM forces JUnit Platform 6.x on them. They work with Quarkus 4.0.1; rerun `test`, `integrationTest` and `pitest` after every Quarkus or test-tool bump.
+
+## Android
+
+Run every command from `android/`. Two modules have tests:
+
+- `:core:domain`: pure Kotlin/JVM (entities, value objects, order math, validation). Tests in `core/domain/src/test/kotlin`, on JUnit Platform (JUnit Jupiter 5.14 and jqwik).
+- `:app`: Android. Tests in `app/src/test/java`, on JUnit 4, which Robolectric and the androidx test rules use. There are no instrumented tests (`src/androidTest`): Robolectric runs the Android layers on the JVM, and Maestro covers the real device.
+
+| Layer | Tools | Where | Command | Needs |
+|---|---|---|---|---|
+| Unit (domain) | JUnit Jupiter, AssertK | `:core:domain` | `./gradlew :core:domain:test` | JVM |
+| Property | jqwik (with `jqwik-kotlin`) | `@Property` methods in `:core:domain` | `./gradlew :core:domain:test` | JVM |
+| Unit (app) | JUnit 4, kotlinx-coroutines-test (`runTest`), Turbine, MockK (edges only), AssertK | `:app` | `./gradlew :app:testDebugUnitTest` | JVM |
+| Room | in-memory Room database, `MigrationTestHelper` | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
+| WorkManager | `work-testing` (`TestListenableWorkerBuilder`, `WorkManagerTestInitHelper`, test driver for constraints) | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
+| UI | Compose UI Test (`createComposeRule`) | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
+| Visual regression | Roborazzi (`captureRoboImage`), Robolectric native graphics | `:app`; approved images in `app/src/test/screenshots` | `./gradlew :app:verifyRoborazziDebug` | JVM |
+| All of the above | | | `./gradlew test` | JVM |
+| Coverage | Kover | merged report of `:app` (debug) and `:core:domain` | `./gradlew :app:koverHtmlReport` | JVM |
+| Mutation | PIT (STRONGER mutators) | `:core:domain` and its tests only | `./gradlew :core:domain:pitest` | JVM |
+| E2E | Maestro | `maestro/smoke.yaml` | `./gradlew installDebug && maestro test maestro/smoke.yaml` | emulator or phone, see `maestro/README.md` |
+| Static analysis | Android Lint | `:app` | `./gradlew lintDebug` | JVM |
+
+`./gradlew test` runs `:core:domain:test` and `:app:testDebugUnitTest` (AGP 9 creates unit tests for the debug build type only). It verifies the screenshots too: `gradle.properties` sets `roborazzi.test.verify=true`. The Claude Code Stop hook runs it when `android/` has uncommitted changes, and the CI `android` job runs it on every PR that changes `android/`.
+
+The examples that prove the Room and WorkManager wiring use a test-only database and worker (`app/src/test/java/app/beverageinventory/probe/`), because the app has neither yet. Replace them with tests of the real database and outbox worker when those arrive; keep the test shapes.
+
+### Reports
+
+| Report | Path under `android/` | In CI |
+|---|---|---|
+| Tests | `app/build/reports/tests/testDebugUnitTest/index.html`, `core/domain/build/reports/tests/test/index.html` | artifact `android-reports`, when the `android` job fails |
+| Screenshots | approved: `app/src/test/screenshots/`; actual and comparison images: `app/build/outputs/roborazzi/` | artifact `android-reports`, when the `android` job fails |
+| Coverage | `app/build/reports/kover/html/index.html` (and `report.xml`) | artifact `android-coverage`, every run |
+| Mutation | `core/domain/build/reports/pitest/index.html` (and `mutations.xml`) | artifact `android-pitest-report`, every nightly run |
+| Lint | `app/build/reports/lint-results-debug.html` | artifact `android-reports`, when the `android` job fails |
+| E2E | Maestro prints each step; screenshots and logs in `~/.maestro/tests/` | not in CI (#25) |
+
+### What fails the build
+
+The CI `android` job fails on: a failing test in any layer, a screenshot that differs from its approved image or has none, an Android Lint error, an Android dependency in `:core:domain`, and an exported Room schema that the build created or changed without it being committed. The Maestro flow runs locally only (#25).
+
+Coverage and mutation scores never fail the build. They are `[measured]` until a CI job enforces a threshold (see the quality bar in `AGENTS.md`).
+
+### Screenshots
+
+A screenshot test captures a composable with `captureRoboImage()` and compares it with the approved image of the same name in `app/src/test/screenshots/`. To approve a visual change on purpose:
+
+1. Run `./gradlew :app:recordRoborazziDebug`. It rewrites the images of the tests that ran.
+2. Look at every changed image (`git diff --stat app/src/test/screenshots`, then open them), and commit the ones that are right together with the code change. The PR shows the old and new images.
+
+A new screenshot test fails until its image is recorded and committed. Render with fixed inputs: `BeverageInventoryTheme(darkTheme = false, dynamicColor = false)`, never the wallpaper-based dynamic color.
+
+### Room schemas and migrations
+
+Room exports the schema of every database to `app/schemas/<database class>/<version>.json` when it compiles. Commit those files with the change. When an entity changes:
+
+1. Bump the database `version`, and add a `Migration` from the previous version (never `fallbackToDestructiveMigration`).
+2. Build, and commit the new `<version>.json`. Never edit a schema that is already in `main`.
+3. Add a `MigrationTestHelper` test that creates the old version, inserts rows, runs the migration with `runMigrationsAndValidate` and checks the rows (see `ProbeMigrationTest`).
+
+`MigrationTestHelper` reads the schemas from the assets of the debug variant (`app/build.gradle.kts`), so the migration tests run on Robolectric.
+
+LANDMINE: an entity changed without a version bump rewrites the schema of the current version. The migration test then fails, and CI fails on the uncommitted schema change. Committing the rewritten file to silence both would break the phones that have the old schema installed.
+
+### Conventions
+
+- `:core:domain` holds pure business rules. It never depends on Android: its build fails when a dependency in the `androidx`, `com.android` or `com.google.android` groups, or a module named `*-android` (such as `kotlinx-coroutines-android`), reaches its classpaths, and `android.*` does not compile there. Test it with plain JVM tests, which PIT mutates.
+- Mock only the edges with MockK (clock, network, platform services); never the domain or Room. Use an in-memory Room database instead of a mocked DAO.
+- Use `runTest` for coroutines and Turbine for `Flow` (`flow.test { awaitItem() }`).
+- Robolectric runs on the `targetSdk` (Android 17, API 37). `testOptions.unitTests.isIncludeAndroidResources` is on, so resources and assets resolve as on a device.
+- Property tests follow the same rules as on the server ([Property tests](#property-tests)): `:core:domain` sets `jqwik.database` and shows standard output, so a failing property prints its seed and shrunk sample.
+
+LANDMINE: KSP incremental processing is off (`ksp.incremental=false` in `gradle.properties`). With it on, any change to `app/src/main` made `kspDebugUnitTestKotlin` fail with "Number of loaded files in snapshots differs".
+
+LANDMINE: `:core:domain` compiles against the JDK, so it can call a Java API that Android 8 (minSdk 26) lacks, and only the phone would fail. Android Lint does not check API levels in JVM modules. Until #23 adds a check, keep to Java APIs available on API 26 (or backported by D8).
+
+### Versions
+
+Every tool is pinned in `android/gradle/libs.versions.toml`, which Dependabot updates, and was run with AGP 9.5.3, Kotlin 2.4.21, Gradle 9.9.3 and compileSdk 37.1 before it was added.
+
+LANDMINE: jqwik 1.10.2 is built against JUnit Platform 1.14, so `:core:domain` uses JUnit Jupiter 5.14, not 6. Move to JUnit 6 only with a jqwik release built for it.

@@ -16,6 +16,7 @@ The project is developed on two machines: a Fedora Linux workstation and a Windo
 | perl | `no-emoji.sh` check | Shipped with Git for Windows and Fedora |
 | jq, python3 or perl | Claude Code hooks read their JSON input | The hooks probe each in turn and use the first that actually parses JSON. perl (shipped with Git for Windows and Fedora) is the universal fallback, so no extra install is strictly required (see the Windows notes about the python3 alias) |
 | Betterleaks 1.x | Secret scan in the pre-push hook | Optional locally (Fedora: `sudo dnf install betterleaks`). When it is missing, pre-push skips the scan. CI always runs it (`secret-scan` job) |
+| Maestro 2.13.0 | Android E2E smoke flow (`android/maestro/`) | Install and run steps in `android/maestro/README.md`. Not in CI yet (#25), so run it locally before a release |
 | ShellCheck | Linting the hook scripts | `shellcheck .githooks/commit-msg .githooks/pre-push .githooks/*.sh .githooks/*/*.sh .claude/hooks/*.sh .claude/hooks/lib/*.sh` (settings in `.shellcheckrc`). CI runs it on every PR (`shellcheck` job) |
 
 ## Fedora
@@ -84,7 +85,7 @@ On Windows, run the installer from Git Bash. Git runs the hooks with its bundled
 The project settings in `.claude/settings.json` disable commit and PR attribution, allow the routine commands, and add these hooks:
 
 - PreToolUse: blocks edits to Flyway migrations and Room schema JSON files that already exist in `origin/main`. Files on a feature branch that are not merged yet stay editable. If `origin/main` is not available locally, edits to those paths are blocked until you run `git fetch origin main`.
-- Stop: when `server/src` or `android/` has uncommitted changes, runs `./gradlew test` (server) or `./gradlew testDebugUnitTest` (android) and sends failures back to Claude.
+- Stop: when `server/src` or `android/` has uncommitted changes, runs `./gradlew test` in the module that changed (server: unit, property and architecture tests; android: `:core:domain` and the debug unit tests of `:app`, screenshot verification included) and sends failures back to Claude.
 
 ## Conventions
 

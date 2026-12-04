@@ -20,7 +20,7 @@ Each module has its own Gradle wrapper. Run Gradle from the module directory (`c
 ## Layout
 
 ```
-android/            Android app (one :app module today; :core:domain comes in Phase 4)
+android/            Android app: :app and the pure Kotlin :core:domain
 server/             Quarkus API
 infra/              docker-compose.yml, .env.example
 docs/               project documentation
@@ -86,18 +86,22 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Server build and tests pass: unit, property (jqwik) and integration tests (`@QuarkusTest` on PostgreSQL 18 through Dev Services) | `[gate]` | CI `server` job: `./gradlew build` on JDK 25, which runs `check` (`test` and `integrationTest`). Runs on PRs that change `server/**` or `ci.yml`, and on every push to `main`. Commands per layer in `docs/testing/README.md` |
 | Server package boundaries: layers used only from above, `domain` depends only on the JDK, no package cycles, every `@QuarkusTest` named `*IT` | `[gate]` | `ArchitectureTest` (ArchUnit), part of `./gradlew test`, so of the CI `server` job and the Stop hook |
 | Server static analysis: Error Prone checks at ERROR severity, PMD (`server/config/pmd/ruleset.xml`), CPD (100 tokens, main sources), SpotBugs (default confidence) | `[gate]` | CI `server` job: `./gradlew build` runs them through `check` (Error Prone inside `javac`). Error Prone warnings are printed and do not fail |
-| Android build, lint and unit tests pass | `[gate]` | CI `android` job: `assembleDebug lintDebug testDebugUnitTest`. Runs on PRs that change `android/**` or `ci.yml`, and on every push to `main` |
+| Android build, lint and tests pass: `:core:domain` unit and property (jqwik) tests, `:app` unit tests on the JVM and Robolectric (Compose UI, Room in-memory and `MigrationTestHelper`, `work-testing`) | `[gate]` | CI `android` job: `assembleDebug lintDebug test`. Runs on PRs that change `android/**` or `ci.yml`, and on every push to `main`. Commands per layer in `docs/testing/README.md` |
+| Android screenshots match the approved images (Roborazzi) | `[gate]` | CI `android` job and the Stop hook: `./gradlew test` verifies them, because `android/gradle.properties` sets `roborazzi.test.verify=true`. A changed or new image needs `recordRoborazziDebug` and a commit |
+| `:core:domain` has no Android dependency | `[gate]` | `android/core/domain/build.gradle.kts` fails dependency resolution for any `androidx`, `com.android` or `com.google.android` group, or any module named `*-android`, on its classpaths, so compilation fails; `android.*` does not compile in a JVM module. Runs in the CI `android` job and the Stop hook |
+| Exported Room schemas are committed with the code | `[gate]` | CI `android` job: fails when the build creates or changes a file under `android/app/schemas` that is not committed. A changed entity without a version bump also fails its `MigrationTestHelper` test |
+| `:core:domain` uses only Java APIs available on minSdk 26 | `[backlog]` | Not checked: Android Lint skips API levels in JVM modules. Issue #23 |
 | `infra/docker-compose.yml` is valid | `[gate]` | CI `compose-validate` job: `docker compose config -q` with `infra/.env.example` |
 | Claude Code does not edit Flyway migrations merged into main | `[gate]` | PreToolUse hook: `.claude/hooks/protect-tracked-file.sh flyway` blocks files present in `origin/main`, and fails closed when `origin/main` is missing locally. Covers Write, Edit and MultiEdit only, not shell commands or humans, and is only as fresh as the last fetch |
 | Claude Code does not edit Room schema JSON merged into main | `[gate]` | PreToolUse hook: `.claude/hooks/protect-tracked-file.sh room` (same criterion and limits) |
-| Claude Code leaves `server/src` and `android/` compiling with unit tests green | `[gate]` | Stop hook: `.claude/hooks/stop-verify.sh` (uncommitted changes only). On the server it runs `./gradlew test` (unit, property and architecture tests, no Docker), not the integration tests |
+| Claude Code leaves `server/src` and `android/` compiling with unit tests green | `[gate]` | Stop hook: `.claude/hooks/stop-verify.sh` (uncommitted changes only). It runs `./gradlew test` in the module that changed: on the server the unit, property and architecture tests (no Docker), not the integration tests; on Android the tests of `:core:domain` and the debug unit tests of `:app`, screenshots included |
 | Squash merge only, no direct commits to `main`, required CI checks | `[gate]` | The `main` ruleset (`.github/rulesets/main.json`, applied as id 28423607) and the repository merge settings in `docs/ci.md`. The repository admin can bypass it, through a PR only |
 | Claude Code runs `gh pr merge` only after the human confirms it | `[gate]` | `.claude/settings.json` allows only the everyday `gh pr` subcommands (`view`, `create`, `checks`, `list`, `diff`, `status`, `edit`, `comment`), so any other `gh pr` form gets no allow rule. Commands with no rule only prompt in the default permission mode (auto mode decides them with its classifier), so `permissions.ask` names the merge forms explicitly, in every mode and ahead of the allow rules: `Bash(*pr merge*)` (`pr merge` anywhere in the command, including `gh -R owner/repo pr merge`), `Bash(gh pr -R *)` (the repository flag after `pr`, as in `gh pr -R owner/repo merge`) and `Bash(gh api *merge*)` (the REST merge endpoint). They also ask for other commands that match the same text. Same text-matching limits as the row below |
 | Claude Code does not run any command containing `--no-verify` | `[gate]` | `permissions.deny` in `.claude/settings.json`. Rules match the command text, so other bypasses (`-n`, `-c core.hooksPath=...`, wrapper scripts) are not caught |
 | No AI attribution in issues | `[backlog]` | Review |
 | Branch naming `<type>/<issue>-<slug>`, `Refs: #N` in commit bodies | `[backlog]` | Review |
 | English everywhere except pt-BR user-facing strings | `[backlog]` | Review |
-| Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. The server integration test layer exists (Phase 3); the sync tests come with the sync endpoints, and the Android ones in Phase 4 |
+| Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. The test layers exist on both sides (server integration tests, Android in-memory Room and `work-testing`); the sync tests come with the sync endpoints and the outbox |
 | Android architecture rules | `[backlog]` | Review and `android-reviewer` (advisory) |
 | Server architecture rules not covered by `ArchitectureTest` (DTOs only in responses, Bean Validation, problem details, transactions on repositories, an access rule on every endpoint) | `[backlog]` | Review |
 | Flyway owns the schema (`schema-management.strategy=none` in every profile) | `[gate]` | `HibernateSchemaIT`, part of `integrationTest`, so of the CI `server` job: fails when the effective strategy in the test profile is not `none`, or when Hibernate creates the table of a test-only entity that has no migration. Not run by the Stop hook (integration tests need Docker) |
@@ -106,4 +110,6 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | TDD: failing test first, bug fix starts with a reproducing test | `[backlog]` | Review (process rule) |
 | Server coverage (JaCoCo) | `[measured]` | CI `server` job: merged report of every test layer, uploaded as the `server-coverage` artifact on every run. No threshold; it becomes `[gate]` only when CI enforces one |
 | Server mutation score (PIT) | `[measured]` | `nightly.yml` `server-mutation` job: `./gradlew pitest` on `app.beverageinventory.domain`, report uploaded as the `server-pitest-report` artifact. No threshold; not part of the PR CI |
-| Android coverage (Kover) and mutation score (PIT on `:core:domain`) | `[backlog]` | Phase 4 adds the reports (`[measured]`). Same path to `[gate]` |
+| Android coverage (Kover) | `[measured]` | CI `android` job: merged report of `:app` (debug) and `:core:domain`, uploaded as the `android-coverage` artifact on every run. No threshold |
+| Android mutation score (PIT on `:core:domain`) | `[measured]` | `nightly.yml` `android-mutation` job: `./gradlew :core:domain:pitest`, report uploaded as the `android-pitest-report` artifact. No threshold; not part of the PR CI |
+| Android E2E smoke flow (Maestro) | `[backlog]` | Runs locally only (`android/maestro/README.md`). A nightly emulator job never passed on the hosted runners; issue #25 |

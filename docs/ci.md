@@ -8,7 +8,7 @@ GitHub Actions repeats the local git hook checks on every PR, builds the modules
 |---|---|---|
 | `ci.yml` | PR to `main`, push to `main`, manual | `changes`, `server`, `android`, `policy`, `shellcheck`, `actionlint`, `secret-scan`, `compose-validate` |
 | `pr-title.yml` | PR opened, edited, reopened or updated | `pr-title` |
-| `nightly.yml` | Every day at 03:17 (America/Sao_Paulo), manual | `server-mutation` (PIT), `android-e2e` (placeholder until Phase 4) |
+| `nightly.yml` | Every day at 03:17 (America/Sao_Paulo), manual | `server-mutation` (PIT), `android-mutation` (PIT) |
 
 ## Jobs in `ci.yml`
 
@@ -16,7 +16,7 @@ GitHub Actions repeats the local git hook checks on every PR, builds the modules
 |---|---|---|
 | `changes` | always | On a PR, lists the changed files and tells the module jobs whether to run |
 | `server` | PR that changes `server/**` or `ci.yml`; every push to `main` | JDK 25 Temurin, `./gradlew build`: compile with Error Prone, `test` (unit, property, architecture), `integrationTest` (`@QuarkusTest` on PostgreSQL through Dev Services and Testcontainers), JaCoCo report, PMD, CPD, SpotBugs. Uploads the coverage report (`server-coverage`) on every run, and the test and analysis reports (`server-reports`) when it fails. See `docs/testing/README.md` |
-| `android` | PR that changes `android/**` or `ci.yml`; every push to `main` | JDK 25 Temurin (the daemon JVM in `android/gradle/gradle-daemon-jvm.properties`), `./gradlew assembleDebug lintDebug testDebugUnitTest`. Uploads the lint report when it fails |
+| `android` | PR that changes `android/**` or `ci.yml`; every push to `main` | JDK 25 Temurin (the daemon JVM in `android/gradle/gradle-daemon-jvm.properties`), `./gradlew assembleDebug lintDebug test :app:koverXmlReport :app:koverHtmlReport`: `test` runs the JVM unit and property tests of `:core:domain` and the debug unit tests of `:app` (plain JVM, Robolectric, Compose UI, Room, work-testing and the Roborazzi screenshot verification). Then fails if the build created or changed a file in `android/app/schemas` that is not committed. Uploads the Kover report as `android-coverage` on every run, and the lint, test and Roborazzi reports as `android-reports` when it fails |
 | `policy` | always | `.githooks/run-tests.sh`; `commit-subject.sh`, `no-ai-coauthor.sh` and `no-emoji.sh` with `--range` on the PR commits (or the pushed commits on `main`); `no-emoji.sh --tracked` |
 | `shellcheck` | always | ShellCheck on every tracked `*.sh` file or file with a shell shebang under `.githooks/` and `.claude/hooks/`, with `.shellcheckrc` |
 | `actionlint` | always | actionlint on every `*.yml` and `*.yaml` file in `.github/workflows/`, including the `run:` scripts through the pinned ShellCheck |
@@ -43,7 +43,9 @@ Dependabot PRs, identified by the PR author (`github.event.pull_request.user.log
 | Job | What it does |
 |---|---|
 | `server-mutation` | JDK 25 Temurin, `./gradlew pitest` in `server/`: PIT on `app.beverageinventory.domain` and its tests. Uploads `server/build/reports/pitest/` as the `server-pitest-report` artifact (kept 30 days), also when PIT fails. The mutation score is `[measured]`: there is no threshold, so the job fails only when PIT itself fails |
-| `android-e2e` | Placeholder until Phase 4 (PIT on `:core:domain`, Maestro smoke flow) |
+| `android-mutation` | JDK 25 Temurin, `./gradlew :core:domain:pitest` in `android/`: PIT on `:core:domain` and its tests. Uploads `android/core/domain/build/reports/pitest/` as the `android-pitest-report` artifact (kept 30 days). `[measured]`, like `server-mutation` |
+
+The Maestro smoke flow (`android/maestro/`) is not in CI: a nightly emulator job never passed on the hosted runners, and issue #25 lists what was tried. Run it locally before a release.
 
 LANDMINE: PIT must never target `@QuarkusTest` classes; Quarkus restarts for every mutant and the job would run for hours. The targets are set in `server/build.gradle.kts`.
 
@@ -51,7 +53,7 @@ LANDMINE: PIT must never target `@QuarkusTest` classes; Quarkus restarts for eve
 
 - Every action is pinned to a commit SHA, with the release tag in a comment. Dependabot updates both.
 - `gradle/actions/setup-gradle` validates the Gradle wrapper checksums. Its cache is disabled (`cache-disabled: true`): the Gradle home is cached with `actions/cache`, one cache per module (see [Gradle cache and network retries](#gradle-cache-and-network-retries)). Its default `enhanced` cache provider is proprietary, and its `basic` provider caused #16.
-- ShellCheck, actionlint and Betterleaks are downloaded from their GitHub releases and checked against a SHA-256 checksum written in `ci.yml`. A mismatch fails the job before the binary runs. The ShellCheck version is set once, at the workflow level, and shared by the `shellcheck` and `actionlint` jobs.
+- ShellCheck, actionlint and Betterleaks are downloaded from their GitHub releases and checked against a SHA-256 checksum written in the workflow. A mismatch fails the job before the binary runs. The ShellCheck version is set once, at the workflow level, and shared by the `shellcheck` and `actionlint` jobs.
 
 LANDMINE: change a tool version and its checksum together, in the same commit. Take the checksum from the release (`checksums.txt` for Betterleaks, `actionlint_<version>_checksums.txt` for actionlint, the asset digest for ShellCheck). Betterleaks must stay on 1.x: 2.x drops `--log-opts` and `.gitleaksignore` (see `.gitleaks.toml`).
 
@@ -59,14 +61,14 @@ LANDMINE: actionlint silently skips its ShellCheck rule when it cannot run the b
 
 ## Gradle cache and network retries
 
-The `server` and `android` jobs, and the nightly `server-mutation` job, restore the Gradle home (`~/.gradle/caches` and `~/.gradle/wrapper`) with `actions/cache/restore`:
+The `server` and `android` jobs, and the nightly jobs, restore the Gradle home (`~/.gradle/caches` and `~/.gradle/wrapper`) with `actions/cache/restore`:
 
 | Module | Key | Fallback (`restore-keys`) |
 |---|---|---|
 | `server` | `gradle-server-<os>-<hash>` of `server/gradle/wrapper/gradle-wrapper.properties`, `server/gradle.properties`, `server/gradle/libs.versions.toml`, `server/*.gradle.kts` | newest `gradle-server-<os>-` |
 | `android` | `gradle-android-<os>-<hash>` of `android/gradle/wrapper/gradle-wrapper.properties`, `android/gradle.properties`, `android/gradle/libs.versions.toml`, `android/gradle/gradle-daemon-jvm.properties`, `android/**/*.gradle.kts` | newest `gradle-android-<os>-` |
 
-Only a push to `main` saves, and only when the exact key was not restored: the job stops the Gradle daemon, removes the lock files and saves under the new key. PR runs read the caches of `main` and never write. A PR that changes a build file misses the exact key but restores the newest cache of its module, so only what changed is downloaded. `nightly.yml` restores the server cache and never saves.
+Only a push to `main` saves, and only when the exact key was not restored: the job stops the Gradle daemon, removes the lock files and saves under the new key. PR runs read the caches of `main` and never write. A PR that changes a build file misses the exact key but restores the newest cache of its module, so only what changed is downloaded. `nightly.yml` restores the cache of its module and never saves.
 
 Both modules set `systemProp.org.gradle.internal.repository.max.tentatives=6` in their `gradle.properties`. Gradle then makes up to 6 attempts for each repository request that fails with a transient error (socket errors and timeouts, HTTP 408, 429 and server errors), waiting 1 s before the second attempt and doubling the wait each time: about 31 s in all, instead of about 3 s with the default of 3 attempts.
 
@@ -183,5 +185,5 @@ actionlint
 betterleaks git --no-banner --redact --config .gitleaks.toml --gitleaks-ignore-path . .
 cp -n infra/.env.example infra/.env && docker compose -f infra/docker-compose.yml config -q
 (cd server && ./gradlew build)
-(cd android && ./gradlew assembleDebug lintDebug testDebugUnitTest)
+(cd android && ./gradlew assembleDebug lintDebug test :app:koverXmlReport && git status --porcelain -- app/schemas)
 ```

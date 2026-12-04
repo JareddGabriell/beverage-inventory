@@ -52,6 +52,6 @@ git -C "$repo" checkout -q -- server/gradlew
 echo "x" > "$repo/android/app/Main.kt"
 fake_gradlew android 1
 expect_status 2 "android change with failing build blocks the stop" run '{}'
-expect_output_contains "testDebugUnitTest in android" "android change runs the Android unit tests" calls
+expect_output_contains "gradle --quiet --console=plain test in android" "android change runs the unit tests of every Android module" calls
 
 finish

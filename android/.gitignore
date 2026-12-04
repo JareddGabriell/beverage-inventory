@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+.kotlin
+# jqwik writes here when jqwik.database is not set (see core/domain/build.gradle.kts)
+.jqwik-database
