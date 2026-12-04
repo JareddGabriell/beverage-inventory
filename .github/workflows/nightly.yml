@@ -173,8 +173,14 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           working-directory: android
+          # Each line runs on its own. sys.boot_completed turns 1 before the
+          # package manager accepts installs ("Failure calling service
+          # package: Broken pipe"), so wait for pm, retry the install, and
+          # fail here if the app is still not installed.
           script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            timeout 300 adb shell 'until pm path android > /dev/null 2>&1; do sleep 2; done'
+            for attempt in 1 2 3; do adb install -r app/build/outputs/apk/debug/app-debug.apk && break; echo "install attempt ${attempt} failed"; sleep 15; done
+            adb shell pm path app.beverageinventory
             mkdir -p build/maestro
             maestro test --format junit --output build/maestro/report.xml maestro/smoke.yaml
       - name: Upload Maestro output
