@@ -5,7 +5,7 @@
 | Layer | Server | Android |
 |---|---|---|
 | Unit | JUnit + AssertJ | JUnit + coroutines-test + Turbine + MockK + AssertK |
-| Property | jqwik (order math, idempotency) | Kotest property or jqwik on `:core:domain`, whichever is supported |
+| Property | jqwik (order math, idempotency) | jqwik on `:core:domain` |
 | Integration | `@QuarkusTest` + RestAssured + Testcontainers (real PostgreSQL) | Room in-memory + `MigrationTestHelper`, `work-testing` |
 | Architecture | ArchUnit (package boundaries, no cycles) | n/a |
 | UI | n/a | Compose UI Test on Robolectric |
@@ -16,7 +16,7 @@
 | Coverage | JaCoCo (report only) | Kover (report only) |
 | Static analysis | Error Prone, PMD, CPD, SpotBugs | Android Lint |
 
-The server layers are set up (Phase 3), except the contract test, which is not set up yet. `docs/testing/README.md` lists the command for each layer. Phase 4 sets up the Android layers. The quality bar in `AGENTS.md` shows what actually runs today.
+The server layers (Phase 3) and the Android layers (Phase 4) are set up, except the contract test, which is not set up yet. `docs/testing/README.md` lists the command for each layer. The quality bar in `AGENTS.md` shows what actually runs today.
 
 ## Rules
 
@@ -33,6 +33,9 @@ The server layers are set up (Phase 3), except the contract test, which is not s
 - NEVER lower a coverage or mutation threshold to make a build pass without a justification in the PR.
 - MUST pass test credentials through helper parameters, never as literals next to a key name, so the secret scanner stays useful.
 - MUST cover every bug fix with a test that failed before the fix (see `tdd.md`).
+- MUST run the Android layers on the JVM: Robolectric for Compose UI, Room, WorkManager and screenshots. NEVER add instrumented tests (`src/androidTest`) without a CI job that runs them; Maestro covers the real device.
+- MUST look at every screenshot that `recordRoborazziDebug` changed before committing it. A recorded image is an approval, not a fix for a red test.
+- NEVER commit a rewritten Room schema of a version that is already in `main` to make a build pass. Bump the version and add a `Migration` with its `MigrationTestHelper` test.
 
 ## Property tests (jqwik)
 

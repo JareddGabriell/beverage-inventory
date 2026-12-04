@@ -176,8 +176,25 @@ jobs:
           restore-keys: gradle-android-${{ runner.os }}-
       # The runner image ships the Android SDK with its licenses accepted, so
       # AGP downloads any missing platform (compileSdk) on its own.
-      - name: Assemble, lint and unit test
-        run: ./gradlew assembleDebug lintDebug testDebugUnitTest --console=plain
+      # test runs the JVM unit and property tests of :core:domain and the
+      # unit tests of :app (debug): plain JVM, Robolectric, Compose UI,
+      # Room, work-testing and the Roborazzi screenshot tests, which
+      # gradle.properties switches to verify against the approved images.
+      # koverXmlReport and koverHtmlReport reuse those test results.
+      - name: Assemble, lint and test
+        run: ./gradlew assembleDebug lintDebug test :app:koverXmlReport :app:koverHtmlReport --console=plain
+      # Room exports the schema of every database while compiling. A schema
+      # file that the build created or changed and that is not committed
+      # means an entity changed without its exported schema (and usually
+      # without a version bump and a Migration).
+      - name: Exported Room schemas are committed
+        run: |
+          changes=$(git status --porcelain --untracked-files=all -- app/schemas)
+          if [[ -n $changes ]]; then
+            printf 'The build changed the exported Room schemas. Commit them, and bump the database version with a Migration if a merged schema changed:\n%s\n' "$changes"
+            git diff -- app/schemas
+            exit 1
+          fi
       # Only main writes the cache, and only under a new key (an entry is
       # never overwritten). The daemon is stopped and the lock files removed
       # first, so the saved Gradle home is consistent.
@@ -194,12 +211,27 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
-      - name: Upload lint report
+      # Coverage is [measured]: published on every run, no threshold.
+      - name: Upload coverage report
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-coverage
+          path: android/app/build/reports/kover/
+          if-no-files-found: ignore
+          retention-days: 14
+      # On failure: lint, test reports and the Roborazzi images (actual and
+      # comparison next to the approved one) to see what changed.
+      - name: Upload lint, test and screenshot reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-lint-report
-          path: android/app/build/reports/lint-results-debug.html
+          name: android-reports
+          path: |
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/reports/tests/
+            android/core/domain/build/reports/tests/
+            android/app/build/outputs/roborazzi/
           if-no-files-found: ignore
           retention-days: 7
 

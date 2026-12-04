@@ -69,6 +69,14 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// LANDMINE: the debug assets (sourceSets above) read app/schemas, which
+// copyRoomSchemas rewrites after KSP runs. Without this ordering,
+// mergeDebugAssets could copy the schemas of the previous build, and the
+// migration tests would validate against a stale file until the next run.
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
+    dependsOn("copyRoomSchemas")
+}
+
 // Screenshot tests (Roborazzi). The approved images are tracked in
 // src/test/screenshots. gradle.properties sets roborazzi.test.verify=true, so
 // ./gradlew test (and testDebugUnitTest) fails on a visual change that was
