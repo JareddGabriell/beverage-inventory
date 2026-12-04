@@ -5,7 +5,7 @@
 - MUST follow Conventional Commits: `<type>(<scope>)!: <description>`, where scope and `!` are optional.
 - MUST use one of these types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
 - MUST use a module as the scope (`android`, `server`, `infra`, `ci`, `docs`) or a domain (`sync`, `auth`, `order`).
-- MUST write the subject in English, in the imperative ("add", not "added"), at most 72 characters, with no trailing period.
+- MUST write the subject in English, in the imperative ("add", not "added"), at most 72 characters, with no trailing period. A final ` (#N)`, which GitHub appends when it squash-merges a PR, is not counted in the 72 characters; the format is still checked on the whole subject.
 - MUST write a body that explains why the change was made and flags any landmine. It must make sense on its own in `git show`.
 - MUST reference the issue in the body with `Refs: #N` or `Closes: #N`.
 - NEVER add an AI co-author trailer, a "Generated with" line or any other AI attribution. Claude Code attribution is disabled in `.claude/settings.json`.
@@ -22,7 +22,7 @@
 ## Pull requests
 
 - MUST open one PR per issue, targeting `main`, and leave the merge to a human.
-- MUST give the PR a title that follows the commit rules. PRs are squash-merged, so the title becomes the commit subject on `main`.
+- MUST give the PR a title that follows the commit rules. PRs are squash-merged, so the title becomes the commit subject on `main`, with ` (#N)` appended by GitHub. The title itself must fit in 72 characters; the suffix does not count.
 - MUST fill in the template sections: What, Why, How to verify, Risk and rollback. PRs are squash-merged with the description as the commit body on `main`, so replace the template guidance and NEVER leave HTML comments in the description.
 - MUST state in the PR description any test or threshold that was skipped, disabled or lowered, and why.
 - NEVER put AI attribution or emoji in the PR title or body, or AI attribution in issues.
