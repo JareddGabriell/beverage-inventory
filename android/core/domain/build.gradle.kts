@@ -21,7 +21,9 @@ kotlin {
 }
 
 // Barrier: no Android dependency, direct or transitive, on the classpaths of
-// this module's code (main and test). Resolving one of them fails, so
+// this module's code (main and test): no module in an Android group, and no
+// module named *-android (the Android flavour of a JVM library, such as
+// kotlinx-coroutines-android). Resolving one of them fails, so
 // compileKotlin and test fail before anything else. The android.* platform
 // classes cannot be imported at all: android.jar is not on a JVM classpath.
 // LANDMINE: only the code classpaths below. Tool configurations, such as
@@ -31,7 +33,7 @@ val androidGroups = Regex("""^(androidx|com\.android|com\.google\.android)(\..*)
 val codeClasspaths = setOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath")
 configurations.matching { it.name in codeClasspaths }.configureEach {
     resolutionStrategy.eachDependency {
-        if (androidGroups.matches(requested.group)) {
+        if (androidGroups.matches(requested.group) || requested.name.endsWith("-android")) {
             throw GradleException(
                 ":core:domain must stay pure Kotlin/JVM (android-architecture.md), " +
                     "but it depends on ${requested.group}:${requested.name}. " +

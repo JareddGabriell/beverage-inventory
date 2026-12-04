@@ -28,7 +28,11 @@ import org.junit.runner.RunWith
 
 /**
  * WorkManager layer: work-testing on Robolectric, with the network edge
- * mocked by MockK. The same shape tests the outbox sender (offline-sync.md).
+ * mocked by MockK. The first two tests have the shape of the outbox sender
+ * tests (offline-sync.md). The third proves the test driver wiring only: it
+ * builds its own request, so it checks no production scheduling. The real
+ * outbox test must enqueue through production code and assert the requested
+ * network constraint and the exponential backoff policy.
  */
 @RunWith(AndroidJUnit4::class)
 class ProbeSendWorkerTest {
@@ -56,7 +60,7 @@ class ProbeSendWorkerTest {
     }
 
     @Test
-    fun waitsForTheNetworkBeforeRunning() {
+    fun constrainedWorkRunsOnlyAfterTheTestDriverMeetsItsConstraints() {
         coEvery { sender.send() } returns Unit
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,

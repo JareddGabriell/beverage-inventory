@@ -153,11 +153,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       # Same Android version as targetSdk (37) and the local AVD.
+      # LANDMINE: api-level is pasted into the SDK package names
+      # (platforms;android-<api-level> and the system image), and API 37
+      # packages are named android-37.0, not android-37. Keep the quotes.
       - name: Run the Maestro smoke flow on an emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 37
-          system-image-api-level: '37.0'
+          api-level: '37.0'
           target: google_apis
           arch: x86_64
           disable-animations: true

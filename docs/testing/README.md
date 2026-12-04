@@ -144,7 +144,7 @@ LANDMINE: an entity changed without a version bump rewrites the schema of the cu
 
 ### Conventions
 
-- `:core:domain` holds pure business rules. It never depends on Android: its build fails when an `androidx`, `com.android` or `com.google.android` dependency reaches its classpaths, and `android.*` does not compile there. Test it with plain JVM tests, which PIT mutates.
+- `:core:domain` holds pure business rules. It never depends on Android: its build fails when a dependency in the `androidx`, `com.android` or `com.google.android` groups, or a module named `*-android` (such as `kotlinx-coroutines-android`), reaches its classpaths, and `android.*` does not compile there. Test it with plain JVM tests, which PIT mutates.
 - Mock only the edges with MockK (clock, network, platform services); never the domain or Room. Use an in-memory Room database instead of a mocked DAO.
 - Use `runTest` for coroutines and Turbine for `Flow` (`flow.test { awaitItem() }`).
 - Robolectric runs on the `targetSdk` (Android 17, API 37). `testOptions.unitTests.isIncludeAndroidResources` is on, so resources and assets resolve as on a device.

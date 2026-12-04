@@ -11,7 +11,7 @@ fun interface ProbeSender {
 }
 
 /**
- * Test-only worker with the contract of the future outbox sender
+ * Test-only worker with part of the contract of the future outbox sender
  * (offline-sync.md): success only when the server acknowledges, and a network
  * failure is retried, never dropped. It proves the work-testing wiring until
  * the app has its own worker.
