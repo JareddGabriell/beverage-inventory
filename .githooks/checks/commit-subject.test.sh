@@ -34,6 +34,18 @@ expect_fail "empty scope" "$check" --subject "feat(): add push"
 expect_fail "git default revert subject" "$check" --subject 'Revert "feat: add login"'
 expect_fail "fixup subject" "$check" --subject "fixup! feat: add login"
 
+# Squash suffix: GitHub appends " (#N)" to the PR title in a squash merge.
+# The merge adds it, not the author, so a final " (#N)" is left out of the
+# length limit; the format is still checked on the whole subject.
+a66=$(printf 'a%.0s' $(seq 66))
+expect_pass "72 characters plus the squash suffix" "$check" --subject "feat: ${a66} (#21)"
+expect_pass "the subject that failed on main for #21" "$check" --subject "fix(server): set Hibernate schema management to none in every profile (#21)"
+expect_fail "73 characters plus the squash suffix" "$check" --subject "feat: ${a66}a (#24)"
+expect_output_contains "73 characters" "the length reported leaves the suffix out" "$check" --subject "feat: ${a66}a (#24)"
+expect_fail "suffix not at the end still counts" "$check" --subject "feat: ${a66} (#21) x"
+expect_fail "suffix without a number still counts" "$check" --subject "feat: ${a66} (#ab)"
+expect_fail "format is checked on the whole subject" "$check" --subject "feature: add login (#21)"
+
 # --format-only: the format rules without the length limit (Dependabot PR titles).
 expect_pass "--format-only accepts a valid subject over 72 characters" "$check" --format-only "build(deps): bump gradle-wrapper from 9.9.0 to 9.9.3 in /server in the server group"
 expect_fail "--format-only still rejects an unknown type" "$check" --format-only "Bump gradle-wrapper from 9.9.0 to 9.9.3"
@@ -59,5 +71,8 @@ commit_with_message "$repo" "WIP stuff"
 expect_fail "--range with one invalid subject" in_dir "$repo" "$check" --range "$base..HEAD"
 expect_output_contains "WIP stuff" "--range names the bad subject" in_dir "$repo" "$check" --range "$base..HEAD"
 expect_status 2 "--range with an invalid range" in_dir "$repo" "$check" --range "nope..HEAD"
+squash_base=$(git -C "$repo" rev-parse HEAD)
+commit_with_message "$repo" "chore(android): set up the Android test architecture and core:domain (#24)"
+expect_pass "--range accepts a squash commit within the limit without its suffix" in_dir "$repo" "$check" --range "$squash_base..HEAD"
 
 finish

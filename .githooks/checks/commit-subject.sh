@@ -7,7 +7,10 @@
 #   - scope is lowercase letters, digits and hyphens
 #   - description is not empty, does not start with a space, does not end
 #     with a period or whitespace
-#   - the whole subject is at most 72 characters
+#   - the subject is at most 72 characters, not counting a final " (#N)":
+#     GitHub appends it to the PR title when it squash-merges, so the merge
+#     adds it, not the author. The format above is checked on the whole
+#     subject, suffix included.
 #
 # Usage:
 #   commit-subject.sh --subject "<subject>"   check one subject (also PR titles)
@@ -23,6 +26,7 @@ export LC_ALL=C.UTF-8
 readonly MAX_LENGTH=72
 readonly ALLOWED_TYPES="feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
 readonly PATTERN="^(${ALLOWED_TYPES})(\([a-z0-9][a-z0-9-]*\))?!?: [^ ](.*[^. ])?$"
+readonly SQUASH_SUFFIX=' \(#[0-9]+\)$'
 
 usage() {
     sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p}' "$0" >&2
@@ -38,8 +42,14 @@ check_subject() {
         echo "  expected <type>(<scope>)!: <description>, type in: ${ALLOWED_TYPES//|/, }; no trailing period" >&2
         ok=1
     fi
-    if (( max > 0 && ${#subject} > max )); then
-        echo "commit-subject: ${label}: subject is ${#subject} characters, the limit is ${max}: \"${subject}\"" >&2
+    # The length leaves out a final " (#N)" added by the squash merge.
+    local counted=$subject note=""
+    if [[ $subject =~ $SQUASH_SUFFIX ]]; then
+        counted=${subject%"${BASH_REMATCH[0]}"}
+        note=" without the squash suffix \"${BASH_REMATCH[0]# }\""
+    fi
+    if (( max > 0 && ${#counted} > max )); then
+        echo "commit-subject: ${label}: subject is ${#counted} characters${note}, the limit is ${max}: \"${subject}\"" >&2
         ok=1
     fi
     return "$ok"

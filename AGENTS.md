@@ -37,7 +37,7 @@ docs/               project documentation
 - **The GitHub issue is the spec.** Acceptance criteria live in the issue body. No work starts without an issue.
 - **TDD:** the spec is approved, a failing test is confirmed for the right reason, then the minimal implementation, then the refactor. A bug fix starts with a test that reproduces it.
 - **Branches:** `<type>/<issue>-<slug>` from `main`, one PR per issue, squash-merged by a human. Never commit to `main`.
-- **Commits and PR titles:** Conventional Commits, English, imperative, at most 72 characters. The body explains why and ends with `Refs: #N` or `Closes: #N`.
+- **Commits and PR titles:** Conventional Commits, English, imperative, at most 72 characters (not counting the ` (#N)` that GitHub appends in a squash merge). The body explains why and ends with `Refs: #N` or `Closes: #N`.
 - **No AI attribution and no emoji** in files, commits, PRs or issues.
 - **Language:** everything in the repository is in English, except user-facing Android strings, which are in pt-BR.
 - **Landmines** are marked `LANDMINE:` in comments and docs.
@@ -72,7 +72,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 
 | Rule | Status | Enforced by |
 |---|---|---|
-| Commit subject: Conventional Commits, allowed types, at most 72 characters, no trailing period | `[gate]` | commit-msg and pre-push hooks, and the CI `policy` job on the PR commits: `.githooks/checks/commit-subject.sh` |
+| Commit subject: Conventional Commits, allowed types, at most 72 characters, no trailing period | `[gate]` | commit-msg and pre-push hooks, and the CI `policy` job on the PR commits and on the pushes to `main`: `.githooks/checks/commit-subject.sh`. A final ` (#N)`, added by GitHub to the squash commit, is left out of the length; the format is checked on the whole subject |
 | No AI co-author or attribution in commit messages | `[gate]` | commit-msg and pre-push hooks, CI `policy`: `no-ai-coauthor.sh`. Claude Code attribution disabled in `.claude/settings.json` |
 | No emoji in commit messages | `[gate]` | commit-msg and pre-push hooks, CI `policy`: `no-emoji.sh --file`, `--range` |
 | No emoji in tracked files and file names | `[gate]` | pre-push hook and CI `policy`: `no-emoji.sh --tracked` |
