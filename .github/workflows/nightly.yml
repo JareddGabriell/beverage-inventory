@@ -162,6 +162,12 @@ jobs:
           api-level: '37.0'
           target: google_apis
           arch: x86_64
+          # The action defaults (2 cores, default RAM, 600 s) did not boot
+          # the API 37 image: adb reported the device offline until the
+          # timeout. The hosted runner has 4 vCPUs and 16 GB.
+          cores: 4
+          ram-size: 4096M
+          emulator-boot-timeout: 900
           disable-animations: true
           working-directory: android
           script: |
