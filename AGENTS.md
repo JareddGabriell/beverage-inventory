@@ -27,7 +27,7 @@ docs/               project documentation
 .claude/rules/      rules for agents and humans, one theme per file
 .claude/hooks/      Claude Code hooks and their tests
 .claude/agents/     subagents (android-reviewer)
-.claude/skills/     skills (tdd)
+.claude/skills/     skills (tdd, edge-to-edge)
 .githooks/          git hooks; .githooks/checks/ holds the policy checks shared with CI
 .github/            CI workflows, Dependabot, PR template (see docs/ci.md)
 ```
@@ -57,6 +57,21 @@ Each file in `.claude/rules/` uses MUST / NEVER statements. Read the ones that m
 | `.claude/rules/testing.md` | Test strategy per layer and testing rules |
 | `.claude/rules/tdd.md` | The TDD loop |
 | `.claude/rules/commits-and-prs.md` | Commits, branches, PRs, specs, markers |
+
+## Skills
+
+| Skill | Use it for |
+|---|---|
+| `.claude/skills/tdd/` | The TDD loop step by step, with server and Android examples |
+| `.claude/skills/edge-to-edge/` | Insets, system bars, IME and edge-to-edge behavior in Compose. A modified copy of Google's `android/skills` skill (Apache-2.0); `ORIGIN.md` gives the commit and the changes |
+
+Precedence for Android UI work:
+
+1. `.claude/rules/` prevails over every skill.
+2. Insets and platform behavior (system bars, IME, edge-to-edge) follow `edge-to-edge`.
+3. Visual decisions (color, typography, shape, components) will follow the project's own Material 3 skill, once it exists.
+
+The `frontend-design` plugin gives web design guidance and is disabled for this project in `.claude/settings.json` (`enabledPlugins`). The app is Jetpack Compose.
 
 ## Quality bar
 
