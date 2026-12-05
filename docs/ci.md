@@ -18,7 +18,7 @@ GitHub Actions repeats the local git hook checks on every PR, builds the modules
 | `server` | PR that changes `server/**` or `ci.yml`; every push to `main` | JDK 25 Temurin, `./gradlew build`: compile with Error Prone, `test` (unit, property, architecture), `integrationTest` (`@QuarkusTest` on PostgreSQL through Dev Services and Testcontainers), JaCoCo report, PMD, CPD, SpotBugs. Uploads the coverage report (`server-coverage`) on every run, and the test and analysis reports (`server-reports`) when it fails. See `docs/testing/README.md` |
 | `android` | PR that changes `android/**` or `ci.yml`; every push to `main` | JDK 25 Temurin (the daemon JVM in `android/gradle/gradle-daemon-jvm.properties`), `./gradlew assembleDebug lintDebug test :app:koverXmlReport :app:koverHtmlReport`: `test` runs the JVM unit and property tests of `:core:domain` and the debug unit tests of `:app` (plain JVM, Robolectric, Compose UI, Room, work-testing and the Roborazzi screenshot verification). Then fails if the build created or changed a file in `android/app/schemas` that is not committed. Uploads the Kover report as `android-coverage` on every run, and the lint, test and Roborazzi reports as `android-reports` when it fails |
 | `policy` | always | `.githooks/run-tests.sh`; `commit-subject.sh`, `no-ai-coauthor.sh` and `no-emoji.sh` with `--range` on the PR commits (or the pushed commits on `main`); `no-emoji.sh --tracked`. On `main` the squash commit subject ends with the ` (#N)` that GitHub appends; `commit-subject.sh` leaves that final suffix out of the 72 characters, so a title that passed `pr-title` also passes here |
-| `shellcheck` | always | ShellCheck on every tracked `*.sh` file or file with a shell shebang under `.githooks/` and `.claude/hooks/`, with `.shellcheckrc` |
+| `shellcheck` | always | ShellCheck on every tracked `*.sh` file or file with a shell shebang under `.githooks/`, `.claude/hooks/` and `.claude/skills/`, with `.shellcheckrc` |
 | `actionlint` | always | actionlint on every `*.yml` and `*.yaml` file in `.github/workflows/`, including the `run:` scripts through the pinned ShellCheck |
 | `secret-scan` | always | Betterleaks on the whole git history, with the same flags and files as `.githooks/pre-push`. It needs `.gitleaksignore` (see below) |
 | `compose-validate` | always | Copies `infra/.env.example` to `infra/.env` and runs `docker compose -f infra/docker-compose.yml config -q` |
@@ -180,7 +180,7 @@ With `PR_BODY`, the PR description lands in `main` as written, so `pr-title` hol
 .githooks/checks/commit-subject.sh --range origin/main..HEAD
 .githooks/checks/no-emoji.sh --tracked
 gh pr view <n> --json body --jq .body | .githooks/checks/pull-request.sh --author "<login>" --title "<title>" --body -
-shellcheck .githooks/commit-msg .githooks/pre-push .githooks/*.sh .githooks/*/*.sh .claude/hooks/*.sh .claude/hooks/lib/*.sh
+shellcheck .githooks/commit-msg .githooks/pre-push .githooks/*.sh .githooks/*/*.sh .claude/hooks/*.sh .claude/hooks/lib/*.sh .claude/skills/*/scripts/*.sh
 actionlint
 betterleaks git --no-banner --redact --config .gitleaks.toml --gitleaks-ignore-path . .
 cp -n infra/.env.example infra/.env && docker compose -f infra/docker-compose.yml config -q

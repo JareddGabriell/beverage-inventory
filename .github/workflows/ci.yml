@@ -244,7 +244,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Tests of the check scripts and Claude Code hooks
+      - name: Tests of the check scripts, Claude Code hooks and skill scripts
         run: .githooks/run-tests.sh
       - name: Commit messages in the range
         env:
@@ -285,14 +285,15 @@ jobs:
           echo "${SHELLCHECK_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
           tar -xJf "${RUNNER_TEMP}/${archive}" -C "$RUNNER_TEMP"
           echo "${RUNNER_TEMP}/shellcheck-${SHELLCHECK_VERSION}" >> "$GITHUB_PATH"
-      # Every tracked file under .githooks/ and .claude/hooks/ that is a shell
-      # script by extension or shebang, so new hooks are covered without
-      # editing this list. ShellCheck reads .shellcheckrc from the repository root.
+      # Every tracked file under .githooks/, .claude/hooks/ and .claude/skills/
+      # that is a shell script by extension or shebang, so new hooks and skill
+      # scripts are covered without editing this list. ShellCheck reads
+      # .shellcheckrc from the repository root.
       - name: Run ShellCheck
         run: |
           shellcheck --version
           mapfile -t scripts < <(
-            git ls-files -- .githooks .claude/hooks | while IFS= read -r f; do
+            git ls-files -- .githooks .claude/hooks .claude/skills | while IFS= read -r f; do
               if [[ $f == *.sh ]] || head -n 1 "$f" | grep -Eq '^#!.*\b(ba)?sh\b'; then
                 printf '%s\n' "$f"
               fi
