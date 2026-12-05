@@ -36,6 +36,14 @@ target/
 hs_err_pid*
 .quarkus/
 
+# ---------- Python ----------
+__pycache__/
+
+# ---------- Design references ----------
+# Screenshots and captures of design references (design-references skill).
+# Third-party screenshots must never be committed: the repository is public.
+design-inputs/
+
 # ---------- Local data ----------
 infra/data/
 infra/backups/

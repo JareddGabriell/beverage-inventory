@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Runs every *.test.sh for the git hook checks and the Claude Code hooks.
+# Runs every *.test.sh for the git hook checks, the Claude Code hooks and the
+# skill scripts (.claude/skills/*/scripts/).
 # Used by the pre-push hook and by the CI policy job (.github/workflows/ci.yml).
 set -uo pipefail
 
 root=$(git rev-parse --show-toplevel)
 status=0
 shopt -s nullglob
-for test in "$root"/.githooks/checks/*.test.sh "$root"/.claude/hooks/*.test.sh; do
+for test in "$root"/.githooks/checks/*.test.sh "$root"/.claude/hooks/*.test.sh \
+    "$root"/.claude/skills/*/scripts/*.test.sh; do
     name=${test#"$root"/}
     if output=$(bash "$test" 2>&1); then
         echo "PASS ${name} ($(tail -n 1 <<< "$output"))"

@@ -15,9 +15,11 @@ The project is developed on two machines: a Fedora Linux workstation and a Windo
 | DBeaver | Inspecting the database | — |
 | perl | `no-emoji.sh` check | Shipped with Git for Windows and Fedora |
 | jq, python3 or perl | Claude Code hooks read their JSON input | The hooks probe each in turn and use the first that actually parses JSON. perl (shipped with Git for Windows and Fedora) is the universal fallback, so no extra install is strictly required (see the Windows notes about the python3 alias) |
+| python3 3.12 or later | Tests of the `design-references` skill scripts, run by `.githooks/run-tests.sh` (pre-push and CI) | Standard library only. Shipped with Fedora; on Windows install a real Python (see the python3 alias note below), or pre-push fails |
+| Node.js and Playwright | `design-references` capture of a public URL (`capture-url.mjs`) | Optional, only when capturing a URL. Installed in a scratch directory, never in the repository; steps in the skill |
 | Betterleaks 1.x | Secret scan in the pre-push hook | Optional locally (Fedora: `sudo dnf install betterleaks`). When it is missing, pre-push skips the scan. CI always runs it (`secret-scan` job) |
 | Maestro 2.13.0 | Android E2E smoke flow (`android/maestro/`) | Install and run steps in `android/maestro/README.md`. Not in CI yet (#25), so run it locally before a release |
-| ShellCheck | Linting the hook scripts | `shellcheck .githooks/commit-msg .githooks/pre-push .githooks/*.sh .githooks/*/*.sh .claude/hooks/*.sh .claude/hooks/lib/*.sh` (settings in `.shellcheckrc`). CI runs it on every PR (`shellcheck` job) |
+| ShellCheck | Linting the hook scripts | `shellcheck .githooks/commit-msg .githooks/pre-push .githooks/*.sh .githooks/*/*.sh .claude/hooks/*.sh .claude/hooks/lib/*.sh .claude/skills/*/scripts/*.sh` (settings in `.shellcheckrc`). CI runs it on every PR (`shellcheck` job) |
 
 ## Fedora
 
