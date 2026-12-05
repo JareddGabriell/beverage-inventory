@@ -27,7 +27,7 @@ docs/               project documentation
 .claude/rules/      rules for agents and humans, one theme per file
 .claude/hooks/      Claude Code hooks and their tests
 .claude/agents/     subagents (android-reviewer)
-.claude/skills/     skills (tdd, edge-to-edge)
+.claude/skills/     skills (tdd, edge-to-edge, material3-compose)
 .githooks/          git hooks; .githooks/checks/ holds the policy checks shared with CI
 .github/            CI workflows, Dependabot, PR template (see docs/ci.md)
 ```
@@ -64,12 +64,13 @@ Each file in `.claude/rules/` uses MUST / NEVER statements. Read the ones that m
 |---|---|
 | `.claude/skills/tdd/` | The TDD loop step by step, with server and Android examples |
 | `.claude/skills/edge-to-edge/` | Insets, system bars, IME and edge-to-edge behavior in Compose. A modified copy of Google's `android/skills` skill (Apache-2.0); `ORIGIN.md` gives the commit and the changes |
+| `.claude/skills/material3-compose/` | Visual decisions in Compose: color roles and contrast, type scale, shapes, elevation, the 4dp grid and the audit checklist. Written for this project; values checked against material3 1.5.0 (`SOURCES.md`). Brand values come from `docs/design/DESIGN.md` |
 
 Precedence for Android UI work:
 
 1. `.claude/rules/` prevails over every skill.
 2. Insets and platform behavior (system bars, IME, edge-to-edge) follow `edge-to-edge`.
-3. Visual decisions (color, typography, shape, components) will follow the project's own Material 3 skill, once it exists.
+3. Visual decisions (color, typography, shape, elevation, spacing) follow `material3-compose`.
 
 The `frontend-design` plugin gives web design guidance and is disabled for this project in `.claude/settings.json` (`enabledPlugins`). The app is Jetpack Compose.
 
