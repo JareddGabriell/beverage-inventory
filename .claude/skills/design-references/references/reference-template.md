@@ -73,6 +73,18 @@ without an equivalent there goes to the open questions.
 |---|---|---|
 | (tab bar with 4 tabs) | (`NavigationBar`) | |
 
+## Contrast
+
+(Every text pair seen in the source, and the boundaries of fields and
+buttons, written to a pairs file and run with `contrast.py --pairs FILE`.
+Paste the table. Kind: `text` by default; `large` only for 24px, or 18.66px
+at weight 700; `ui` for borders and fills that identify a control. Say which
+pairs fail. Adjusted values are a step 2 (`DESIGN.md`) task, not this file's.)
+
+| Pair | Foreground | Background | Ratio | Minimum | Result |
+|---|---|---|---|---|---|
+| (title/page-bg) | (#302D31) | (#FEFBFF) | (13.23:1) | (4.5:1 (text)) | (pass) |
+
 ## Open questions
 
 - (Questions for the human that this source raises.)
