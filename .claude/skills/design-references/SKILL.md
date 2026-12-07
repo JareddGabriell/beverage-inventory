@@ -117,7 +117,10 @@ For each source, write `docs/design/references/<source>.md` from
 4. **Translation.** For each iOS pattern, the M3/Android equivalent from
    `references/ios-to-m3.md`. A pattern with no equivalent there is an open
    question for the human, not an invention.
-5. Show the human the reference files and stop. Step 2 starts only after the
+5. **Contrast.** Write the text pairs and the control boundaries the source
+   shows to a pairs file, run `contrast.py --pairs FILE` and paste the table
+   in the Contrast section. List the failing pairs; do not adjust them here.
+6. Show the human the reference files and stop. Step 2 starts only after the
    human approves them in the session.
 
 ## Step 2: DESIGN.md (after approval)
