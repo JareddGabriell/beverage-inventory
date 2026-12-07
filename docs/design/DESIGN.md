@@ -30,6 +30,7 @@ reference files (issue #36).
 | Light scheme values given by the human | `primary`, `onPrimary`, `background`, `surface`, the five `surfaceContainer*` roles, `onSurface`, `onSurfaceVariant`, `outline` (table below) | The human, issue #36, 2026-12-07 |
 | Dark scheme values given by the human | `primary`, `onPrimary`, `background`, `surface`, four `surfaceContainer*` roles, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant` (table below) | The human, issue #36, 2026-12-07 |
 | Lighter green #4BA48C | Never with white text (3.00:1). Only as a container with #00261A text (5.40:1) | The human, issue #36, 2026-12-07 |
+| Secondary roles, light | `secondaryContainer` #4BA48C with `onSecondaryContainer` #00261A; `secondary` #206F59 with `onSecondary` #FFFFFF. The dark secondary roles stay as derived | The human, PR #37, 2026-12-07 |
 | Placeholder text | `onSurfaceVariant`, not the lighter gray seen in `references/linear.md` (2.67:1) | The human, issue #36, 2026-12-07 |
 | Typeface | Montserrat (SIL Open Font License), bundled in the APK. TuskerGrotesk is left out because of its license | The human, issue #36, 2026-12-07 |
 | Type scale | M3 type scale; titles in sentence case, never uppercase | The human, issue #36, 2026-12-07 |
@@ -52,8 +53,6 @@ reference files (issue #36).
       figures everywhere. Check that the bundled font file includes the
       `tnum` feature.
 - [ ] Review the roles marked `derived` in the table below (origin column).
-- [ ] `secondary` takes #4BA48C with #00261A text, as the decision above
-      allows; confirm the role. The alternative is `secondaryContainer`.
 - [ ] The four dark container values were mapped to `surfaceContainerLow`,
       `surfaceContainer`, `surfaceContainerHigh` and
       `surfaceContainerHighest`, and `surfaceContainerLowest` was derived;
@@ -76,7 +75,7 @@ Origin:
 
 Derivation inputs: primary family hue 166 (mean of #0D4B34, #94D1BA,
 #00382A and #00261A), chroma 18 to 25; secondary family hue 172 (#4BA48C),
-chroma 12 to 14; tertiary family hue 154 (#00703F), chroma 20 to 30;
+chroma 12 to 14 (dark scheme only); tertiary family hue 154 (#00703F), chroma 20 to 30;
 neutral hue 155, chroma 1 to 2.
 
 | Role | Light | Dark | Origin |
@@ -85,10 +84,10 @@ neutral hue 155, chroma 1 to 2.
 | onPrimary | #FFFFFF | #00382A | decided |
 | primaryContainer | #B3EFD6 | #1E4F3E | derived: tone 90 and 30, primary hue |
 | onPrimaryContainer | #002115 | #B3EFD6 | derived: tone 10 and 90, primary hue |
-| secondary | #4BA48C | #ABCEC2 | light: decided color (`references/restaurante.md`, exact), role mapping derived; dark: derived, tone 80, secondary hue |
-| onSecondary | #00261A | #1C352E | light: decided; dark: derived, tone 20 |
-| secondaryContainer | #CBE9DF | #324C44 | derived: tone 90 and 30, secondary hue |
-| onSecondaryContainer | #062019 | #CBE9DF | derived: tone 10 and 90 |
+| secondary | #206F59 | #ABCEC2 | light: decided; dark: derived, tone 80, secondary hue |
+| onSecondary | #FFFFFF | #1C352E | light: decided; dark: derived, tone 20 |
+| secondaryContainer | #4BA48C | #324C44 | light: decided (`references/restaurante.md`, exact); dark: derived, tone 30, secondary hue |
+| onSecondaryContainer | #00261A | #CBE9DF | light: decided; dark: derived, tone 90 |
 | tertiary | #00703F | #98D4AD | light: derived from `references/restaurante.md` (accent green, exact); dark: derived, tone 80 |
 | onTertiary | #FFFFFF | #0C3820 | derived: white on the site accent; dark tone 20 |
 | tertiaryContainer | #B4F0C8 | #175131 | derived: tone 90 and 30, tertiary hue |
@@ -121,7 +120,7 @@ neutral hue 155, chroma 1 to 2.
 
 Generated with `contrast.py --pairs`, one file per scheme, with the
 template's pairs plus two for fields on `surfaceContainerLowest`
-(placeholder and border).
+(placeholder and border), and the accent pairs below.
 
 `outlineVariant` is for decorative dividers and has no minimum.
 
@@ -131,8 +130,8 @@ template's pairs plus two for fields on `surfaceContainerLowest`
 |---|---|---|---|---|---|
 | onPrimary/primary | #FFFFFF | #0D4B34 | 10.12:1 | 4.5:1 (text) | pass |
 | onPrimaryContainer/primaryContainer | #002115 | #B3EFD6 | 13.21:1 | 4.5:1 (text) | pass |
-| onSecondary/secondary | #00261A | #4BA48C | 5.40:1 | 4.5:1 (text) | pass |
-| onSecondaryContainer/secondaryContainer | #062019 | #CBE9DF | 13.23:1 | 4.5:1 (text) | pass |
+| onSecondary/secondary | #FFFFFF | #206F59 | 6.03:1 | 4.5:1 (text) | pass |
+| onSecondaryContainer/secondaryContainer | #00261A | #4BA48C | 5.40:1 | 4.5:1 (text) | pass |
 | onTertiary/tertiary | #FFFFFF | #00703F | 6.19:1 | 4.5:1 (text) | pass |
 | onTertiaryContainer/tertiaryContainer | #00210E | #B4F0C8 | 13.26:1 | 4.5:1 (text) | pass |
 | onError/error | #FFFFFF | #BA1A1A | 6.46:1 | 4.5:1 (text) | pass |
@@ -181,6 +180,41 @@ template's pairs plus two for fields on `surfaceContainerLowest`
 | onSurfaceVariant/surfaceContainerLowest | #C2C8C2 | #0D0F0D | 11.30:1 | 4.5:1 (text) | pass |
 | outline/surfaceContainerLowest | #8C928D | #0D0F0D | 6.05:1 | 3:1 (ui) | pass |
 
+### Accent colors on surfaces
+
+`primary`, `secondary`, `tertiary` and `error` used as the foreground (text,
+icons, component boundaries) on `background` and on
+`surfaceContainerHighest`. The minimum is 3:1 for icons and components
+(SC 1.4.11) and 4.5:1 for text. Each file was run twice, with `--kind ui`
+and `--kind text`; every pair passed both runs. The tables are the
+`--kind text` run, and the Reaches column says which minimum the pair meets.
+
+#### Light
+
+| Pair | Foreground | Background | Ratio | Minimum | Result | Reaches |
+|---|---|---|---|---|---|---|
+| primary/background | #0D4B34 | #F7FAF8 | 9.63:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| primary/surfaceContainerHighest | #0D4B34 | #DFE3E0 | 7.81:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| secondary/background | #206F59 | #F7FAF8 | 5.74:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| secondary/surfaceContainerHighest | #206F59 | #DFE3E0 | 4.65:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| tertiary/background | #00703F | #F7FAF8 | 5.89:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| tertiary/surfaceContainerHighest | #00703F | #DFE3E0 | 4.78:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| error/background | #BA1A1A | #F7FAF8 | 6.14:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| error/surfaceContainerHighest | #BA1A1A | #DFE3E0 | 4.98:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+
+#### Dark
+
+| Pair | Foreground | Background | Ratio | Minimum | Result | Reaches |
+|---|---|---|---|---|---|---|
+| primary/background | #94D1BA | #121413 | 10.64:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| primary/surfaceContainerHighest | #94D1BA | #333634 | 7.03:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| secondary/background | #ABCEC2 | #121413 | 10.86:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| secondary/surfaceContainerHighest | #ABCEC2 | #333634 | 7.18:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| tertiary/background | #98D4AD | #121413 | 10.88:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| tertiary/surfaceContainerHighest | #98D4AD | #333634 | 7.19:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| error/background | #FFB4AB | #121413 | 10.89:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+| error/surfaceContainerHighest | #FFB4AB | #333634 | 7.19:1 | 4.5:1 (text) | pass | 4.5:1, text and icons |
+
 ### Adjusted values
 
 None: every pair passes in both schemes. The failing values of the
@@ -188,7 +222,7 @@ references are not used:
 
 | Pair | Source | Original | Ratio | Replaced by | Ratio |
 |---|---|---|---|---|---|
-| Text on #4BA48C | `references/restaurante.md` | #FFFFFF | 3.00:1 | #00261A (decided) | 5.40:1 |
+| Text on #4BA48C (`secondaryContainer`) | `references/restaurante.md` | #FFFFFF | 3.00:1 | #00261A (decided) | 5.40:1 |
 | Placeholder | `references/linear.md` | #9E9B9E on #FEFBFF | 2.67:1 | `onSurfaceVariant` #414944 on #FFFFFF (decided) | 9.28:1 |
 | Field and button border | `references/linear.md` | #D3D0D4 on #FEFBFF | 1.48:1 | `outline` #717973 on #FFFFFF (decided) | 4.48:1 |
 
@@ -227,7 +261,7 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | Main action | `Button` (`primary`) | `references/linear.md` |
 | Secondary action next to the main one | `OutlinedButton` | `references/linear.md` |
 | Go back or a low-emphasis action below a form | `TextButton` | `references/linear.md` |
-| Tonal highlight in the lighter brand green | Container in `secondary` (#4BA48C) with `onSecondary` (#00261A) text, for example `FilledTonalButton` colors | `references/restaurante.md`; decided above |
+| Tonal highlight in the lighter brand green | `secondaryContainer` (#4BA48C) with `onSecondaryContainer` (#00261A) text; `FilledTonalButton` uses these roles by default | `references/restaurante.md`; decided above |
 
 ## Logo and name
 
