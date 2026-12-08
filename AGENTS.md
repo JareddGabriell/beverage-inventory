@@ -1,6 +1,6 @@
 # beverage-inventory
 
-Offline-first beverage inventory app for a single restaurant. The manager registers suppliers and products, each with a minimum stock, a target stock, a package type and units per package. Staff count the stock on Android phones, often without a connection. From the latest counts, the app builds a suggested order per supplier and opens WhatsApp with the text ready (a `wa.me` link, not the WhatsApp API).
+Offline-first beverage inventory app for a single restaurant. The manager registers suppliers and products, each with units per package and an optional minimum and target stock, set together. Staff count the stock on Android phones, often without a connection. From the latest counts, the app builds a suggested order per supplier and opens WhatsApp with the text ready (a `wa.me` link, not the WhatsApp API).
 
 Users: one manager (admin) and 4 to 6 staff. Everyone uses the same login screen, and the role decides the permissions.
 
