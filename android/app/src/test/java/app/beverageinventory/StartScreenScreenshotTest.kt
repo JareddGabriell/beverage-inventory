@@ -1,6 +1,6 @@
 package app.beverageinventory
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
@@ -11,8 +11,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Visual regression layer: Roborazzi on Robolectric. The approved image is in
- * src/test/screenshots; ./gradlew test fails when the rendering differs from it.
+ * Visual regression layer: Roborazzi on Robolectric. The approved images are
+ * in src/test/screenshots; ./gradlew test fails when the rendering differs
+ * from them. Each test sets the scheme, so the images do not depend on the
+ * system theme.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -23,11 +25,20 @@ class StartScreenScreenshotTest {
 
     @Test
     fun startScreen() {
-        // A fixed light theme without dynamic color, so the image does not
-        // depend on the wallpaper or the system theme.
         compose.setContent {
-            BeverageInventoryTheme(darkTheme = false, dynamicColor = false) {
-                StartScreen()
+            BeverageInventoryTheme(darkTheme = false) {
+                BeverageInventoryApp()
+            }
+        }
+
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun startScreenDark() {
+        compose.setContent {
+            BeverageInventoryTheme(darkTheme = true) {
+                BeverageInventoryApp()
             }
         }
 

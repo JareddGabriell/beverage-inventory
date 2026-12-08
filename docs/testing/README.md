@@ -128,7 +128,7 @@ A screenshot test captures a composable with `captureRoboImage()` and compares i
 1. Run `./gradlew :app:recordRoborazziDebug`. It rewrites the images of the tests that ran.
 2. Look at every changed image (`git diff --stat app/src/test/screenshots`, then open them), and commit the ones that are right together with the code change. The PR shows the old and new images.
 
-A new screenshot test fails until its image is recorded and committed. Render with fixed inputs: `BeverageInventoryTheme(darkTheme = false, dynamicColor = false)`, never the wallpaper-based dynamic color.
+A new screenshot test fails until its image is recorded and committed. Render with fixed inputs: pass `darkTheme` to `BeverageInventoryTheme` (a light and a dark variant), so the image does not depend on the system theme. The theme has no dynamic color.
 
 ### Room schemas and migrations
 

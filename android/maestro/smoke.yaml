@@ -6,4 +6,4 @@ appId: app.beverageinventory
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Beverage Inventory"
+- assertVisible: "Estoque Pantanal"

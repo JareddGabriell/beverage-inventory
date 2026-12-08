@@ -20,11 +20,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BeverageInventoryTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    StartScreen(modifier = Modifier.padding(innerPadding))
-                }
+                BeverageInventoryApp()
             }
         }
+    }
+}
+
+/** The root of the UI, inside the theme the caller applies. */
+@Composable
+fun BeverageInventoryApp() {
+    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+        StartScreen(modifier = Modifier.padding(innerPadding))
     }
 }
 

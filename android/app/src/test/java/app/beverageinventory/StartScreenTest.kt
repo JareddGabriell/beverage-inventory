@@ -1,10 +1,8 @@
 package app.beverageinventory
 
-import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import org.junit.Rule
@@ -21,12 +19,11 @@ class StartScreenTest {
     @Test
     fun showsTheAppName() {
         compose.setContent {
-            BeverageInventoryTheme(dynamicColor = false) {
+            BeverageInventoryTheme {
                 StartScreen()
             }
         }
 
-        val appName = ApplicationProvider.getApplicationContext<Context>().getString(R.string.app_name)
-        compose.onNodeWithText(appName).assertIsDisplayed()
+        compose.onNodeWithText("Estoque Pantanal").assertIsDisplayed()
     }
 }
