@@ -26,9 +26,9 @@ Notes:
 
 - Sizes are in `sp`, so they follow the user's font scale. Do not convert
   them to `dp`, and test long pt-BR labels at large font scales.
-- `android/app/src/main/java/app/beverageinventory/ui/theme/Type.kt` comes
-  from the Android Studio template and redefines `bodyLarge` with
-  `FontFamily.Default` and the same size, line height and tracking. Changes to
-  the type scale or the typeface are decided in `docs/design/DESIGN.md`.
+- `android/app/src/main/java/app/beverageinventory/ui/theme/Type.kt` copies
+  every style of `Typography()` and sets the bundled Montserrat on it, so the
+  sizes, line heights, weights and tracking above stay. Changes to the type
+  scale or the typeface are decided in `docs/design/DESIGN.md`.
 - The `*Emphasized` styles belong to the M3 Expressive APIs and are out of
   scope for this skill.

@@ -22,16 +22,18 @@ that are not token values.
 This skill defines no brand values: no brand colors, no typeface, no logo.
 
 - Read brand values from `docs/design/DESIGN.md`.
-- While `docs/design/DESIGN.md` does not exist:
-  - Do not invent colors. Do not add or change color values in `Color.kt` or
-    `Theme.kt`. Use the roles that `MaterialTheme.colorScheme` provides.
-  - Keep the Material 3 defaults for type (`Typography()`) and shape
-    (`Shapes()`).
-  - `Theme.kt` is still the Android Studio template (purple seed colors and
-    `dynamicColor = true`). Replacing it is part of the design work, not of a
-    screen change.
-- `dynamicColor` is a decision of `DESIGN.md`. NEVER change its default in
-  `Theme.kt` on your own.
+- Do not invent colors. A color value that `DESIGN.md` does not give is a
+  new decision there first; screens use the roles that
+  `MaterialTheme.colorScheme` provides.
+- Keep the Material 3 default shapes (`Shapes()`) until `DESIGN.md` decides
+  otherwise.
+- `DESIGN.md` exists and is applied (#38): `Color.kt` holds every role of
+  both schemes, `Type.kt` sets Montserrat on the M3 type scale, and
+  `Theme.kt` has no dynamic color. Change a value in `DESIGN.md` first, then
+  in the code; `ThemeColorsTest` and `ThemeContrastTest` check the code
+  against it.
+- Dynamic color is off by a `DESIGN.md` decision. NEVER add it back on your
+  own.
 
 ## Color
 
@@ -76,8 +78,9 @@ by hand in a screen. Defaults in 1.5.0 (all `FontFamily.SansSerif`):
 | `labelMedium` / `labelSmall` (12 and 11sp, medium) | Chips, badges, captions |
 
 All 15 styles with size, line height, weight and tracking:
-`references/typography.md`. `Type.kt` overrides `bodyLarge` from the template;
-changing the type scale is a `DESIGN.md` decision.
+`references/typography.md`. `Type.kt` keeps these values and sets the
+bundled Montserrat (weights 400, 500 and 600) on every style; changing the
+type scale is a `DESIGN.md` decision.
 
 ## Shape
 

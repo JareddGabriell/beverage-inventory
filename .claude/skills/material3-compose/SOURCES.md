@@ -38,8 +38,8 @@ These statements come from outside the library and were not checked in it:
 - The contrast ratios (4.5:1 for text; 3:1 for large text and for UI
   components and graphics) come from WCAG 2.x, success criteria 1.4.3 and
   1.4.11. Large text is WCAG's 18pt, or 14pt bold.
-- The contrast of the current theme colors (the Android Studio template in
-  `Theme.kt`) and of the M3 default scheme was not measured.
+- The contrast of the M3 default scheme was not measured. The contrast of
+  the brand theme is measured by `ThemeContrastTest` (#38).
 - The 4dp spacing grid is a project convention. material3 1.5.0 has no
   spacing tokens to check it against.
 - The "use it for" guidance in the tables (for example `titleLarge` for top

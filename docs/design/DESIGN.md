@@ -3,9 +3,10 @@
 Brand values for the Android app. The `material3-compose` skill reads this
 file; everything not set here keeps the Material 3 default.
 
-This file decides values; it does not apply them. `Theme.kt`, `Color.kt`,
-`Type.kt` and the `app_name` string are unchanged until a separate issue
-applies this file.
+This file decides values. Issue #38 applied them to `Color.kt`, `Theme.kt`,
+`Type.kt` and the `app_name` string; change a value here first, then in the
+code. `ThemeColorsTest` holds the color table below and `ThemeContrastTest`
+checks the contrast pairs on the real theme.
 
 ## Sources
 
@@ -23,7 +24,7 @@ reference files (issue #36).
 
 | Decision | Value | Decided by, where |
 |---|---|---|
-| App name | Estoque Pantanal (user-facing; not applied to `app_name` yet) | The human, issue #36, 2026-12-07 |
+| App name | Estoque Pantanal (user-facing, `app_name`) | The human, issue #36, 2026-12-07 |
 | Dynamic color | Off: the app always uses the brand scheme below, never the wallpaper colors | The human, issue #36, 2026-12-07 |
 | Theme mode | A setting with three options: Sistema, Claro, Escuro (pt-BR labels). The default follows the device | The human, issue #36, 2026-12-07 |
 | Brand color | `primary` #0D4B34 in light mode, the restaurant header green (`references/restaurante.md`, palette, exact) | The human, issue #36, 2026-12-07 |
@@ -33,6 +34,8 @@ reference files (issue #36).
 | Secondary roles, light | `secondaryContainer` #4BA48C with `onSecondaryContainer` #00261A; `secondary` #206F59 with `onSecondary` #FFFFFF. The dark secondary roles stay as derived | The human, PR #37, 2026-12-07 |
 | Placeholder text | `onSurfaceVariant`, not the lighter gray seen in `references/linear.md` (2.67:1) | The human, issue #36, 2026-12-07 |
 | Typeface | Montserrat (SIL Open Font License), bundled in the APK. TuskerGrotesk is left out because of its license | The human, issue #36, 2026-12-07 |
+| Font weights | 400, 500 and 600, from the variable font of `google/fonts` (the only form it ships) | The human, issue #38, 2026-12-07 |
+| Fixed roles | The 12 `*Fixed` roles of material3 1.5.0 are derived with the M3 tone rule (below), the same in both schemes | The human, issue #38, 2026-12-07 |
 | Type scale | M3 type scale; titles in sentence case, never uppercase | The human, issue #36, 2026-12-07 |
 | Spacing | 4dp grid | The human, issue #36, 2026-12-07 |
 
@@ -50,8 +53,8 @@ reference files (issue #36).
 - [ ] Tabular figures for counts. Options: (a) turn on Montserrat's
       tabular figures (`fontFeatureSettings = "tnum"`) for count and
       quantity text, so columns of numbers line up; (b) proportional
-      figures everywhere. Check that the bundled font file includes the
-      `tnum` feature.
+      figures everywhere. The bundled font file includes the `tnum`
+      feature (checked in #38).
 - [ ] Review the roles marked `derived` in the table below (origin column).
 - [ ] The four dark container values were mapped to `surfaceContainerLow`,
       `surfaceContainer`, `surfaceContainerHigh` and
@@ -102,6 +105,7 @@ neutral hue 155, chroma 1 to 2.
 | onSurface | #191C1A | #E2E3E0 | decided |
 | surfaceVariant | #DFE3E0 | #333634 | derived: equal to `surfaceContainerHighest` |
 | onSurfaceVariant | #414944 | #C2C8C2 | decided (also the placeholder color) |
+| surfaceTint | #0D4B34 | #94D1BA | derived: equal to `primary`, as in M3 |
 | surfaceContainerLowest | #FFFFFF | #0D0F0D | light: decided; dark: derived, tone 4 |
 | surfaceContainerLow | #F1F4F2 | #1A1C1B | decided |
 | surfaceContainer | #EBEFEC | #1E201F | decided |
@@ -115,6 +119,18 @@ neutral hue 155, chroma 1 to 2.
 | outline | #717973 | #8C928D | decided |
 | outlineVariant | #C2C8C2 | #424845 | light: derived, tone 80 (equal to the dark `onSurfaceVariant`); dark: decided |
 | scrim | #000000 | #000000 | derived: M3 default |
+| primaryFixed | #B3EFD6 | #B3EFD6 | derived: tone 90, equal to the light `primaryContainer` |
+| primaryFixedDim | #94D1BA | #94D1BA | derived: tone 80, equal to the dark `primary` |
+| onPrimaryFixed | #002115 | #002115 | derived: tone 10, equal to the light `onPrimaryContainer` |
+| onPrimaryFixedVariant | #1E4F3E | #1E4F3E | derived: tone 30, equal to the dark `primaryContainer` |
+| secondaryFixed | #CBE9DF | #CBE9DF | derived: tone 90, equal to the dark `onSecondaryContainer` |
+| secondaryFixedDim | #ABCEC2 | #ABCEC2 | derived: tone 80, equal to the dark `secondary` |
+| onSecondaryFixed | #062019 | #062019 | derived: tone 10, secondary hue 172, chroma 12 |
+| onSecondaryFixedVariant | #324C44 | #324C44 | derived: tone 30, equal to the dark `secondaryContainer` |
+| tertiaryFixed | #B4F0C8 | #B4F0C8 | derived: tone 90, equal to the light `tertiaryContainer` |
+| tertiaryFixedDim | #98D4AD | #98D4AD | derived: tone 80, equal to the dark `tertiary` |
+| onTertiaryFixed | #00210E | #00210E | derived: tone 10, equal to the light `onTertiaryContainer` |
+| onTertiaryFixedVariant | #175131 | #175131 | derived: tone 30, equal to the dark `tertiaryContainer` |
 
 ## Contrast
 
@@ -123,6 +139,27 @@ template's pairs plus two for fields on `surfaceContainerLowest`
 (placeholder and border), and the accent pairs below.
 
 `outlineVariant` is for decorative dividers and has no minimum.
+
+### Fixed roles
+
+The fixed roles are the same in both schemes. Each `onXFixed` and
+`onXFixedVariant` on `xFixed` and on `xFixedDim` (`contrast.py --pairs`,
+added in #38):
+
+| Pair | Foreground | Background | Ratio | Minimum | Result |
+|---|---|---|---|---|---|
+| onPrimaryFixed/primaryFixed | #002115 | #B3EFD6 | 13.21:1 | 4.5:1 (text) | pass |
+| onPrimaryFixed/primaryFixedDim | #002115 | #94D1BA | 9.84:1 | 4.5:1 (text) | pass |
+| onPrimaryFixedVariant/primaryFixed | #1E4F3E | #B3EFD6 | 7.23:1 | 4.5:1 (text) | pass |
+| onPrimaryFixedVariant/primaryFixedDim | #1E4F3E | #94D1BA | 5.38:1 | 4.5:1 (text) | pass |
+| onSecondaryFixed/secondaryFixed | #062019 | #CBE9DF | 13.23:1 | 4.5:1 (text) | pass |
+| onSecondaryFixed/secondaryFixedDim | #062019 | #ABCEC2 | 10.04:1 | 4.5:1 (text) | pass |
+| onSecondaryFixedVariant/secondaryFixed | #324C44 | #CBE9DF | 7.21:1 | 4.5:1 (text) | pass |
+| onSecondaryFixedVariant/secondaryFixedDim | #324C44 | #ABCEC2 | 5.47:1 | 4.5:1 (text) | pass |
+| onTertiaryFixed/tertiaryFixed | #00210E | #B4F0C8 | 13.26:1 | 4.5:1 (text) | pass |
+| onTertiaryFixed/tertiaryFixedDim | #00210E | #98D4AD | 10.09:1 | 4.5:1 (text) | pass |
+| onTertiaryFixedVariant/tertiaryFixed | #175131 | #B4F0C8 | 7.19:1 | 4.5:1 (text) | pass |
+| onTertiaryFixedVariant/tertiaryFixedDim | #175131 | #98D4AD | 5.47:1 | 4.5:1 (text) | pass |
 
 ### Light
 
@@ -236,8 +273,11 @@ uppercase anywhere, unlike the restaurant site.
 - Source: `references/restaurante.md` (body font of the site, loaded weights
   500, 600 and 700). License: SIL Open Font License 1.1, which allows
   bundling; the license text ships with the font files.
-- Bundle the weights the M3 type scale uses: 400 (regular) and 500 (medium).
-  Any other weight is a new decision.
+- Bundled weights: 400 (regular) and 500 (medium), which the M3 type scale
+  uses, and 600 (semibold), decided in #38. `google/fonts` ships one
+  variable font file; origin, hashes and license in
+  `android/app/src/main/assets/licenses/montserrat/`. Any other weight is a
+  new decision.
 - TuskerGrotesk, the site's heading font, is not used: its license for use
   in an app was not checked.
 
@@ -265,7 +305,6 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 
 ## Logo and name
 
-- Name: Estoque Pantanal (decided). Applying it to `app_name` is part of the
-  issue that applies this file.
+- Name: Estoque Pantanal (decided), applied to `app_name` in #38.
 - Logo and launcher icon: waiting for an SVG from the restaurant (open).
   The logo seen on the site is not taken from the capture.
