@@ -5,8 +5,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 # shellcheck source=../../../../.githooks/lib/testlib.sh
 source "$root/.githooks/lib/testlib.sh"
+# shellcheck source=../../../../.githooks/lib/python.sh
+source "$root/.githooks/lib/python.sh"
+find_python || exit 1
 
-contrast() { python3 -I "$here/contrast.py" "$@"; }
+contrast() { "${PYTHON[@]}" -I "$here/contrast.py" "$@"; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

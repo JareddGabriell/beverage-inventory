@@ -75,7 +75,8 @@ It writes `desktop.png` (1440px), `mobile-375.png` (375px as a phone) and a
 ## Scripts
 
 Python 3.12 or later, standard library only; run them with `python3 -I`
-from the repository root. Their tests run in `.githooks/run-tests.sh`
+from the repository root (on Windows, `python -X utf8 -I` or `py -3 -X utf8 -I`
+when there is no `python3`). Their tests run in `.githooks/run-tests.sh`
 (pre-push and the CI `policy` job). `capture-url.mjs` needs a browser and is
 not tested in CI.
 
