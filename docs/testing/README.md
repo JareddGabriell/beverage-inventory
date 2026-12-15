@@ -140,6 +140,8 @@ Room exports the schema of every database to `app/schemas/<database class>/<vers
 
 `MigrationTestHelper` reads the schemas from the assets of the debug variant (`app/build.gradle.kts`), so the migration tests run on Robolectric.
 
+LANDMINE: pass the absolute path (`context.getDatabasePath(name).absolutePath`) to `createDatabase` and `runMigrationsAndValidate`, not the short name. It works around a bug in `androidx.sqlite`: `SupportSQLiteDriver.open` compares names with `substringAfterLast('/')`, which never matches a Windows path, so the short name fails on Windows and passes in CI. Go back to the short name once `androidx.sqlite` fixes it (#77).
+
 LANDMINE: an entity changed without a version bump rewrites the schema of the current version. The migration test then fails, and CI fails on the uncommitted schema change. Committing the rewritten file to silence both would break the phones that have the old schema installed.
 
 ### Conventions
