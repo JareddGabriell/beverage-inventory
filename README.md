@@ -15,7 +15,7 @@ The manager registers suppliers and products, each with a minimum and a target s
 
 ## Running locally
 
-Prerequisites: Docker, JDK 25, Android Studio, and perl plus jq or python3 for the hooks.
+Prerequisites: Docker, JDK 25, Android Studio, and perl and Python 3.12 or later for the hooks.
 
 ### First-time setup
 

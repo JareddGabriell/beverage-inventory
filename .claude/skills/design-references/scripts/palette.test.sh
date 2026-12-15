@@ -5,8 +5,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 # shellcheck source=../../../../.githooks/lib/testlib.sh
 source "$root/.githooks/lib/testlib.sh"
+# shellcheck source=../../../../.githooks/lib/python.sh
+source "$root/.githooks/lib/python.sh"
+find_python || exit 1
 
-palette() { python3 -I "$here/palette.py" "$@"; }
+palette() { "${PYTHON[@]}" -I "$here/palette.py" "$@"; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # fixture <name> <png_fixture arguments...>: writes $tmp/<name>.png
@@ -14,7 +17,7 @@ fixture() {
     local name=$1
     shift
     mkdir -p "$(dirname "$tmp/$name")"
-    python3 -I "$here/png_fixture.py" "$tmp/$name.png" "$@" || echo "fixture ${name} failed"
+    "${PYTHON[@]}" -I "$here/png_fixture.py" "$tmp/$name.png" "$@" || echo "fixture ${name} failed"
 }
 # same_output <description> <command A> -- <command B>
 same_output() {

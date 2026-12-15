@@ -6,8 +6,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 # shellcheck source=../../../../.githooks/lib/testlib.sh
 source "$root/.githooks/lib/testlib.sh"
+# shellcheck source=../../../../.githooks/lib/python.sh
+source "$root/.githooks/lib/python.sh"
+find_python || exit 1
 
-styles() { python3 -I "$here/styles.py" "$@"; }
+# Python on Windows ends lines with CRLF, which the multi-line expectations do
+# not have. pipefail (testlib.sh) keeps the exit status of styles.py.
+styles() { "${PYTHON[@]}" -I "$here/styles.py" "$@" | tr -d '\r'; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

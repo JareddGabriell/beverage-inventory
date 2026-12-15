@@ -93,7 +93,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | No AI co-author or attribution in commit messages | `[gate]` | commit-msg and pre-push hooks, CI `policy`: `no-ai-coauthor.sh`. Claude Code attribution disabled in `.claude/settings.json` |
 | No emoji in commit messages | `[gate]` | commit-msg and pre-push hooks, CI `policy`: `no-emoji.sh --file`, `--range` |
 | No emoji in tracked files and file names | `[gate]` | pre-push hook and CI `policy`: `no-emoji.sh --tracked` |
-| The check scripts, Claude Code hooks and skill scripts pass their own tests | `[gate]` | pre-push hook and CI `policy`: `.githooks/run-tests.sh` (the skill script tests need python3 3.12 or later) |
+| The check scripts, Claude Code hooks and skill scripts pass their own tests | `[gate]` | pre-push hook and CI `policy`: `.githooks/run-tests.sh` (needs Python 3.12 or later, as `python3`, `python` or `py -3`) |
 | Shell scripts in `.githooks/`, `.claude/hooks/` and `.claude/skills/` pass ShellCheck | `[gate]` | CI `shellcheck` job, ShellCheck 0.11.0 pinned by checksum, settings in `.shellcheckrc`. Every tracked `*.sh` file or file with a shell shebang under those folders is checked |
 | GitHub Actions workflows pass actionlint | `[gate]` | CI `actionlint` job, actionlint 1.7.12 pinned by checksum, on every `*.yml` and `*.yaml` file in `.github/workflows/`, with the pinned ShellCheck on the `run:` scripts |
 | No secrets in the repository | `[gate]` | CI `secret-scan` job: Betterleaks 1.10.1 pinned by checksum, whole history, with `.gitleaks.toml` and `.gitleaksignore` (the job fails without the ignore file; see `docs/ci.md`). pre-push runs it on the pushed commits only when Betterleaks 1.x is installed |
