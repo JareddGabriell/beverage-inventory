@@ -193,6 +193,8 @@ class OutboxDaoTest {
 
 Each schema version bump gets a test that migrates from the previous exported schema and checks the data survived. The exported schema JSON files are tracked and must never be edited.
 
+Pass the absolute database path to the helper, as `ProbeMigrationTest` does: the short name fails on Windows because of a bug in `androidx.sqlite` (see the LANDMINE in `docs/testing/README.md`).
+
 ### Compose UI test on Robolectric
 
 ```kotlin
