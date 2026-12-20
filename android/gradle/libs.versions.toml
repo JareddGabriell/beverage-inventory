@@ -1,9 +1,13 @@
 [versions]
 agp = "9.5.3"
+# coreKtx, lifecycleRuntimeKtx and activityCompose are outside the Compose BOM.
+# LANDMINE: Dependabot proposes none of them while the newest Google Maven
+# release of the library is a pre-release (see .github/dependabot.yml and
+# issue #28). Check their stable versions by hand when updating the BOM.
 coreKtx = "1.10.1"
 junit = "4.13.2"
 lifecycleRuntimeKtx = "2.6.1"
-activityCompose = "1.8.0"
+activityCompose = "1.13.1"
 kotlin = "2.4.21"
 composeBom = "2026.11.01"
 # Tests of :core:domain (JUnit Platform). jqwik 1.10.2 is built against JUnit

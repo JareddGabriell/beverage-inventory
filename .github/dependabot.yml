@@ -21,6 +21,14 @@ updates:
       server:
         patterns: ["*"]
 
+  # LANDMINE: the cooldown filter of Dependabot runs even without a cooldown
+  # setting, and drops every version whose release date it cannot find.
+  # Google Maven gives a date only for the newest release in
+  # maven-metadata.xml (it has no directory listing). When that release is a
+  # pre-release (alpha, beta, rc), every stable version is dropped and the
+  # library gets no update: activity-compose, core-ktx and
+  # lifecycle-runtime-ktx in December 2026 (issue #28). The run log shows
+  # "Release date not available for version ..." for each of them.
   - package-ecosystem: gradle
     directory: /android
     schedule:
