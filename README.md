@@ -8,7 +8,7 @@ The manager registers suppliers and products, each with a minimum and a target s
 
 | Folder | Contents |
 |---|---|
-| `android/` | Android app (Kotlin, Jetpack Compose, Room, WorkManager) |
+| `android/` | Android app (Kotlin, Jetpack Compose, Navigation 3, Room, WorkManager, Hilt) |
 | `server/` | API (Quarkus, Java 25, PostgreSQL, Flyway) |
 | `infra/` | Docker Compose and backup scripts |
 | `docs/` | Decisions, roadmap and development environment |

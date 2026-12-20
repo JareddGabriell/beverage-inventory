@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Release: HTTPS only (security.md). src/debug/res/xml overrides this file
+    to allow cleartext HTTP to the development server.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
