@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug only: cleartext HTTP to the development server, which the emulator
+    reaches at 10.0.2.2 and a physical device at the LAN IP of the development
+    machine (docs/dev-environment.md). The LAN IP varies, so this applies to
+    every host. Release builds use src/main/res/xml, which forbids cleartext.
+    That is why the InsecureBaseConfiguration lint check is ignored here.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration" />
+</network-security-config>

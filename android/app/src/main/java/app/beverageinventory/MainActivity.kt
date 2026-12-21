@@ -12,8 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation3.runtime.entryProvider
+import app.beverageinventory.navigation.AppNavDisplay
+import app.beverageinventory.navigation.StartKey
+import app.beverageinventory.navigation.rememberAppBackStack
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,8 +35,16 @@ class MainActivity : ComponentActivity() {
 /** The root of the UI, inside the theme the caller applies. */
 @Composable
 fun BeverageInventoryApp() {
+    val backStack = rememberAppBackStack()
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-        StartScreen(modifier = Modifier.padding(innerPadding))
+        AppNavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            entryProvider = entryProvider {
+                entry<StartKey> { StartScreen() }
+            },
+            modifier = Modifier.padding(innerPadding),
+        )
     }
 }
 

@@ -93,6 +93,8 @@ Run every command from `android/`. Two modules have tests:
 | Room | in-memory Room database, `MigrationTestHelper` | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
 | WorkManager | `work-testing` (`TestListenableWorkerBuilder`, `WorkManagerTestInitHelper`, test driver for constraints) | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
 | UI | Compose UI Test (`createComposeRule`) | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
+| Dependency injection | Hilt testing (`@HiltAndroidTest`, `HiltAndroidRule`, `@UninstallModules` with `@BindValue`) | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
+| HTTP client | `mockwebserver3` on localhost, called through the `Retrofit` of the Hilt graph | `:app`, Robolectric | `./gradlew :app:testDebugUnitTest` | JVM |
 | Visual regression | Roborazzi (`captureRoboImage`), Robolectric native graphics | `:app`; approved images in `app/src/test/screenshots` | `./gradlew :app:verifyRoborazziDebug` | JVM |
 | All of the above | | | `./gradlew test` | JVM |
 | Coverage | Kover | merged report of `:app` (debug) and `:core:domain` | `./gradlew :app:koverHtmlReport` | JVM |
@@ -150,7 +152,11 @@ LANDMINE: an entity changed without a version bump rewrites the schema of the cu
 - Mock only the edges with MockK (clock, network, platform services); never the domain or Room. Use an in-memory Room database instead of a mocked DAO.
 - Use `runTest` for coroutines and Turbine for `Flow` (`flow.test { awaitItem() }`).
 - Robolectric runs on the `targetSdk` (Android 17, API 37). `testOptions.unitTests.isIncludeAndroidResources` is on, so resources and assets resolve as on a device.
+- A Hilt test uses `@HiltAndroidTest` with `@Config(application = HiltTestApplication::class)`, and the `HiltAndroidRule` as the first rule (`order = 0`). To replace a binding, uninstall its module with `@UninstallModules` and give the test value with `@BindValue` (see `StartViewModelInjectionTest`). Other Robolectric tests run the real `BeverageInventoryApplication`, so the production graph.
+- Get a ViewModel the way a screen does: `hiltViewModel()` inside a Navigation 3 entry of `AppNavDisplay`, which scopes it to the entry.
 - Property tests follow the same rules as on the server ([Property tests](#property-tests)): `:core:domain` sets `jqwik.database` and shows standard output, so a failing property prints its seed and shrunk sample.
+
+LANDMINE: the unit tests run on the debug variant only (AGP 9 creates unit tests for the tested build type). Release-only configuration is checked some other way: `NetworkSecurityConfigTest` reads the main sources that `src/debug` overrides, and `app/build.gradle.kts` fails the build when the release server URL is not HTTPS.
 
 LANDMINE: KSP incremental processing is off (`ksp.incremental=false` in `gradle.properties`). With it on, any change to `app/src/main` made `kspDebugUnitTestKotlin` fail with "Number of loaded files in snapshots differs".
 

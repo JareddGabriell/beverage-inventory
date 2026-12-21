@@ -11,6 +11,9 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
 
 ## Decisions
 - **App:** Kotlin, Jetpack Compose, Room (source of truth for the UI), WorkManager (sends the queue), Hilt and DataStore.
+  - **Navigation:** Navigation 3 (`NavDisplay`), not Navigation Compose 2.x, which its release notes put in maintenance mode (decided in #42, 2026-12-20). ViewModels come from `hiltViewModel()` inside an entry and are scoped to it.
+  - **HTTP client:** Retrofit on OkHttp, with kotlinx.serialization for JSON. The decoder ignores unknown fields, so the server can add a field without breaking the app builds still installed.
+  - **Server address:** `BuildConfig.SERVER_BASE_URL`, `http://10.0.2.2:8080/` in debug (the development machine, from the emulator). The release value waits for the hosting decision (#71).
 - **Backend:** Quarkus (Java 25), PostgreSQL and Flyway, packaged with Docker Compose. The preferred deployment is a local server at the restaurant, backed up off-site.
 - **Sync:**
   - The app generates UUIDs, and the server drops duplicate submissions.

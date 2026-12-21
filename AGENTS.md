@@ -10,7 +10,7 @@ Suggested order: for each product whose last count is at or below its minimum, o
 
 | Module | Technology |
 |---|---|
-| `android/` | Kotlin, Jetpack Compose, Room, WorkManager, Hilt, DataStore. Package `app.beverageinventory`, minSdk 26 |
+| `android/` | Kotlin, Jetpack Compose, Navigation 3, Room, WorkManager, Hilt, DataStore, Retrofit and OkHttp with kotlinx.serialization. Package `app.beverageinventory`, minSdk 26 |
 | `server/` | Quarkus 4.0.x, Java 25, Gradle Kotlin DSL, PostgreSQL 18, Flyway, SmallRye JWT |
 | `infra/` | Docker Compose for PostgreSQL, backup scripts |
 | `docs/` | Decisions, roadmap, development environment, testing |

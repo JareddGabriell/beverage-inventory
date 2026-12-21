@@ -15,6 +15,7 @@ Applies to everything under `android/`. Package: `app.beverageinventory`. minSdk
 - MUST keep composables stateless where possible: they take state and lambdas, and the screen-level composable connects them to the ViewModel.
 - NEVER expose `MutableStateFlow`, `LiveData` or Room entities from a ViewModel.
 - MUST use one-off effects (navigation, opening WhatsApp) through state or a dedicated channel. NEVER call them from inside a composable body.
+- MUST navigate with Navigation 3 through `AppNavDisplay`: one `@Serializable` `NavKey` per screen, and the screen's ViewModel from `hiltViewModel()` inside its entry, so it is scoped to the entry. NEVER add Navigation Compose 2.x (`NavHost`, `NavController`).
 
 ## Data
 
