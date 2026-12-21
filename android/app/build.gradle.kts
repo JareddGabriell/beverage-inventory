@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -57,9 +59,15 @@ android {
                 "SERVER_BASE_URL",
                 serverBaseUrl("https://api.beverage-inventory.invalid/", httpsOnly = true),
             )
+            // R8 optimizes the whole app, its own code and every library (#71).
+            // The libraries in use ship their keep rules; checkReleaseR8Scope
+            // fails when the app's own classes fall out of the optimization.
+            // LANDMINE: never bring back packageScope or a keep rule for the
+            // whole app to silence a crash. A class R8 removed or renamed
+            // shows up only when the release APK runs, not in the unit tests
+            // (debug only): add a narrow rule to src/main/keepRules instead.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -127,6 +135,56 @@ tasks.withType<Test>().configureEach {
         fileTree("src/main") { include("AndroidManifest.xml", "res/xml/**") },
         fileTree("src/release"),
     ).withPropertyName("networkSecurityConfigSources").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+/**
+ * Fails when R8 left the app's own classes out of the optimization: none of
+ * them is in the mapping file, as with a packageScope that leaves the app out,
+ * or none was renamed, as with a keep rule that keeps the whole app.
+ */
+abstract class CheckR8ScopeTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mappingFile: RegularFileProperty
+
+    @get:Input
+    abstract val appPackage: Property<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val prefix = appPackage.get() + "."
+        // A class line of mapping.txt: "original.Name -> renamed.Name:".
+        // Member lines are indented, comments start with #. Classes that R8
+        // synthesizes itself ($$ExternalSynthetic) get a new name even when a
+        // keep rule keeps the whole app, so they do not count.
+        val classes = mappingFile.get().asFile.useLines { lines ->
+            lines.filter { it.startsWith(prefix) && it.endsWith(":") && "\$\$ExternalSynthetic" !in it }
+                .map { it.removeSuffix(":").split(" -> ") }
+                .toList()
+        }
+        val renamed = classes.count { it.size == 2 && it[0] != it[1] }
+        if (classes.isEmpty() || renamed == 0) {
+            throw GradleException(
+                "R8 left the classes of $prefix out of the optimization: ${classes.size} in the " +
+                    "mapping file, $renamed renamed. Check the optimization block and the keep rules.",
+            )
+        }
+        report.get().asFile.writeText("${classes.size} classes of $prefix in the R8 mapping, $renamed renamed\n")
+    }
+}
+
+// The CI android job runs checkReleaseR8Scope after assembleRelease (#71).
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        tasks.register<CheckR8ScopeTask>("check${variant.name.replaceFirstChar { it.uppercase() }}R8Scope") {
+            mappingFile.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+            appPackage.set(variant.namespace)
+            report.set(layout.buildDirectory.file("reports/r8-scope/${variant.name}.txt"))
+        }
+    }
 }
 
 // Coverage (Kover): report only, no threshold ([measured] in AGENTS.md).

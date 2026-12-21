@@ -156,7 +156,7 @@ LANDMINE: an entity changed without a version bump rewrites the schema of the cu
 - Get a ViewModel the way a screen does: `hiltViewModel()` inside a Navigation 3 entry of `AppNavDisplay`, which scopes it to the entry.
 - Property tests follow the same rules as on the server ([Property tests](#property-tests)): `:core:domain` sets `jqwik.database` and shows standard output, so a failing property prints its seed and shrunk sample.
 
-LANDMINE: the unit tests run on the debug variant only (AGP 9 creates unit tests for the tested build type). Release-only configuration is checked some other way: `NetworkSecurityConfigTest` reads the main sources that `src/debug` overrides, and `app/build.gradle.kts` fails the build when the release server URL is not HTTPS.
+LANDMINE: the unit tests run on the debug variant only (AGP 9 creates unit tests for the tested build type). Release-only configuration is checked some other way: `NetworkSecurityConfigTest` reads the main sources that `src/debug` overrides, and `app/build.gradle.kts` fails the build when the release server URL is not HTTPS. R8 runs on release only: `./gradlew assembleRelease :app:checkReleaseR8Scope` (part of the CI `android` job) proves that R8 accepts the build and processes the app's own classes, not that the optimized APK runs. A class R8 removed or renamed by mistake crashes only the release APK, so run it on an emulator (and the Maestro flow) before a release.
 
 LANDMINE: KSP incremental processing is off (`ksp.incremental=false` in `gradle.properties`). With it on, any change to `app/src/main` made `kspDebugUnitTestKotlin` fail with "Number of loaded files in snapshots differs".
 
