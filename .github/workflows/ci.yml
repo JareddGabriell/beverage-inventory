@@ -181,8 +181,12 @@ jobs:
       # Room, work-testing and the Roborazzi screenshot tests, which
       # gradle.properties switches to verify against the approved images.
       # koverXmlReport and koverHtmlReport reuse those test results.
+      # assembleRelease runs R8 on the whole app, so an R8 failure shows up
+      # in the PR that causes it, and checkReleaseR8Scope fails when the
+      # app's own classes fall out of the optimization (#71). The release
+      # APK is unsigned; signing is part of #71.
       - name: Assemble, lint and test
-        run: ./gradlew assembleDebug lintDebug test :app:koverXmlReport :app:koverHtmlReport --console=plain
+        run: ./gradlew assembleDebug lintDebug test assembleRelease :app:checkReleaseR8Scope :app:koverXmlReport :app:koverHtmlReport --console=plain
       # Room exports the schema of every database while compiling. A schema
       # file that the build created or changed and that is not committed
       # means an entity changed without its exported schema (and usually
