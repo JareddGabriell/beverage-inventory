@@ -1,12 +1,15 @@
 package app.beverageinventory.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
 import io.quarkus.test.junit.QuarkusIntegrationTest;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
@@ -72,5 +75,29 @@ class ArchitectureTest {
                 .because("the build keeps *IT classes out of the fast test task and PIT by file name;"
                         + " any other Quarkus test would start the application and Dev Services there")
                 .check(TESTS);
+    }
+
+    @Test
+    void everyResourceMethodDeclaresAnAccessRule() {
+        AccessRules.everyResourceMethodDeclaresAnAccessRule().check(PRODUCTION);
+    }
+
+    @Test
+    void accessRuleFailsOnAResourceMethodWithoutAnAccessAnnotation() {
+        ArchRule rule = AccessRules.everyResourceMethodDeclaresAnAccessRule();
+        var fixture = new ClassFileImporter().importClasses(AccessRuleFixtures.Unprotected.class);
+
+        assertThatThrownBy(() -> rule.check(fixture))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining(AccessRuleFixtures.Unprotected.class.getName() + ".list()");
+    }
+
+    @Test
+    void accessRuleAcceptsAnnotationsOnTheMethodOrTheClass() {
+        ArchRule rule = AccessRules.everyResourceMethodDeclaresAnAccessRule();
+        var fixture = new ClassFileImporter().importClasses(
+                AccessRuleFixtures.ProtectedMethods.class, AccessRuleFixtures.ProtectedClass.class);
+
+        assertThatCode(() -> rule.check(fixture)).doesNotThrowAnyException();
     }
 }

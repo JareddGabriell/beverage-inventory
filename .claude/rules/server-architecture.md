@@ -30,14 +30,14 @@ Applies to everything under `server/`. Stack: Quarkus 4.0.x, Java 25, Gradle Kot
 - MUST use DTOs (Java records) for every request and response. NEVER return a JPA entity or a Panache entity from a resource.
 - MUST validate input with Bean Validation (`@Valid` on the parameter, constraints on the DTO).
 - MUST return errors as RFC 7807 problem details (`application/problem+json`, with `type`, `title`, `status`, `detail` and `instance`). RFC 9457 replaces RFC 7807 and keeps the same format.
-- MUST map exceptions to problem details in one place (`ExceptionMapper`). NEVER let a stack trace or a database message reach the response.
+- MUST map exceptions to problem details in one place (`ExceptionMapper`). NEVER let a stack trace or a database message reach the response. That place is `api.http.ProblemDetailsMapper`: add a method there for a new exception type, not a mapper elsewhere. Each problem carries the `requestId` of the `X-Request-Id` header (`api.http.RequestIds`), and a 400 from Bean Validation lists the invalid fields in `errors`.
 - MUST expose only public identifiers (client UUIDs) in URLs and payloads. NEVER expose internal sequence ids.
 - LANDMINE: Quarkus 4 uses Jackson 3, whose packages moved from `com.fasterxml.jackson.databind` to `tools.jackson.databind`. Check imports when you copy examples written for Quarkus 3.
 
 ## Auth
 
 - MUST read the JWT only from the `Authorization: Bearer <token>` header. NEVER accept a token from a query parameter, a cookie or the request body.
-- MUST declare the role on every endpoint (`@RolesAllowed`, `@PermitAll`, `@Authenticated`). NEVER leave an endpoint without an explicit access rule.
+- MUST declare the role on every endpoint (`@RolesAllowed`, `@PermitAll`, `@Authenticated`), on the method or its class. NEVER leave an endpoint without an explicit access rule. `ArchitectureTest` fails the build when a method annotated with a JAX-RS HTTP method (`@GET`, `@POST` and the others) has none of them.
 - MUST enforce manager-only operations on the server, even when the app already hides them.
 
 ## Sync
