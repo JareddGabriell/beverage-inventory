@@ -26,8 +26,8 @@ class ChangeSequenceIT {
             "app_user", "SELECT change_seq FROM app_user WHERE id = ?",
             "supplier", "SELECT change_seq FROM supplier WHERE id = ?",
             "product", "SELECT change_seq FROM product WHERE id = ?",
-            "count", "SELECT change_seq FROM count WHERE id = ?",
-            "count_item", "SELECT change_seq FROM count_item WHERE id = ?");
+            "stock_count", "SELECT change_seq FROM stock_count WHERE id = ?",
+            "stock_count_item", "SELECT change_seq FROM stock_count_item WHERE id = ?");
 
     @Inject
     DataSource dataSource;
@@ -49,15 +49,15 @@ class ChangeSequenceIT {
         UUID user = rows.staff("ana");
         UUID supplier = rows.supplier();
         UUID product = rows.product(supplier);
-        UUID count = rows.count(supplier, user, user);
-        UUID item = rows.countItem(count, product, 3);
+        UUID count = rows.stockCount(supplier, user, user);
+        UUID item = rows.stockCountItem(count, product, 3);
 
         List<Long> inInsertOrder = List.of(
                 changeSeq("app_user", user),
                 changeSeq("supplier", supplier),
                 changeSeq("product", product),
-                changeSeq("count", count),
-                changeSeq("count_item", item));
+                changeSeq("stock_count", count),
+                changeSeq("stock_count_item", item));
 
         assertThat(inInsertOrder).allSatisfy(value -> assertThat(value).isPositive());
         assertThat(inInsertOrder).as("one sequence across the tables, in write order").isSorted().doesNotHaveDuplicates();

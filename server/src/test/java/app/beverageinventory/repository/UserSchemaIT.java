@@ -65,6 +65,14 @@ class UserSchemaIT {
     }
 
     @Test
+    void rejectsAnEmailThatDiffersOnlyInCase() throws SQLException {
+        rows.user("gerente", "gerente@example.com", "manager", PLACEHOLDER_HASH);
+
+        assertRejected(UNIQUE, "app_user_email_key",
+                () -> rows.user("ana", "Gerente@Example.COM", "staff", PLACEHOLDER_HASH));
+    }
+
+    @Test
     void rejectsASecondManager() throws SQLException {
         rows.user("gerente", null, "manager", PLACEHOLDER_HASH);
 

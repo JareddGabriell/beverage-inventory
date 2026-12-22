@@ -75,17 +75,17 @@ final class SchemaRows implements AutoCloseable {
         return product(supplier, 6, 10, 24);
     }
 
-    UUID count(UUID supplier, UUID author, UUID sender) throws SQLException {
+    UUID stockCount(UUID supplier, UUID author, UUID sender) throws SQLException {
         UUID id = UUID.randomUUID();
-        update("INSERT INTO count (id, supplier_id, author_id, sender_id, counted_at) VALUES (?, ?, ?, ?, ?)",
+        update("INSERT INTO stock_count (id, supplier_id, author_id, sender_id, counted_at) VALUES (?, ?, ?, ?, ?)",
                 id, supplier, author, sender, AT);
         return id;
     }
 
-    UUID countItem(UUID count, UUID product, int quantity) throws SQLException {
+    UUID stockCountItem(UUID stockCount, UUID product, int quantity) throws SQLException {
         UUID id = UUID.randomUUID();
-        update("INSERT INTO count_item (id, count_id, product_id, quantity, note) VALUES (?, ?, ?, ?, ?)",
-                id, count, product, quantity, null);
+        update("INSERT INTO stock_count_item (id, stock_count_id, product_id, quantity, note) VALUES (?, ?, ?, ?, ?)",
+                id, stockCount, product, quantity, null);
         return id;
     }
 
