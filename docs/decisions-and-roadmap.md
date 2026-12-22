@@ -118,6 +118,9 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - **Count:** supplier, author (who counted), sender (who sent), counted at.
 - **CountItem:** product, quantity in units, optional note.
 - **User:** username, optional email (the manager), name, role, active.
+- **Schema:** the first Flyway migration, `V1__create_users_catalog_and_counts.sql` (#44), creates `app_user`, `supplier`, `product`, `count` and `count_item` with client UUIDs as ids, named constraints for the rules above, a case-insensitive unique username and a partial unique index that allows one manager.
+- **Change sequence:** every synced table has a `change_seq` from one global PostgreSQL sequence, set by a trigger on every insert and update, whatever the client sent. Pull pages and the pull cursor are built on it (decided in #44, 2026-12-22).
+  - LANDMINE: the number is taken when the row is written, not when its transaction commits, so a pull can skip a change that commits late. The pull endpoint must not hand out a cursor past a change still in flight; the migration's comment describes one way.
 - **Terms:** "conjunto" in the pt-BR UI is "package" in code (`unitsPerPackage`, as in `PackageMath`). Help text of the field, verbatim: "Conjunto: como o fornecedor vende (caixa, fardo, engradado). Use 1 para itens vendidos por unidade."
 
 ## Roadmap

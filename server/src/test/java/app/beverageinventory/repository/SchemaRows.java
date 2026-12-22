@@ -1,0 +1,145 @@
+package app.beverageinventory.repository;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.Instant;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+
+/**
+ * Inserts rows of the V1 schema over plain JDBC, for the schema tests. Every
+ * test works in one transaction that is rolled back on {@link #close()}, so tests do not see each other's rows: this matters
+ * for the one-manager index, which spans the whole table.
+ *
+ * <p>Test data is invented (security.md). The password hash is a placeholder,
+ * passed as a parameter (testing.md).
+ */
+final class SchemaRows implements AutoCloseable {
+
+    static final String PLACEHOLDER_HASH = "placeholder-not-a-hash";
+    static final Instant AT = Instant.parse("2026-12-01T10:00:00Z");
+
+    /** PostgreSQL SQL states of the violations the tests expect. */
+    static final String NOT_NULL = "23502";
+    static final String FOREIGN_KEY = "23503";
+    static final String UNIQUE = "23505";
+    static final String CHECK = "23514";
+
+    private final Connection connection;
+
+    private SchemaRows(Connection connection) {
+        this.connection = connection;
+    }
+
+    static SchemaRows open(DataSource dataSource) throws SQLException {
+        Connection connection = dataSource.getConnection();
+        connection.setAutoCommit(false);
+        return new SchemaRows(connection);
+    }
+
+    UUID user(String username, String email, String role, String passwordHash) throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO app_user (id, username, email, name, role, active, password_hash, created_at, updated_at)"
+                + " VALUES (?, ?, ?, ?, ?, true, ?, ?, ?)",
+                id, username, email, "Test User", role, passwordHash, AT, AT);
+        return id;
+    }
+
+    UUID staff(String username) throws SQLException {
+        return user(username, null, "staff", PLACEHOLDER_HASH);
+    }
+
+    UUID supplier() throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO supplier (id, name, whatsapp, notes, updated_at) VALUES (?, ?, ?, ?, ?)",
+                id, "Distribuidora Teste", null, null, AT);
+        return id;
+    }
+
+    UUID product(UUID supplier, int unitsPerPackage, Integer minStock, Integer targetStock) throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO product (id, supplier_id, name, description, units_per_package, min_stock, target_stock,"
+                + " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, supplier, "Refrigerante Teste 350 ml", null, unitsPerPackage, minStock, targetStock, AT);
+        return id;
+    }
+
+    UUID product(UUID supplier) throws SQLException {
+        return product(supplier, 6, 10, 24);
+    }
+
+    UUID count(UUID supplier, UUID author, UUID sender) throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO count (id, supplier_id, author_id, sender_id, counted_at) VALUES (?, ?, ?, ?, ?)",
+                id, supplier, author, sender, AT);
+        return id;
+    }
+
+    UUID countItem(UUID count, UUID product, int quantity) throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO count_item (id, count_id, product_id, quantity, note) VALUES (?, ?, ?, ?, ?)",
+                id, count, product, quantity, null);
+        return id;
+    }
+
+    int update(String sql, Object... parameters) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            bind(statement, parameters);
+            return statement.executeUpdate();
+        }
+    }
+
+    long longValue(String sql, Object... parameters) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            bind(statement, parameters);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new AssertionError("no row for " + sql);
+                }
+                return result.getLong(1);
+            }
+        }
+    }
+
+    /**
+     * Asserts that the statement fails with the given SQL state, naming the
+     * constraint (or column) in the message, so a test cannot pass on a
+     * different violation than the one it is about.
+     */
+    static void assertRejected(String sqlState, String constraintOrColumn, ThrowingCallable statement) {
+        assertThatThrownBy(statement)
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining(constraintOrColumn)
+                .extracting(thrown -> ((SQLException) thrown).getSQLState())
+                .isEqualTo(sqlState);
+    }
+
+    @Override
+    public void close() throws SQLException {
+        try {
+            connection.rollback();
+        } finally {
+            connection.close();
+        }
+    }
+
+    private static void bind(PreparedStatement statement, Object... parameters) throws SQLException {
+        for (int i = 0; i < parameters.length; i++) {
+            Object value = parameters[i];
+            if (value == null) {
+                statement.setNull(i + 1, Types.OTHER);
+            } else if (value instanceof Instant instant) {
+                statement.setTimestamp(i + 1, Timestamp.from(instant));
+            } else {
+                statement.setObject(i + 1, value);
+            }
+        }
+    }
+}
