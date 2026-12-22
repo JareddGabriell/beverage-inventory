@@ -15,6 +15,8 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
   - **HTTP client:** Retrofit on OkHttp, with kotlinx.serialization for JSON. The decoder ignores unknown fields, so the server can add a field without breaking the app builds still installed.
   - **Server address:** `BuildConfig.SERVER_BASE_URL`, `http://10.0.2.2:8080/` in debug (the development machine, from the emulator). The release value waits for the hosting decision (#71).
 - **Backend:** Quarkus (Java 25), PostgreSQL and Flyway, packaged with Docker Compose. The preferred deployment is a local server at the restaurant, backed up off-site.
+  - **Errors:** every error is RFC 9457 problem details (`application/problem+json`), with `type` `about:blank` and the reason phrase of the status as `title`, plus two extension members: `requestId`, and `errors` (`field`, `message`) for a 400 from Bean Validation. A 500 never carries exception text (decided in #43, 2026-12-21).
+  - **Request ids:** the server gives every HTTP request a random UUID, returned in the `X-Request-Id` header and printed on every log line of the request. It ignores an `X-Request-Id` sent by the client, so a client cannot write into the logs (decided in #43, 2026-12-21).
 - **Sync:**
   - The app generates UUIDs, and the server drops duplicate submissions.
   - Endpoints: `POST /sync/push` and `GET /sync/pull?since=`.

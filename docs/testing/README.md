@@ -44,6 +44,8 @@ Coverage and mutation scores never fail the build. They are `[measured]` until a
 - Name every `@QuarkusTest` (and `@QuarkusIntegrationTest`) class `*IT`. `ArchitectureTest` fails otherwise, because any other Quarkus test would run in the fast `test` task and in PIT.
 - Put pure business rules under `app.beverageinventory.domain` (subpackages allowed). That package may depend only on the JDK (`ArchitectureTest`), and it is the only one PIT mutates.
 - Layers are identified by package name at any depth: `..api..` (resources), `..service..`, `..repository..`, `..domain..`. `ArchitectureTest` checks that a layer is only used from the layer above it and that the top-level packages under `app.beverageinventory` have no cycles.
+- Give every resource method an access rule: `@RolesAllowed`, `@PermitAll` or `@Authenticated`, on the method or its class. `ArchitectureTest` fails otherwise.
+- To test an error response, add a test-only resource under `src/test/java` (it is served in the `*IT` tests only), as `ProblemProbeResource` does for `ProblemDetailsIT`. `CapturedLogs` collects the log lines of a request with their request id.
 - Do not add `src/test/resources/junit-platform.properties`: it would shadow the one in `quarkus-junit`, which sets the Quarkus test class orderer. Pass JUnit Platform parameters as system properties in `build.gradle.kts` instead (as done for `jqwik.database`).
 - Mockito is attached as a Java agent by the build, so it works on JDK 25 without the dynamic agent warning. Mock only the edges (clock, network, platform services), never the domain or the database.
 - Property tests are random on purpose; see [Property tests](#property-tests) below.
