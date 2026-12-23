@@ -6,13 +6,16 @@ If you want to learn more about Quarkus, please visit its website: <https://quar
 
 ## Configuration in production
 
-The server reads these environment variables in the `prod` profile and does not start when one is missing. Dev and test need none of them: Dev Services starts PostgreSQL, and smallrye-jwt generates a JWT key pair in memory.
+The server reads these environment variables in the `prod` profile and does not start when one is missing. Dev and test need none of them: Dev Services starts PostgreSQL, smallrye-jwt generates a JWT key pair in memory, and the mailer keeps every email in its mock mailbox.
 
 | Variable | What it is |
 |---|---|
 | `QUARKUS_DATASOURCE_JDBC_URL`, `QUARKUS_DATASOURCE_USERNAME`, `QUARKUS_DATASOURCE_PASSWORD` | The PostgreSQL database |
 | `JWT_PRIVATE_KEY` | The RSA private key (PKCS#8, 2048 bits or more) that signs the access tokens |
 | `JWT_PUBLIC_KEY` | Its public key, which verifies them |
+| `SMTP_HOST`, `SMTP_PORT` | The SMTP server that sends the manager's sign-up and password reset codes. The connection must upgrade with STARTTLS, so use the submission port (587) |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | The SMTP login. The server refuses to send when the SMTP server does not ask for it |
+| `SMTP_FROM` | The sender address of the emails |
 
 Each key can be the PEM text or the base64 between the PEM lines, on one line. Generate a pair with:
 
@@ -22,6 +25,8 @@ openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem
 ```
 
 Keep both files out of the repository (`security.md`). Changing the pair signs out every device at the next request: their tokens no longer verify.
+
+The mock mailbox of dev and test prints nothing: the mailer's own log line names the recipient and quotes the body, so its category `quarkus-mailer` is kept at WARN in every profile (`application.properties`).
 
 ## Running the application in dev mode
 

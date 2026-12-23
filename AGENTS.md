@@ -39,7 +39,7 @@ docs/               project documentation
 - **Branches:** `<type>/<issue>-<slug>` from `main`, one PR per issue, squash-merged by a human. Never commit to `main`.
 - **Commits and PR titles:** Conventional Commits, English, imperative, at most 72 characters (not counting the ` (#N)` that GitHub appends in a squash merge). The body explains why and ends with `Refs: #N` or `Closes: #N`.
 - **No AI attribution and no emoji** in files, commits, PRs or issues.
-- **Language:** everything in the repository is in English, except user-facing Android strings, which are in pt-BR.
+- **Language:** everything in the repository is in English, except two kinds of user-facing text, which are in pt-BR: the Android strings, and the subjects and bodies of the server's emails in `server/src/main/java/app/beverageinventory/service/email/EmailTemplates.java` (decided in #49). Comments and names there stay in English.
 - **Landmines** are marked `LANDMINE:` in comments and docs.
 - Set up a clone with `.githooks/install.sh` (see `docs/dev-environment.md`).
 
@@ -118,7 +118,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Claude Code does not run any command containing `--no-verify` | `[gate]` | `permissions.deny` in `.claude/settings.json`. Rules match the command text, so other bypasses (`-n`, `-c core.hooksPath=...`, wrapper scripts) are not caught |
 | No AI attribution in issues | `[backlog]` | Review |
 | Branch naming `<type>/<issue>-<slug>`, `Refs: #N` in commit bodies | `[backlog]` | Review |
-| English everywhere except pt-BR user-facing strings | `[backlog]` | Review |
+| English everywhere except the pt-BR Android strings and email templates | `[backlog]` | Review |
 | Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. The test layers exist on both sides (server integration tests, Android in-memory Room and `work-testing`); the sync tests come with the sync endpoints and the outbox |
 | Android architecture rules | `[backlog]` | Review and `android-reviewer` (advisory) |
 | Server architecture rules not covered by `ArchitectureTest` (DTOs only in responses, Bean Validation, problem details, transactions on repositories) | `[backlog]` | Review |
