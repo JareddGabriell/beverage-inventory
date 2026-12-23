@@ -89,6 +89,19 @@ final class SchemaRows implements AutoCloseable {
         return id;
     }
 
+    UUID refreshTokenFamily(UUID user) throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO refresh_token_family (id, user_id, created_at) VALUES (?, ?, ?)", id, user, AT);
+        return id;
+    }
+
+    UUID refreshToken(UUID family, byte[] tokenHash, Instant issuedAt, Instant expiresAt) throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO refresh_token (id, family_id, token_hash, issued_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+                id, family, tokenHash, issuedAt, expiresAt);
+        return id;
+    }
+
     int update(String sql, Object... parameters) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, parameters);

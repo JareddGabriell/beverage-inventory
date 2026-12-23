@@ -267,11 +267,7 @@ class LoginIT {
     }
 
     private static Response login(String username, String password) {
-        return given().contentType(ContentType.JSON)
-                .body(Map.of("username", username, "password", password).entrySet().stream()
-                        .map(entry -> "\"" + entry.getKey() + "\": \"" + entry.getValue() + "\"")
-                        .collect(java.util.stream.Collectors.joining(", ", "{", "}")))
-                .when().post(LOGIN);
+        return AuthRequests.login(username, password);
     }
 
     private static long timed(String username, String password) {

@@ -91,6 +91,11 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 ### Sessions
 - Access token: 15 minutes.
 - Refresh token: 30 days, rotated on every use.
+  - Each refresh token is valid for 30 days from its own issue, so every refresh extends the session; there is no absolute limit (decided in #48, 2026-12-23).
+  - A login starts a token family. `POST /auth/refresh` retires the presented token and returns a new access token and the next refresh token. Only the SHA-256 of a token is stored: it is 256 random bits, so a fast hash is enough.
+  - Reuse: a token that was already rotated and is presented again up to 60 seconds after its rotation, with the family not revoked and the user active, is rotated again: the client gets new tokens and the family stays. Later than that, the reuse revokes the whole family. So a retry after a lost response, and two concurrent refreshes with one token, keep the session. Within the window, a copied token presented right after the rightful client gets a second live branch of the family that is never detected (decided in #48, 2026-12-23, replacing the strict reuse decided earlier the same day).
+  - `POST /auth/logout` revokes the family of the presented token, and answers 204 even for an unknown or revoked token, so a retry succeeds. Other devices keep their families. A deactivated user cannot refresh.
+  - Every refused refresh gets one 401 problem: the client only needs to sign in again.
 
 ### Last-write-wins
 - Catalog edits compare the `updated_at` set by the device.

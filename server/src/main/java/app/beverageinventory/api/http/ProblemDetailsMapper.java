@@ -3,6 +3,7 @@ package app.beverageinventory.api.http;
 import app.beverageinventory.api.http.ProblemDetail.InvalidField;
 import app.beverageinventory.service.auth.LoginFailedException;
 import app.beverageinventory.service.auth.LoginLockedException;
+import app.beverageinventory.service.auth.RefreshRefusedException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.UnauthorizedException;
@@ -95,6 +96,12 @@ public class ProblemDetailsMapper {
     @ServerExceptionMapper
     public Uni<Response> loginFailed(LoginFailedException exception, RoutingContext context) {
         return unauthorized(context, "The username or password is incorrect, or the account is inactive.");
+    }
+
+    /** Any refused refresh: the client must sign in again, whatever the reason. */
+    @ServerExceptionMapper
+    public Uni<Response> refreshRefused(RefreshRefusedException exception, RoutingContext context) {
+        return unauthorized(context, "The refresh token is not valid. Sign in again.");
     }
 
     @ServerExceptionMapper
