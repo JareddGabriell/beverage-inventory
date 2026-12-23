@@ -21,7 +21,8 @@ The repository is public. Assume everything committed is read by strangers.
 
 - MUST hash passwords with a slow, salted algorithm made for passwords (bcrypt or Argon2id through a maintained library). NEVER use plain SHA or MD5, and NEVER store reversible passwords.
 - MUST compare secrets in constant time.
-- MUST keep access tokens short-lived and rotate the refresh token on every use. A refresh token that is reused after rotation revokes the whole token family.
+- MUST keep access tokens short-lived and rotate the refresh token on every use. A refresh token that is reused more than 60 seconds after its rotation revokes the whole token family. Within those 60 seconds, with the family not revoked and the user active, it is rotated again, so a retry after a lost response keeps the session (decided in #48).
+- LANDMINE: inside the 60-second window, a copied refresh token presented right after the rightful client gets a second live branch of the family that is never detected as a reuse. NEVER widen the window without a new decision.
 - MUST store tokens on Android in app-private storage (DataStore), encrypted with a key from the Android Keystore. NEVER store them in plain SharedPreferences or on external storage.
 - MUST allow cleartext HTTP only in debug builds, through `network_security_config`. Release builds use HTTPS only.
 

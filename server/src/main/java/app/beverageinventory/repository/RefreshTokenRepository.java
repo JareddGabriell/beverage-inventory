@@ -20,7 +20,7 @@ import javax.sql.DataSource;
 public class RefreshTokenRepository {
 
     private static final String FIND = "SELECT t.id, t.family_id, f.user_id, u.role, u.active, t.expires_at,"
-            + " t.used_at IS NOT NULL AS used, f.revoked_at IS NOT NULL AS revoked"
+            + " t.used_at, f.revoked_at IS NOT NULL AS revoked"
             + " FROM refresh_token t"
             + " JOIN refresh_token_family f ON f.id = t.family_id"
             + " JOIN app_user u ON u.id = f.user_id"
@@ -32,15 +32,25 @@ public class RefreshTokenRepository {
     private static final String INSERT_TOKEN =
             "INSERT INTO refresh_token (id, family_id, token_hash, issued_at, expires_at) VALUES (?, ?, ?, ?, ?)";
 
-    // LANDMINE: the conditions are what makes two concurrent refreshes with
-    // one token safe. Under READ COMMITTED, the second UPDATE waits for the
-    // first to commit, reads the row again, finds used_at set and updates
-    // nothing, so only one of them can rotate. Do not split this into a SELECT
-    // and an unconditional UPDATE.
+    // LANDMINE: the conditions make a token retire once, at the time of its
+    // first rotation. Under READ COMMITTED, the second of two concurrent
+    // UPDATEs waits for the first to commit, reads the row again, finds used_at
+    // set and updates nothing; the service then decides again on the stored
+    // state (within the grace window: rotate again). Without the conditions the
+    // second would move used_at, so the grace window would start later than
+    // the rotation, and a token of a revoked family could still be rotated.
+    // Do not split this into a SELECT and an unconditional UPDATE.
     private static final String RETIRE = "UPDATE refresh_token SET used_at = ?"
             + " WHERE id = ? AND used_at IS NULL"
             + " AND NOT EXISTS (SELECT 1 FROM refresh_token_family f"
             + " WHERE f.id = refresh_token.family_id AND f.revoked_at IS NOT NULL)";
+
+    // An insert of the next token only while the family is not revoked, for a
+    // token rotated again within the grace window.
+    private static final String INSERT_TOKEN_IF_NOT_REVOKED =
+            "INSERT INTO refresh_token (id, family_id, token_hash, issued_at, expires_at)"
+            + " SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM refresh_token_family f"
+            + " WHERE f.id = ? AND f.revoked_at IS NOT NULL)";
 
     private static final String REVOKE =
             "UPDATE refresh_token_family SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL";
@@ -66,7 +76,7 @@ public class RefreshTokenRepository {
                         row.getString("role"),
                         row.getBoolean("active"),
                         row.getTimestamp("expires_at").toInstant(),
-                        row.getBoolean("used"),
+                        instantOrNull(row.getTimestamp("used_at")),
                         row.getBoolean("revoked")));
             }
         } catch (SQLException e) {
@@ -115,6 +125,28 @@ public class RefreshTokenRepository {
         }
     }
 
+    /**
+     * Adds another next token to the family of a token that is already
+     * retired, which stays retired.
+     *
+     * @return false, and nothing changed, when the family is revoked
+     */
+    @Transactional
+    public boolean issueAgain(StoredRefreshToken token, byte[] nextHash, Instant now, Instant nextExpiresAt) {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement insert = connection.prepareStatement(INSERT_TOKEN_IF_NOT_REVOKED)) {
+            insert.setObject(1, UUID.randomUUID());
+            insert.setObject(2, token.familyId());
+            insert.setBytes(3, nextHash);
+            insert.setTimestamp(4, Timestamp.from(now));
+            insert.setTimestamp(5, Timestamp.from(nextExpiresAt));
+            insert.setObject(6, token.familyId());
+            return insert.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw failure("issue another refresh token", e);
+        }
+    }
+
     /** Revokes the family; a family that is already revoked keeps its first revocation time. */
     @Transactional
     public void revokeFamily(UUID familyId, Instant now) {
@@ -126,6 +158,10 @@ public class RefreshTokenRepository {
         } catch (SQLException e) {
             throw failure("revoke a refresh token family", e);
         }
+    }
+
+    private static Instant instantOrNull(Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toInstant();
     }
 
     private static void insertToken(Connection connection, UUID familyId, byte[] tokenHash, Instant issuedAt,

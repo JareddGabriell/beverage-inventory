@@ -45,13 +45,18 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Refresh tokens (#48): login returns one valid for 30 days from its issue,
- * each refresh rotates it, a use after rotation revokes the family, and
- * logout revokes the family (decided on the issue, 2026-12-23).
+ * each refresh rotates it, a use more than 60 seconds after rotation revokes
+ * the family, and logout revokes the family (decided on the issue,
+ * 2026-12-23). Within those 60 seconds, a rotated token presented again is
+ * rotated again (changed on the issue, 2026-12-23), so a retry after a lost
+ * response, or two refreshes at once, keep the session.
  */
 @QuarkusTest
 class RefreshIT {
 
     private static final Duration LIFETIME = Duration.ofDays(30);
+    private static final Duration GRACE = Duration.ofSeconds(60);
+    private static final Duration PAST_GRACE = GRACE.plusSeconds(1);
 
     @Inject
     DataSource dataSource;
@@ -127,9 +132,10 @@ class RefreshIT {
     }
 
     @Test
-    void aRotatedTokenUsedAgainRevokesTheFamily() {
+    void aRotatedTokenUsedAgainAfterSixtySecondsRevokesTheFamily() {
         String first = loginForRefreshToken();
         String second = refreshForRefreshToken(first);
+        clock.advance(PAST_GRACE);
 
         Response reuse = refresh(first);
 
@@ -137,11 +143,37 @@ class RefreshIT {
         assertRefused(refresh(second));
     }
 
+    /** A retry after a lost response: the client presents the token it already rotated. */
+    @Test
+    void aRotatedTokenPresentedAgainWithinSixtySecondsIsRotatedAgain() {
+        String first = loginForRefreshToken();
+        String second = refreshForRefreshToken(first);
+        clock.advance(GRACE.minusSeconds(1));
+
+        String third = refreshForRefreshToken(first);
+
+        assertThat(third).isNotEqualTo(second).isNotEqualTo(first);
+        refresh(third).then().statusCode(200);
+        refresh(second).then().statusCode(200);
+    }
+
+    @Test
+    void afterTheGraceWindowTheTokenRotatedAgainIsAReuseToo() {
+        String first = loginForRefreshToken();
+        refreshForRefreshToken(first);
+        String again = refreshForRefreshToken(first);
+        clock.advance(PAST_GRACE);
+
+        assertRefused(refresh(first));
+        assertRefused(refresh(again));
+    }
+
     @Test
     void aReuseLeavesTheFamiliesOfOtherDevicesAlone() {
         String phone = loginForRefreshToken();
         String tablet = loginForRefreshToken();
         refreshForRefreshToken(phone);
+        clock.advance(PAST_GRACE);
 
         refresh(phone);
 
@@ -174,11 +206,11 @@ class RefreshIT {
     }
 
     /**
-     * Two refreshes with one token at once: one wins, and the other is a reuse
-     * that revokes the family, the winner's new refresh token included.
+     * Two refreshes with one token at once: one retires the token, and the
+     * other, inside the grace window, gets new tokens too. The family stays.
      */
     @Test
-    void ofTwoConcurrentRefreshesWithOneTokenOnlyOneWins() throws Exception {
+    void twoConcurrentRefreshesWithOneTokenBothGetNewTokens() throws Exception {
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
             for (int round = 0; round < 3; round++) {
                 String token = loginForRefreshToken();
@@ -194,9 +226,10 @@ class RefreshIT {
                 List<Response> responses = results(calls);
 
                 assertThat(responses).extracting(Response::statusCode).as("round %d", round)
-                        .containsExactlyInAnyOrder(200, 401);
-                Response winner = responses.stream().filter(r -> r.statusCode() == 200).findFirst().orElseThrow();
-                assertRefused(refresh(winner.jsonPath().getString("refreshToken")));
+                        .containsExactly(200, 200);
+                for (Response response : responses) {
+                    refresh(response.jsonPath().getString("refreshToken")).then().statusCode(200);
+                }
             }
         }
     }
@@ -243,6 +276,7 @@ class RefreshIT {
     void everyRefusedRefreshGetsTheSameResponse() throws SQLException {
         String reused = loginForRefreshToken();
         refreshForRefreshToken(reused);
+        clock.advance(PAST_GRACE);
         String loggedOut = loginForRefreshToken();
         logout(loggedOut);
         String expired = loginForRefreshToken();
@@ -277,6 +311,8 @@ class RefreshIT {
         try (CapturedLogs logs = CapturedLogs.install()) {
             String first = loginForRefreshToken();
             String second = refreshForRefreshToken(first);
+            String again = refreshForRefreshToken(first);
+            clock.advance(PAST_GRACE);
             refresh(first);
             String third = loginForRefreshToken();
             logout(third);
@@ -284,7 +320,7 @@ class RefreshIT {
 
             assertThat(logs.lines())
                     .noneSatisfy(line -> assertThat(line.message() + line.thrownText())
-                            .containsAnyOf(first, second, third));
+                            .containsAnyOf(first, second, again, third));
             assertThat(logs.lines())
                     .as("the reuse names the revoked family")
                     .anySatisfy(line -> assertThat(line.message()).contains("reused").contains(family.toString()));

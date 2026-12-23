@@ -23,12 +23,18 @@ public class SessionService {
     /** Each refresh token is valid for 30 days from its own issue (decided on #48, 2026-12-23). */
     static final Duration REFRESH_LIFETIME = Duration.ofDays(30);
 
+    /**
+     * How long after its rotation a refresh token may be presented again and
+     * be rotated again instead of revoking its family (changed on #48, 2026-12-23).
+     */
+    static final Duration REUSE_GRACE = Duration.ofSeconds(60);
+
     private static final Logger LOG = Logger.getLogger(SessionService.class);
 
     private final RefreshTokenRepository repository;
     private final AccessTokens accessTokens;
     private final Clock clock;
-    private final RefreshTokenRotation rotation = new RefreshTokenRotation(REFRESH_LIFETIME);
+    private final RefreshTokenRotation rotation = new RefreshTokenRotation(REFRESH_LIFETIME, REUSE_GRACE);
 
     SessionService(RefreshTokenRepository repository, AccessTokens accessTokens, Clock clock) {
         this.repository = repository;
@@ -56,13 +62,22 @@ public class SessionService {
             LOG.info("Refresh refused: unknown refresh token");
             throw new RefreshRefusedException();
         }
-        StoredRefreshToken token = found.get();
+        return apply(found.get(), refreshToken, now, true);
+    }
+
+    private IssuedTokens apply(StoredRefreshToken token, String refreshToken, Instant now, boolean firstRead) {
         PresentedToken presented =
-                new PresentedToken(token.expiresAt(), token.used(), token.familyRevoked(), token.userActive());
+                new PresentedToken(token.expiresAt(), token.usedAt(), token.familyRevoked(), token.userActive());
         return switch (rotation.decide(presented, now)) {
             case REFUSE -> throw refused(token);
             case REVOKE_FAMILY -> throw reused(token, now);
-            case ROTATE -> rotate(token, now);
+            case ROTATE_AGAIN -> rotateAgain(token, now);
+            case ROTATE -> {
+                if (!firstRead) {
+                    throw reused(token, now);
+                }
+                yield rotate(token, refreshToken, now);
+            }
         };
     }
 
@@ -77,14 +92,26 @@ public class SessionService {
         LOG.infof("Logout revoked family %s of user %s", found.get().familyId(), found.get().userId());
     }
 
-    private IssuedTokens rotate(StoredRefreshToken token, Instant now) {
+    private IssuedTokens rotate(StoredRefreshToken token, String refreshToken, Instant now) {
         String next = RefreshTokens.generate();
         if (!repository.rotate(token, RefreshTokens.hash(next), now, rotation.expiresAt(now))) {
-            // Another refresh with the same token won between the read and
-            // the update: this one is a reuse.
-            throw reused(token, now);
+            // Another refresh with the same token won between the read and the
+            // update, or the family was revoked: decide again on what it left.
+            // A second ROTATE cannot happen then; apply treats it as a reuse.
+            StoredRefreshToken current = repository.find(RefreshTokens.hash(refreshToken)).orElseThrow();
+            return apply(current, refreshToken, now, false);
         }
         LOG.infof("Refresh token rotated for family %s of user %s", token.familyId(), token.userId());
+        return new IssuedTokens(accessTokens.issue(token.userId(), token.role()), next, rotation.lifetime());
+    }
+
+    private IssuedTokens rotateAgain(StoredRefreshToken token, Instant now) {
+        String next = RefreshTokens.generate();
+        if (!repository.issueAgain(token, RefreshTokens.hash(next), now, rotation.expiresAt(now))) {
+            throw refused(token);
+        }
+        LOG.infof("Refresh token presented again within the grace window: family %s of user %s,"
+                + " another token issued", token.familyId(), token.userId());
         return new IssuedTokens(accessTokens.issue(token.userId(), token.role()), next, rotation.lifetime());
     }
 
