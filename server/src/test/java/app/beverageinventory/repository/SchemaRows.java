@@ -102,6 +102,13 @@ final class SchemaRows implements AutoCloseable {
         return id;
     }
 
+    void managerSignUp(int slot, Instant startedAt, Instant expiresAt, int attempts) throws SQLException {
+        update("INSERT INTO manager_sign_up (slot, id, name, email, username, password_hash, code_hash, started_at,"
+                + " expires_at, attempts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                slot, UUID.randomUUID(), "Test User", "gerente@example.com", "gerente", PLACEHOLDER_HASH,
+                PLACEHOLDER_HASH, startedAt, expiresAt, attempts);
+    }
+
     int update(String sql, Object... parameters) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, parameters);

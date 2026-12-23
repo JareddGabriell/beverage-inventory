@@ -83,18 +83,35 @@ class MailerConfigTest {
         }
     }
 
-    /** Dev and test keep every message in the mock mailbox; they hold no SMTP login. */
+    /** Test keeps every message in the mock mailbox and holds no SMTP login. */
     @Test
-    void devAndTestUseTheMockMailboxWithoutCredentials() throws IOException {
-        for (String profile : new String[] {"dev", "test"}) {
-            SmallRyeConfig config = config(profile, Map.of());
-            MailerRuntimeConfig mailer = defaultMailer(config);
+    void testUsesTheMockMailboxWithoutCredentials() throws IOException {
+        SmallRyeConfig config = config("test", Map.of());
+        MailerRuntimeConfig mailer = defaultMailer(config);
 
-            assertThat(mailer.mock()).as(profile).hasValue(true);
-            assertThat(mailer.username()).as(profile).isEmpty();
-            assertThat(mailer.password()).as(profile).isEmpty();
-            assertThatCode(() -> SmtpSettings.requireComplete(config)).as(profile).doesNotThrowAnyException();
-        }
+        assertThat(mailer.mock()).hasValue(true);
+        assertThat(mailer.username()).isEmpty();
+        assertThat(mailer.password()).isEmpty();
+        assertThatCode(() -> SmtpSettings.requireComplete(config)).doesNotThrowAnyException();
+    }
+
+    /**
+     * Dev sends for real to Mailpit on this machine (infra/docker-compose.yml,
+     * profile dev), which needs no login and offers no TLS (#50).
+     */
+    @Test
+    void devSendsToMailpitWithoutALogin() throws IOException {
+        SmallRyeConfig config = config("dev", Map.of());
+        MailerRuntimeConfig mailer = defaultMailer(config);
+
+        assertThat(mailer.mock().orElse(true)).as("quarkus.mailer.mock").isFalse();
+        assertThat(mailer.host()).isEqualTo("localhost");
+        assertThat(mailer.port()).hasValue(1025);
+        assertThat(mailer.login()).isEqualTo("DISABLED");
+        assertThat(mailer.startTLS()).isEqualTo("DISABLED");
+        assertThat(mailer.username()).isEmpty();
+        assertThat(mailer.password()).isEmpty();
+        assertThatCode(() -> SmtpSettings.requireComplete(config)).doesNotThrowAnyException();
     }
 
     @Test

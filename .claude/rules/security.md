@@ -15,6 +15,7 @@ The repository is public. Assume everything committed is read by strangers.
 
 - NEVER log passwords, password hashes, JWTs, refresh tokens, `Authorization` headers or signing keys, not even at debug level.
 - NEVER log personal data: names, logins, phone numbers (supplier WhatsApp numbers included) or free-text notes. Log public ids instead (see `observability.md`).
+- LANDMINE: the install code of the manager sign-up is the one secret written to the log, by decision (#50). The server writes it once at startup, at WARN, with the stable message `Manager sign-up is open. Install code: ...`, and only while no manager exists. It is single-use (a successful sign-up closes it), attempt-limited (5 wrong codes in a row lock the start for 15 minutes) and replaced by `MANAGER_INSTALL_CODE`, which is never logged. NEVER widen this exception to another secret.
 - NEVER put real restaurant data in the repository, test fixtures or screenshots. Use invented data.
 
 ## Passwords and sessions

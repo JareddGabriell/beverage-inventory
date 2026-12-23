@@ -19,8 +19,8 @@ public final class CapturedLogs extends Handler implements AutoCloseable {
     /** The MDC key of the request id, as the console log format prints it ({@code %X{requestId}}). */
     public static final String REQUEST_ID_MDC_KEY = "requestId";
 
-    /** One log line: its message, the request id from the MDC, and the text of its throwable chain. */
-    public record Line(String message, String requestId, String thrownText) {
+    /** One log line: its message, the request id from the MDC, the text of its throwable chain and its level. */
+    public record Line(String message, String requestId, String thrownText, String level) {
     }
 
     private final Logger root = Logger.getLogger("");
@@ -45,7 +45,8 @@ public final class CapturedLogs extends Handler implements AutoCloseable {
     public void publish(LogRecord logRecord) {
         String requestId = logRecord instanceof ExtLogRecord ext ? ext.getMdc(REQUEST_ID_MDC_KEY) : null;
         String message = logRecord instanceof ExtLogRecord ext ? ext.getFormattedMessage() : logRecord.getMessage();
-        lines.add(new Line(Objects.toString(message, ""), requestId, thrownText(logRecord.getThrown())));
+        lines.add(new Line(Objects.toString(message, ""), requestId, thrownText(logRecord.getThrown()),
+                logRecord.getLevel().getName()));
     }
 
     private static String thrownText(Throwable thrown) {

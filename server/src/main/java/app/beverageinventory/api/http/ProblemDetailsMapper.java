@@ -4,6 +4,12 @@ import app.beverageinventory.api.http.ProblemDetail.InvalidField;
 import app.beverageinventory.service.auth.LoginFailedException;
 import app.beverageinventory.service.auth.LoginLockedException;
 import app.beverageinventory.service.auth.RefreshRefusedException;
+import app.beverageinventory.service.signup.EmailCodeExpiredException;
+import app.beverageinventory.service.signup.EmailCodeLockedException;
+import app.beverageinventory.service.signup.EmailCodeRefusedException;
+import app.beverageinventory.service.signup.InstallCodeRefusedException;
+import app.beverageinventory.service.signup.SignUpClosedException;
+import app.beverageinventory.service.signup.SignUpLockedException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.UnauthorizedException;
@@ -110,6 +116,43 @@ public class ProblemDetailsMapper {
                 "Too many failed logins for this username. Try again after the time in Retry-After.", null)
                 .header(HttpHeaders.RETRY_AFTER, exception.retryAfterSeconds())
                 .build();
+    }
+
+    /** The manager exists: neither sign-up endpoint will ever succeed again. */
+    @ServerExceptionMapper
+    public Response signUpClosed(SignUpClosedException exception, RoutingContext context) {
+        return problem(context, Response.Status.CONFLICT, "The sign-up is closed: the manager already exists.", null);
+    }
+
+    @ServerExceptionMapper
+    public Response installCodeRefused(InstallCodeRefusedException exception, RoutingContext context) {
+        return problem(context, Response.Status.FORBIDDEN, "The install code is not valid.", null);
+    }
+
+    @ServerExceptionMapper
+    public Response signUpLocked(SignUpLockedException exception, RoutingContext context) {
+        return problemBuilder(context, Response.Status.TOO_MANY_REQUESTS,
+                "Too many wrong install codes. Try again after the time in Retry-After.", null)
+                .header(HttpHeaders.RETRY_AFTER, exception.retryAfterSeconds())
+                .build();
+    }
+
+    @ServerExceptionMapper
+    public Response emailCodeRefused(EmailCodeRefusedException exception, RoutingContext context) {
+        return problem(context, Response.Status.BAD_REQUEST, "The email code is not correct.", null);
+    }
+
+    @ServerExceptionMapper
+    public Response emailCodeExpired(EmailCodeExpiredException exception, RoutingContext context) {
+        return problem(context, Response.Status.GONE,
+                "The email code expired, or a newer start replaced the sign-up. Start the sign-up again.", null);
+    }
+
+    /** No Retry-After: waiting does not help, only a new start does. */
+    @ServerExceptionMapper
+    public Response emailCodeLocked(EmailCodeLockedException exception, RoutingContext context) {
+        return problem(context, Response.Status.TOO_MANY_REQUESTS,
+                "Too many wrong email codes. Start the sign-up again.", null);
     }
 
     /** A valid token without the role the endpoint needs. */
