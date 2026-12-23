@@ -1,0 +1,75 @@
+package app.beverageinventory.api.auth;
+
+import app.beverageinventory.service.auth.PasswordHashes;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import javax.sql.DataSource;
+
+/**
+ * Inserts users for the login tests and deletes them after each test. The
+ * rows are committed, because the server reads them in its own transaction.
+ * Deleting matters: the database allows one manager in the whole table.
+ *
+ * <p>Test data is invented (security.md). Passwords are random and passed as
+ * parameters (testing.md); the stored hash is bcrypt, from the server's own
+ * PasswordHashes, as sign-up will store it.
+ */
+final class TestUsers implements AutoCloseable {
+
+    private final DataSource dataSource;
+    private final PasswordHashes hashes;
+    private final List<UUID> created = new ArrayList<>();
+
+    TestUsers(DataSource dataSource, PasswordHashes hashes) {
+        this.dataSource = dataSource;
+        this.hashes = hashes;
+    }
+
+    static String randomPassword() {
+        return UUID.randomUUID().toString();
+    }
+
+    /** A username no other test uses, so the login limit of one test does not reach another. */
+    static String uniqueUsername(String prefix) {
+        return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    UUID create(String username, String password, String role, boolean active) throws SQLException {
+        UUID id = UUID.randomUUID();
+        Instant now = Instant.now();
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement insert = connection.prepareStatement(
+                        "INSERT INTO app_user (id, username, email, name, role, active, password_hash,"
+                                + " created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)")) {
+            insert.setObject(1, id);
+            insert.setString(2, username);
+            insert.setString(3, "Test User");
+            insert.setString(4, role);
+            insert.setBoolean(5, active);
+            insert.setString(6, hashes.hash(password));
+            insert.setTimestamp(7, Timestamp.from(now));
+            insert.setTimestamp(8, Timestamp.from(now));
+            insert.executeUpdate();
+        }
+        created.add(id);
+        return id;
+    }
+
+    @Override
+    public void close() throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement delete = connection.prepareStatement("DELETE FROM app_user WHERE id = ?")) {
+            for (UUID id : created) {
+                delete.setObject(1, id);
+                delete.executeUpdate();
+            }
+        }
+        created.clear();
+    }
+}

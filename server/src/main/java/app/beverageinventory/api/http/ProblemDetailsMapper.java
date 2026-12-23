@@ -1,6 +1,15 @@
 package app.beverageinventory.api.http;
 
 import app.beverageinventory.api.http.ProblemDetail.InvalidField;
+import app.beverageinventory.service.auth.LoginFailedException;
+import app.beverageinventory.service.auth.LoginLockedException;
+import io.quarkus.security.AuthenticationFailedException;
+import io.quarkus.security.ForbiddenException;
+import io.quarkus.security.UnauthorizedException;
+import io.quarkus.vertx.http.runtime.security.ChallengeData;
+import io.quarkus.vertx.http.runtime.security.HttpAuthenticator;
+import io.quarkus.vertx.http.runtime.security.HttpSecurityUtils;
+import io.smallrye.mutiny.Uni;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.persistence.PersistenceException;
 import jakarta.validation.ConstraintViolationException;
@@ -8,6 +17,7 @@ import jakarta.validation.ElementKind;
 import jakarta.validation.Path;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import java.sql.SQLException;
 import java.util.Comparator;
@@ -28,6 +38,8 @@ import tools.jackson.databind.exc.MismatchedInputException;
 public class ProblemDetailsMapper {
 
     private static final Logger LOG = Logger.getLogger(ProblemDetailsMapper.class);
+
+    private static final String UNAUTHORIZED_DETAIL = "The request needs a valid access token.";
 
     @ServerExceptionMapper
     public Response invalidFields(ConstraintViolationException exception, RoutingContext context) {
@@ -59,6 +71,46 @@ public class ProblemDetailsMapper {
         return problem(context, status, "The request could not be processed.", null);
     }
 
+    /**
+     * A token that is present but expired, badly signed, from another issuer
+     * or not a JWT at all.
+     */
+    @ServerExceptionMapper
+    public Uni<Response> authenticationFailed(AuthenticationFailedException exception, RoutingContext context) {
+        // Keeps the security event that Quarkus's own mapper would fire.
+        HttpSecurityUtils.addAuthenticationFailureToEvent(exception, context);
+        return unauthorized(context, UNAUTHORIZED_DETAIL);
+    }
+
+    /** No token on an endpoint that needs one. */
+    @ServerExceptionMapper
+    public Uni<Response> unauthorized(UnauthorizedException exception, RoutingContext context) {
+        return unauthorized(context, UNAUTHORIZED_DETAIL);
+    }
+
+    /**
+     * An unknown username, a wrong password or an inactive account: one
+     * response for the three, so the client cannot tell which usernames exist.
+     */
+    @ServerExceptionMapper
+    public Uni<Response> loginFailed(LoginFailedException exception, RoutingContext context) {
+        return unauthorized(context, "The username or password is incorrect, or the account is inactive.");
+    }
+
+    @ServerExceptionMapper
+    public Response loginLocked(LoginLockedException exception, RoutingContext context) {
+        return problemBuilder(context, Response.Status.TOO_MANY_REQUESTS,
+                "Too many failed logins for this username. Try again after the time in Retry-After.", null)
+                .header(HttpHeaders.RETRY_AFTER, exception.retryAfterSeconds())
+                .build();
+    }
+
+    /** A valid token without the role the endpoint needs. */
+    @ServerExceptionMapper
+    public Response forbidden(ForbiddenException exception, RoutingContext context) {
+        return problem(context, Response.Status.FORBIDDEN, "The access token does not allow this operation.", null);
+    }
+
     @ServerExceptionMapper
     public Response unexpected(Throwable exception, RoutingContext context) {
         if (isDatabaseError(exception)) {
@@ -73,14 +125,43 @@ public class ProblemDetailsMapper {
                 "An unexpected error occurred. Quote the request id when reporting it.", null);
     }
 
+    /**
+     * A 401 with the challenge of the authentication mechanism, so the
+     * WWW-Authenticate header that Quarkus's own mapper sends is kept.
+     */
+    private static Uni<Response> unauthorized(RoutingContext context, String detail) {
+        HttpAuthenticator authenticator = context.get(HttpAuthenticator.class.getName());
+        if (authenticator == null) {
+            return Uni.createFrom().item(problem(context, Response.Status.UNAUTHORIZED, detail, null));
+        }
+        return authenticator.getChallenge(context)
+                .map(challenge -> withChallenge(context, challenge, detail))
+                .onFailure().recoverWithItem(() -> problem(context, Response.Status.UNAUTHORIZED, detail, null));
+    }
+
+    private static Response withChallenge(RoutingContext context, ChallengeData challenge, String detail) {
+        if (challenge == null) {
+            return problem(context, Response.Status.UNAUTHORIZED, detail, null);
+        }
+        Response.StatusType status = Response.Status.fromStatusCode(challenge.status);
+        Response.ResponseBuilder response = problemBuilder(context,
+                status == null ? Response.Status.UNAUTHORIZED : status, detail, null);
+        challenge.getHeaders().forEach((name, value) -> response.header(name.toString(), value));
+        return response.build();
+    }
+
     private static Response problem(RoutingContext context, Response.StatusType status, String detail,
             List<InvalidField> errors) {
+        return problemBuilder(context, status, detail, errors).build();
+    }
+
+    private static Response.ResponseBuilder problemBuilder(RoutingContext context, Response.StatusType status,
+            String detail, List<InvalidField> errors) {
         var body = new ProblemDetail(ProblemDetail.ABOUT_BLANK, status.getReasonPhrase(), status.getStatusCode(),
                 detail, context.request().path(), RequestIds.of(context), errors);
         return Response.status(status.getStatusCode())
                 .type(ProblemDetail.MEDIA_TYPE)
-                .entity(body)
-                .build();
+                .entity(body);
     }
 
     /**

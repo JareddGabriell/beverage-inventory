@@ -4,6 +4,25 @@ This project uses Quarkus, the Supersonic Subatomic Java Framework.
 
 If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
 
+## Configuration in production
+
+The server reads these environment variables in the `prod` profile and does not start when one is missing. Dev and test need none of them: Dev Services starts PostgreSQL, and smallrye-jwt generates a JWT key pair in memory.
+
+| Variable | What it is |
+|---|---|
+| `QUARKUS_DATASOURCE_JDBC_URL`, `QUARKUS_DATASOURCE_USERNAME`, `QUARKUS_DATASOURCE_PASSWORD` | The PostgreSQL database |
+| `JWT_PRIVATE_KEY` | The RSA private key (PKCS#8, 2048 bits or more) that signs the access tokens |
+| `JWT_PUBLIC_KEY` | Its public key, which verifies them |
+
+Each key can be the PEM text or the base64 between the PEM lines, on one line. Generate a pair with:
+
+```shell script
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem
+openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem
+```
+
+Keep both files out of the repository (`security.md`). Changing the pair signs out every device at the next request: their tokens no longer verify.
+
 ## Running the application in dev mode
 
 You can run your application in dev mode that enables live coding using:

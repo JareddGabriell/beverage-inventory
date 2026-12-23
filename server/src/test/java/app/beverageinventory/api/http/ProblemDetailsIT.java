@@ -1,5 +1,7 @@
 package app.beverageinventory.api.http;
 
+import static app.beverageinventory.api.http.ProblemAssertions.REQUEST_ID;
+import static app.beverageinventory.api.http.ProblemAssertions.assertProblem;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,9 +20,6 @@ import org.junit.jupiter.api.Test;
  */
 @QuarkusTest
 class ProblemDetailsIT {
-
-    private static final String PROBLEM_JSON = "application/problem+json";
-    private static final String REQUEST_ID = "X-Request-Id";
 
     @Test
     void invalidFieldsReturn400WithTheFields() {
@@ -105,10 +104,11 @@ class ProblemDetailsIT {
     }
 
     @Test
-    void anAuthenticationFailureIsNotTurnedIntoA500() {
-        given().when().get("/test/problems/manager-only")
-                .then().statusCode(401)
-                .header(REQUEST_ID, org.hamcrest.Matchers.not(org.hamcrest.Matchers.emptyOrNullString()));
+    void anAuthenticationFailureIsA401ProblemNotA500() {
+        Response response = given().when().get("/test/problems/manager-only");
+
+        assertProblem(response, 401, "Unauthorized", "/test/problems/manager-only");
+        assertThat(response.header("WWW-Authenticate")).as("the challenge is kept").startsWith("Bearer");
     }
 
     @Test
@@ -161,23 +161,5 @@ class ProblemDetailsIT {
                     .allSatisfy(line -> assertThat(line.message() + line.thrownText())
                             .doesNotContain(ProblemProbeResource.SECRET_MESSAGE));
         }
-    }
-
-    private static JsonPath assertProblem(Response response, int status, String title, String instance) {
-        response.then()
-                .statusCode(status)
-                .contentType(PROBLEM_JSON);
-        String requestId = response.header(REQUEST_ID);
-        assertThat(requestId).as("X-Request-Id header").isNotBlank();
-
-        JsonPath problem = response.jsonPath();
-        assertThat(problem.getString("type")).isEqualTo("about:blank");
-        assertThat(problem.getString("title")).isEqualTo(title);
-        assertThat(problem.getInt("status")).isEqualTo(status);
-        assertThat(problem.getString("detail")).isNotBlank();
-        assertThat(problem.getString("instance")).isEqualTo(instance);
-        assertThat(problem.getString("requestId")).isEqualTo(requestId);
-        assertThat(response.asString()).doesNotContain("\tat ").doesNotContain("Exception");
-        return problem;
     }
 }
