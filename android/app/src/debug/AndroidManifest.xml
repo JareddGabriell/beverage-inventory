@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug only. From Android 17 (targetSdk 37) an app needs
+    ACCESS_LOCAL_NETWORK to reach a private address, and the debug build talks
+    to the development machine: 10.0.2.2 from the emulator, a LAN IP from a
+    phone (docs/dev-environment.md). It is a runtime permission: Maestro grants
+    it at launch, and by hand it is
+    adb shell pm grant app.beverageinventory android.permission.ACCESS_LOCAL_NETWORK
+    LANDMINE: the release build calls a public HTTPS server and does not ask for
+    it. If the hosting decision (#71) puts the server on the restaurant's LAN,
+    the release build needs it too, with a runtime request in the app.
+    LocalNetworkPermissionTest checks both builds.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+</manifest>

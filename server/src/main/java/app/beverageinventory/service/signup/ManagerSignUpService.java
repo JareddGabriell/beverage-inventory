@@ -6,6 +6,7 @@ import app.beverageinventory.repository.PendingSignUp;
 import app.beverageinventory.service.auth.IssuedTokens;
 import app.beverageinventory.service.auth.PasswordHashes;
 import app.beverageinventory.service.auth.SessionService;
+import app.beverageinventory.service.auth.SignedInUser;
 import app.beverageinventory.service.email.EmailSender;
 import app.beverageinventory.service.email.EmailTemplates;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -130,7 +131,7 @@ public class ManagerSignUpService {
         }
         installCode.close();
         LOG.infof("Sign-up confirmed: manager %s created", id);
-        return sessions.start(id, "manager");
+        return sessions.start(new SignedInUser(id, signUp.name(), "manager"));
     }
 
     /** Why no attempt could be counted: decided on the stored state. */

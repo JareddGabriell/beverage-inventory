@@ -62,6 +62,6 @@ public class LoginService {
         }
         attempts.succeeded(username);
         LOG.infof("Login succeeded for user %s", user.id());
-        return sessions.start(user.id(), user.role());
+        return sessions.start(new SignedInUser(user.id(), user.name(), user.role()));
     }
 }

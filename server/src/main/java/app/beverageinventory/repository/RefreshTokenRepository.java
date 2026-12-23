@@ -19,7 +19,7 @@ import javax.sql.DataSource;
 @ApplicationScoped
 public class RefreshTokenRepository {
 
-    private static final String FIND = "SELECT t.id, t.family_id, f.user_id, u.role, u.active, t.expires_at,"
+    private static final String FIND = "SELECT t.id, t.family_id, f.user_id, u.name, u.role, u.active, t.expires_at,"
             + " t.used_at, f.revoked_at IS NOT NULL AS revoked"
             + " FROM refresh_token t"
             + " JOIN refresh_token_family f ON f.id = t.family_id"
@@ -73,6 +73,7 @@ public class RefreshTokenRepository {
                         row.getObject("id", UUID.class),
                         row.getObject("family_id", UUID.class),
                         row.getObject("user_id", UUID.class),
+                        row.getString("name"),
                         row.getString("role"),
                         row.getBoolean("active"),
                         row.getTimestamp("expires_at").toInstant(),

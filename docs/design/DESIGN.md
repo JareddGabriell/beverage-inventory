@@ -38,13 +38,10 @@ reference files (issue #36).
 | Fixed roles | The 12 `*Fixed` roles of material3 1.5.0 are derived with the M3 tone rule (below), the same in both schemes | The human, issue #38, 2026-12-07 |
 | Type scale | M3 type scale; titles in sentence case, never uppercase | The human, issue #36, 2026-12-07 |
 | Spacing | 4dp grid | The human, issue #36, 2026-12-07 |
+| Buttons | 48dp tall with 4dp corners (`extraSmall`), as in `references/linear.md`, on every button (option a of the open question). Applied in `ui/theme/Buttons.kt`, because material3 buttons do not read their shape from the theme's `Shapes`; `ThemeButtonsTest` checks it | The human, issue #53, 2026-12-23 |
 
 ### Open
 
-- [ ] Button shape and height. The trend is `extraSmall` (4dp) corners and
-      48dp height, as in `references/linear.md`. Options: (a) 4dp corners
-      and 48dp height; (b) 4dp corners and the M3 default height; (c) the
-      M3 default shape (fully rounded) and height.
 - [ ] Color of the "send order on WhatsApp" button. Options: (a) WhatsApp
       green #25D366 (a third-party brand color, seen on the restaurant
       site); (b) the brand `primary`; (c) brand `primary` with the WhatsApp
@@ -288,15 +285,17 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 
 - Spacing: 4dp grid (decided). The restaurant site's spacing (10, 5, 17,
   7.5) is not used.
-- Shape: M3 defaults, `material3-compose`, until the open question on button
-  shape and height is decided.
+- Shape: M3 defaults (`material3-compose`), except buttons: 48dp tall with
+  4dp corners (decided above). Screens use `AppButton` and `AppTextButton`
+  from `ui/theme/Buttons.kt`, never a material3 button directly; another
+  kind of button gets its wrapper there when a screen first needs it.
 - Density: M3 defaults; touch targets at least 48dp.
 
 ## Patterns
 
 | Need in this app | Material 3 component | Source |
 |---|---|---|
-| Login: one centered column, a field per line, the main action below at the same width, no app bar | `Column` with `OutlinedTextField` and `Button` | `references/linear.md` (layout only) |
+| Login: one centered column, a field per line, the main action below at the same width, no app bar | `Column` with `OutlinedTextField`, `OutlinedSecureTextField` for the password, and `AppButton` | `references/linear.md` (layout only) |
 | Field with a hint inside | `OutlinedTextField` with `placeholder` in `onSurfaceVariant` | `references/linear.md`; color decided above |
 | Main action | `Button` (`primary`) | `references/linear.md` |
 | Secondary action next to the main one | `OutlinedButton` | `references/linear.md` |

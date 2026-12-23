@@ -3,6 +3,8 @@ package app.beverageinventory
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.session.AppUiState
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -27,7 +29,7 @@ class StartScreenScreenshotTest {
     fun startScreen() {
         compose.setContent {
             BeverageInventoryTheme(darkTheme = false) {
-                BeverageInventoryApp()
+                BeverageInventoryApp(AppUiState.SignedIn(SessionFakes.NAME))
             }
         }
 
@@ -38,7 +40,7 @@ class StartScreenScreenshotTest {
     fun startScreenDark() {
         compose.setContent {
             BeverageInventoryTheme(darkTheme = true) {
-                BeverageInventoryApp()
+                BeverageInventoryApp(AppUiState.SignedIn(SessionFakes.NAME))
             }
         }
 

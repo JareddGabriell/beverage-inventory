@@ -26,6 +26,8 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
   - The login screen is the same for everyone. The user's role (manager or staff) defines their permissions.
   - Sessions use JWT. Each device needs a connection for its first login.
   - **Login:** `POST /auth/login` takes a username (matched whatever its case) and a password, and returns an RS256 access token: subject the user's public id, groups the role, issuer `beverage-inventory`. Passwords are bcrypt at cost 12. An unknown username, a wrong password and an inactive account get one 401 response, and an unknown username is checked against a stand-in hash so it takes as long (decided in #47, 2026-12-23).
+  - **Token responses:** the login, the refresh and the sign-up confirmation also return `user`, with the user's public id, name and role, so the app keeps the name with the session and opens offline (decided in #53, 2026-12-23).
+  - **Session on the device:** the app keeps the tokens and the user in a DataStore file of its own, encrypted with AES-256-GCM under a key that the Android Keystore creates and keeps. The file is left out of backups and device transfers, since the key never leaves the device. After the first login the app opens offline with that session until the refresh token expires, then shows the login again. The app does not refresh tokens yet; that comes with the first endpoint it calls after the login (decided in #53, 2026-12-23).
   - **Auth errors:** a missing, expired or invalid token is a 401 problem with the `WWW-Authenticate: Bearer` challenge; a wrong role is a 403 problem. Authentication is not proactive: a token is checked only on an endpoint that needs one, so a stale token in a client does not block `/api/ping`, `/auth/login` or `/q/health` (decided in #47, 2026-12-23).
   - **Signing keys:** an RSA key pair from the environment in production (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`); the server does not start without either. Dev and test generate a key pair in memory (decided in #47, 2026-12-23).
 - **Monorepo:** `android/`, `server/`, `infra/`, `docs/` and `.github/workflows/`.
@@ -107,7 +109,6 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - The server rejects an `updated_at` more than 5 minutes in the future.
 
 ### Still open
-- Button corners and height: decided in the login screen issue, with the screenshots in `design-inputs/linear/login`.
 - Hosting and HTTPS: decided before the production issues.
 
 ### Out of the MVP

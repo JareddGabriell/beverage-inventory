@@ -39,9 +39,10 @@ The project is developed on two machines: a Fedora Linux workstation and a Windo
 
 - **Physical device:** enable USB or wireless debugging. Open the API port in the firewall, for the private network only.
 - **API address:**
-  - From the emulator, the host machine is `10.0.2.2`.
-  - From a physical device, use the host's LAN IP.
+  - From the emulator, the host machine is `10.0.2.2`. The dev profile allows that Host: in dev mode Quarkus 4 listens on localhost and answers 400 to any other Host (`%dev.quarkus.http.host-validation.allowed-hosts` in `application.properties`).
+  - From a physical device, use the host's LAN IP. Start the server with `QUARKUS_HTTP_HOST=0.0.0.0` and add that IP to `QUARKUS_HTTP_HOST_VALIDATION_ALLOWED_HOSTS` (with `localhost,127.0.0.1,10.0.2.2`, which the variable replaces).
   - Plain HTTP is allowed only in debug builds, through `network_security_config`.
+  - LANDMINE: from Android 17 (targetSdk 37), an app reaches a private address such as `10.0.2.2` or a LAN IP only with the `ACCESS_LOCAL_NETWORK` runtime permission; without it the connection times out and the login says there is no connection. The debug build declares it (`app/src/debug/AndroidManifest.xml`). Maestro grants it at launch; when you run the app by hand, grant it once after installing: `adb shell pm grant app.beverageinventory android.permission.ACCESS_LOCAL_NETWORK`.
 - **Line endings:** `.gitattributes` enforces LF everywhere except `*.bat`, `*.cmd` and `*.ps1`.
 
 ## Email in dev mode

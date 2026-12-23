@@ -11,13 +11,35 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
 
-/** The first screen. Keys are @Serializable so rememberNavBackStack can save them. */
+// Keys are @Serializable so rememberNavBackStack can save them.
+
+/** The first screen once signed in. */
 @Serializable
 data object StartKey : NavKey
 
-/** The app back stack, saved across configuration changes and process death. */
+/** The login, the first screen while signed out. */
+@Serializable
+data object LoginKey : NavKey
+
+/** The manager sign-up, reached from the login (#54). */
+@Serializable
+data object ManagerSignUpKey : NavKey
+
+/** Accepting an invite, reached from the login (#55). */
+@Serializable
+data object InviteKey : NavKey
+
+/**
+ * The back stack while signed out, saved across configuration changes and
+ * process death. Signing in replaces it with [rememberSignedInBackStack], so
+ * back never leads from the app to the login.
+ */
 @Composable
-fun rememberAppBackStack(): NavBackStack<NavKey> = rememberNavBackStack(StartKey)
+fun rememberSignedOutBackStack(): NavBackStack<NavKey> = rememberNavBackStack(LoginKey)
+
+/** The back stack while signed in. */
+@Composable
+fun rememberSignedInBackStack(): NavBackStack<NavKey> = rememberNavBackStack(StartKey)
 
 /**
  * Shows the top of [backStack]. Each entry gets its own saveable state and its

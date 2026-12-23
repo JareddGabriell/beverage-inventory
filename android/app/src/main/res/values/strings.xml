@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">Estoque Pantanal</string>
+
+    <!-- Login (#53) -->
+    <string name="login_username">Usuário</string>
+    <string name="login_password">Senha</string>
+    <string name="login_submit">Entrar</string>
+    <string name="login_create_manager_account">Criar conta de gerente</string>
+    <string name="login_have_invite">Tenho um convite</string>
+    <string name="login_error_wrong_credentials">Usuário ou senha incorretos.</string>
+    <plurals name="login_error_locked_minutes">
+        <item quantity="one">Muitas tentativas. Tente de novo em %d minuto.</item>
+        <item quantity="other">Muitas tentativas. Tente de novo em %d minutos.</item>
+    </plurals>
+    <string name="login_error_locked">Muitas tentativas. Tente de novo mais tarde.</string>
+    <string name="login_error_no_connection">Sem conexão. O primeiro acesso neste aparelho precisa de internet.</string>
+    <string name="login_error_failed">Não foi possível entrar. Tente de novo.</string>
+
+    <!-- Screens that later issues build (#54, #55, #61) -->
+    <string name="coming_soon">Em breve.</string>
+    <string name="back">Voltar</string>
+    <string name="start_greeting">Olá, %1$s</string>
 </resources>

@@ -122,6 +122,16 @@ class RefreshIT {
         assertThat(body.getLong("refreshExpiresIn")).isEqualTo(LIFETIME.toSeconds());
     }
 
+    /** The app keeps the user with the session (#53). */
+    @Test
+    void aRefreshReturnsTheUser() {
+        JsonPath body = refresh(loginForRefreshToken()).then().statusCode(200).extract().jsonPath();
+
+        assertThat(body.getString("user.id")).isEqualTo(userId.toString());
+        assertThat(body.getString("user.name")).isEqualTo(TestUsers.NAME);
+        assertThat(body.getString("user.role")).isEqualTo("staff");
+    }
+
     @Test
     void eachNewRefreshTokenRefreshesInTurn() {
         String token = loginForRefreshToken();
