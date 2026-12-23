@@ -25,6 +25,9 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
 - **Authentication:**
   - The login screen is the same for everyone. The user's role (manager or staff) defines their permissions.
   - Sessions use JWT. Each device needs a connection for its first login.
+  - **Login:** `POST /auth/login` takes a username (matched whatever its case) and a password, and returns an RS256 access token: subject the user's public id, groups the role, issuer `beverage-inventory`. Passwords are bcrypt at cost 12. An unknown username, a wrong password and an inactive account get one 401 response, and an unknown username is checked against a stand-in hash so it takes as long (decided in #47, 2026-12-23).
+  - **Auth errors:** a missing, expired or invalid token is a 401 problem with the `WWW-Authenticate: Bearer` challenge; a wrong role is a 403 problem. Authentication is not proactive: a token is checked only on an endpoint that needs one, so a stale token in a client does not block `/api/ping`, `/auth/login` or `/q/health` (decided in #47, 2026-12-23).
+  - **Signing keys:** an RSA key pair from the environment in production (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`); the server does not start without either. Dev and test generate a key pair in memory (decided in #47, 2026-12-23).
 - **Monorepo:** `android/`, `server/`, `infra/`, `docs/` and `.github/workflows/`.
 
 ## Stock rules
@@ -82,7 +85,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
   - In the app, "Tenho um convite": the code, then name, username and password.
   - Invite codes are single-use, expiring, stored hashed and attempt-limited.
   - The manager lists staff, deactivates them, and issues a new invite to reset a forgotten password.
-- Login attempts are limited, as the codes are.
+- Login attempts are limited, as the codes are: 5 failed logins in a row lock the username for 15 minutes, with a 429 problem and `Retry-After`. A success resets the count, and a failure older than 15 minutes is forgotten. Unknown usernames are counted and locked the same way. The count lives in the server's memory, so a restart clears it (decided in #47, 2026-12-23).
 - No App Links: they need a public domain.
 
 ### Sessions

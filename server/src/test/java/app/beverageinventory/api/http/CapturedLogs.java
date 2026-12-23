@@ -14,13 +14,13 @@ import org.jboss.logmanager.ExtLogRecord;
  * value that the console format prints as the request id. Install it before
  * the request and close it after the test.
  */
-final class CapturedLogs extends Handler implements AutoCloseable {
+public final class CapturedLogs extends Handler implements AutoCloseable {
 
     /** The MDC key of the request id, as the console log format prints it ({@code %X{requestId}}). */
-    static final String REQUEST_ID_MDC_KEY = "requestId";
+    public static final String REQUEST_ID_MDC_KEY = "requestId";
 
     /** One log line: its message, the request id from the MDC, and the text of its throwable chain. */
-    record Line(String message, String requestId, String thrownText) {
+    public record Line(String message, String requestId, String thrownText) {
     }
 
     private final Logger root = Logger.getLogger("");
@@ -29,13 +29,13 @@ final class CapturedLogs extends Handler implements AutoCloseable {
     private CapturedLogs() {
     }
 
-    static CapturedLogs install() {
+    public static CapturedLogs install() {
         CapturedLogs logs = new CapturedLogs();
         logs.root.addHandler(logs);
         return logs;
     }
 
-    List<Line> lines() {
+    public List<Line> lines() {
         synchronized (lines) {
             return List.copyOf(lines);
         }
