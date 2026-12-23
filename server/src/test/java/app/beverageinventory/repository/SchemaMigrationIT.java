@@ -30,19 +30,21 @@ class SchemaMigrationIT {
     DataSource dataSource;
 
     @Test
-    void theFirstMigrationAppliesOnAnEmptyDatabase() {
+    void everyMigrationAppliesOnAnEmptyDatabase() {
         MigrationInfo current = flyway.info().current();
+        MigrationInfo[] all = flyway.info().all();
 
         assertThat(current).as("current migration").isNotNull();
-        assertThat(current.getVersion().getVersion()).isEqualTo("1");
-        assertThat(current.getState()).isEqualTo(MigrationState.SUCCESS);
+        assertThat(current.getVersion()).as("the latest migration").isEqualTo(all[all.length - 1].getVersion());
+        assertThat(all).extracting(MigrationInfo::getState).containsOnly(MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).as("pending migrations").isEmpty();
     }
 
     @Test
     void theMigrationCreatesTheTablesOfTheDataModel() throws SQLException {
         assertThat(publicTables())
-                .contains("app_user", "supplier", "product", "stock_count", "stock_count_item")
+                .contains("app_user", "supplier", "product", "stock_count", "stock_count_item",
+                        "refresh_token_family", "refresh_token")
                 .doesNotContain("count", "count_item");
     }
 

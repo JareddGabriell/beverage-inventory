@@ -14,7 +14,8 @@ import javax.sql.DataSource;
 /**
  * Inserts users for the login tests and deletes them after each test. The
  * rows are committed, because the server reads them in its own transaction.
- * Deleting matters: the database allows one manager in the whole table.
+ * Deleting matters: the database allows one manager in the whole table. The
+ * refresh token families of the users go first, because they reference them.
  *
  * <p>Test data is invented (security.md). Passwords are random and passed as
  * parameters (testing.md); the stored hash is bcrypt, from the server's own
@@ -61,15 +62,34 @@ final class TestUsers implements AutoCloseable {
         return id;
     }
 
+    void deactivate(UUID id) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement(
+                        "UPDATE app_user SET active = false, updated_at = now() WHERE id = ?")) {
+            update.setObject(1, id);
+            update.executeUpdate();
+        }
+    }
+
     @Override
     public void close() throws SQLException {
         try (Connection connection = dataSource.getConnection();
-                PreparedStatement delete = connection.prepareStatement("DELETE FROM app_user WHERE id = ?")) {
+                PreparedStatement tokens = connection.prepareStatement("DELETE FROM refresh_token WHERE family_id IN"
+                        + " (SELECT id FROM refresh_token_family WHERE user_id = ?)");
+                PreparedStatement families = connection.prepareStatement(
+                        "DELETE FROM refresh_token_family WHERE user_id = ?");
+                PreparedStatement users = connection.prepareStatement("DELETE FROM app_user WHERE id = ?")) {
             for (UUID id : created) {
-                delete.setObject(1, id);
-                delete.executeUpdate();
+                deleteRowsOf(tokens, id);
+                deleteRowsOf(families, id);
+                deleteRowsOf(users, id);
             }
         }
         created.clear();
+    }
+
+    private static void deleteRowsOf(PreparedStatement delete, UUID user) throws SQLException {
+        delete.setObject(1, user);
+        delete.executeUpdate();
     }
 }
