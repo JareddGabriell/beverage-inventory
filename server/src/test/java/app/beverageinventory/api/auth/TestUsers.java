@@ -21,7 +21,7 @@ import javax.sql.DataSource;
  * parameters (testing.md); the stored hash is bcrypt, from the server's own
  * PasswordHashes, as sign-up will store it.
  */
-final class TestUsers implements AutoCloseable {
+public final class TestUsers implements AutoCloseable {
 
     private final DataSource dataSource;
     private final PasswordHashes hashes;
@@ -32,16 +32,21 @@ final class TestUsers implements AutoCloseable {
         this.hashes = hashes;
     }
 
-    static String randomPassword() {
+    /** For the *IT tests outside this package. */
+    public static TestUsers open(DataSource dataSource, PasswordHashes hashes) {
+        return new TestUsers(dataSource, hashes);
+    }
+
+    public static String randomPassword() {
         return UUID.randomUUID().toString();
     }
 
     /** A username no other test uses, so the login limit of one test does not reach another. */
-    static String uniqueUsername(String prefix) {
+    public static String uniqueUsername(String prefix) {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
-    UUID create(String username, String password, String role, boolean active) throws SQLException {
+    public UUID create(String username, String password, String role, boolean active) throws SQLException {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
         try (Connection connection = dataSource.getConnection();
@@ -62,7 +67,12 @@ final class TestUsers implements AutoCloseable {
         return id;
     }
 
-    void deactivate(UUID id) throws SQLException {
+    /** Deletes after the test a user that the server created, such as the manager of a sign-up. */
+    public void deleteAfterwards(UUID id) {
+        created.add(id);
+    }
+
+    public void deactivate(UUID id) throws SQLException {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement update = connection.prepareStatement(
                         "UPDATE app_user SET active = false, updated_at = now() WHERE id = ?")) {

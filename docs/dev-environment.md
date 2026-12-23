@@ -44,6 +44,18 @@ The project is developed on two machines: a Fedora Linux workstation and a Windo
   - Plain HTTP is allowed only in debug builds, through `network_security_config`.
 - **Line endings:** `.gitattributes` enforces LF everywhere except `*.bat`, `*.cmd` and `*.ps1`.
 
+## Email in dev mode
+
+In dev mode (`./gradlew quarkusDev`) the server sends its emails, such as the manager sign-up code, to Mailpit on this machine. Mailpit keeps them and shows them in a web page; nothing leaves the machine. Start it before the server:
+
+```bash
+cd infra && docker compose --profile dev up -d mailpit
+```
+
+Compose reads `infra/.env` for the database service even when it starts only Mailpit, so copy `infra/.env.example` to `infra/.env` first if it is missing. Then read the emails at <http://localhost:8025>. If another Mailpit already holds ports 1025 and 8025, use that one, or run this one on other ports and start the server with `QUARKUS_MAILER_PORT` set to its SMTP port. The server logs neither the recipient nor the body of an email, so Mailpit is the only place to read a code in dev. Without Mailpit running, a sign-up start fails with a 500. The tests do not need it: they use the mailer's mock mailbox.
+
+While no manager exists, the server writes the install code of the sign-up to its log once at startup, at WARN (`Manager sign-up is open. Install code: ...`). Set `MANAGER_INSTALL_CODE` to choose the code instead; it is not logged.
+
 ## Secrets
 
 This repository is public. Never commit the keystore, `.env` files, `local.properties` or any real restaurant data. In CI, the keystore and its passwords live in GitHub Actions secrets.
