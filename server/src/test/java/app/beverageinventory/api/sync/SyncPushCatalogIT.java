@@ -1,0 +1,249 @@
+package app.beverageinventory.api.sync;
+
+import static app.beverageinventory.api.sync.SyncRequests.item;
+import static app.beverageinventory.api.sync.SyncRequests.now;
+import static app.beverageinventory.api.sync.SyncRequests.product;
+import static app.beverageinventory.api.sync.SyncRequests.push;
+import static app.beverageinventory.api.sync.SyncRequests.supplier;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.beverageinventory.api.auth.TestUsers;
+import app.beverageinventory.service.auth.PasswordHashes;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.path.json.JsonPath;
+import io.restassured.response.Response;
+import jakarta.inject.Inject;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Catalog edits through POST /sync/push (#57): last-write-wins on the
+ * device's updated_at, the 5-minute rule, edits by the manager only, and the
+ * soft delete of a supplier's products. Every item gets its own result, and
+ * a refused item never stops the rest of the batch.
+ */
+@QuarkusTest
+class SyncPushCatalogIT {
+
+    @Inject
+    DataSource dataSource;
+
+    @Inject
+    PasswordHashes hashes;
+
+    private TestUsers users;
+    private SyncRows rows;
+    private SyncActors actors;
+
+    @BeforeEach
+    void open() throws SQLException {
+        users = TestUsers.open(dataSource, hashes);
+        rows = new SyncRows(dataSource);
+        actors = SyncActors.create(users);
+    }
+
+    @AfterEach
+    void close() throws SQLException {
+        rows.close();
+        users.close();
+    }
+
+    @Test
+    void theManagerCreatesASupplierAndItsProduct() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID product = rows.newProduct();
+        Instant at = now();
+
+        Response response = push(actors.managerToken(), List.of(
+                supplier(supplier, "Distribuidora Teste", at, null),
+                product(product, supplier, "Refrigerante Teste", at)));
+
+        response.then().statusCode(200);
+        JsonPath body = response.jsonPath();
+        assertThat(body.getString("version")).isEqualTo("v1");
+        assertThat(body.getList("results.type")).containsExactly("SUPPLIER", "PRODUCT");
+        assertThat(body.getList("results.id")).containsExactly(supplier.toString(), product.toString());
+        assertThat(body.getList("results.result")).containsExactly("applied", "applied");
+        assertThat(body.getList("results.reason")).containsExactly(null, null);
+        Map<String, Object> stored = rows.row("product", product);
+        assertThat(stored).containsEntry("supplier_id", supplier).containsEntry("name", "Refrigerante Teste")
+                .containsEntry("description", "Lata 350 ml").containsEntry("units_per_package", 12)
+                .containsEntry("min_stock", 10).containsEntry("target_stock", 24).containsEntry("updated_at", at);
+        assertThat(rows.row("supplier", supplier)).containsEntry("name", "Distribuidora Teste")
+                .containsEntry("whatsapp", "+55 67 99999-0000").containsEntry("notes", "Entrega às terças");
+    }
+
+    @Test
+    void aNewerVersionReplacesTheStoredOne() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        Instant first = now().minus(Duration.ofMinutes(10));
+        push(actors.managerToken(), List.of(supplier(supplier, "Nome Antigo", first, null))).then().statusCode(200);
+
+        Response response = push(actors.managerToken(),
+                List.of(supplier(supplier, "Nome Novo", first.plusMillis(1), null)));
+
+        assertThat(results(response)).containsExactly("applied");
+        assertThat(rows.row("supplier", supplier)).containsEntry("name", "Nome Novo");
+    }
+
+    @Test
+    void anOlderVersionArrivingAfterANewerOneIsStale() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        Instant newer = now();
+        push(actors.managerToken(), List.of(supplier(supplier, "Nome Novo", newer, null))).then().statusCode(200);
+
+        Response response = push(actors.managerToken(),
+                List.of(supplier(supplier, "Nome Antigo", newer.minusSeconds(60), null)));
+
+        assertThat(results(response)).containsExactly("stale");
+        assertThat(reasons(response)).containsExactly("OLDER_THAN_STORED");
+        assertThat(rows.row("supplier", supplier)).containsEntry("name", "Nome Novo").containsEntry("updated_at", newer);
+    }
+
+    @Test
+    void aStaffMembersCatalogEditIsForbiddenAndTheCountInTheSameBatchApplies() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID product = rows.newProduct();
+        Instant at = now().minusSeconds(60);
+        push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", at, null),
+                product(product, supplier, "Refrigerante Teste", at))).then().statusCode(200);
+        UUID count = rows.newCount();
+
+        Response response = push(actors.staffToken(), List.of(
+                supplier(supplier, "Editado pela equipe", now(), null),
+                SyncRequests.count(count, supplier, actors.staff(), now(),
+                        List.of(SyncRequests.line(UUID.randomUUID(), product, 7)))));
+
+        assertThat(results(response)).containsExactly("forbidden", "applied");
+        assertThat(reasons(response)).containsExactly("STAFF_CANNOT_EDIT_CATALOG", null);
+        assertThat(rows.row("supplier", supplier)).containsEntry("name", "Distribuidora Teste");
+        assertThat(rows.lines(count)).containsEntry(product, 7);
+    }
+
+    @Test
+    void anUpdatedAtMoreThanFiveMinutesAheadIsInvalid() throws SQLException {
+        UUID ahead = rows.newSupplier();
+        UUID withinFiveMinutes = rows.newSupplier();
+
+        Response response = push(actors.managerToken(), List.of(
+                supplier(ahead, "Relógio Adiantado", now().plus(Duration.ofMinutes(6)), null),
+                supplier(withinFiveMinutes, "Relógio Quase Certo", now().plus(Duration.ofMinutes(4)), null)));
+
+        assertThat(results(response)).containsExactly("invalid", "applied");
+        assertThat(reasons(response)).containsExactly("UPDATED_AT_IN_FUTURE", null);
+        assertThat(rows.rowsWithId("supplier", ahead)).isZero();
+    }
+
+    @Test
+    void deletingASupplierSoftDeletesItsProducts() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID first = rows.newProduct();
+        UUID second = rows.newProduct();
+        Instant created = now().minusSeconds(120);
+        push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", created, null),
+                product(first, supplier, "Refrigerante Teste", created),
+                product(second, supplier, "Suco Teste", created))).then().statusCode(200);
+        Instant deleted = now().minusSeconds(60);
+
+        Response response = push(actors.managerToken(),
+                List.of(supplier(supplier, "Distribuidora Teste", deleted, deleted)));
+
+        assertThat(results(response)).containsExactly("applied");
+        assertThat(rows.row("supplier", supplier)).containsEntry("deleted_at", deleted);
+        for (UUID product : List.of(first, second)) {
+            assertThat(rows.row("product", product)).containsEntry("deleted_at", deleted)
+                    .containsEntry("updated_at", deleted);
+        }
+    }
+
+    @Test
+    void aProductEditArrivingAfterItsSupplierWasDeleted() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID product = rows.newProduct();
+        Instant created = now().minusSeconds(180);
+        Instant deleted = now().minusSeconds(60);
+        push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", created, null),
+                product(product, supplier, "Refrigerante Teste", created))).then().statusCode(200);
+        push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", deleted, deleted)))
+                .then().statusCode(200);
+
+        Response response = push(actors.managerToken(), List.of(
+                product(product, supplier, "Editado antes da exclusão", created.plusSeconds(60)),
+                product(product, supplier, "Editado depois da exclusão", now())));
+
+        assertThat(results(response)).containsExactly("stale", "invalid");
+        assertThat(reasons(response)).containsExactly("OLDER_THAN_STORED", "SUPPLIER_DELETED");
+        assertThat(rows.row("product", product)).containsEntry("name", "Refrigerante Teste")
+                .containsEntry("deleted_at", deleted);
+    }
+
+    @Test
+    void aProductOfAnUnknownSupplierIsInvalid() throws SQLException {
+        UUID product = rows.newProduct();
+
+        Response response = push(actors.managerToken(),
+                List.of(product(product, UUID.randomUUID(), "Refrigerante Teste", now())));
+
+        assertThat(results(response)).containsExactly("invalid");
+        assertThat(reasons(response)).containsExactly("UNKNOWN_SUPPLIER");
+        assertThat(rows.rowsWithId("product", product)).isZero();
+    }
+
+    @Test
+    void aBrokenFieldRuleRefusesOnlyItsItem() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID broken = rows.newProduct();
+        UUID fine = rows.newProduct();
+        Instant at = now();
+
+        Response response = push(actors.managerToken(), List.of(
+                supplier(supplier, "Distribuidora Teste", at, null),
+                product(broken, supplier, "Mínimo Acima do Alvo", 30, 24, at, null),
+                product(fine, supplier, "Refrigerante Teste", at)));
+
+        assertThat(results(response)).containsExactly("applied", "invalid", "applied");
+        assertThat(reasons(response)).containsExactly(null, "MIN_STOCK_ABOVE_TARGET", null);
+        assertThat(rows.rowsWithId("product", broken)).isZero();
+    }
+
+    @Test
+    void aMalformedItemIsInvalidAndTheRestApplies() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        Map<String, Object> noUpdatedAt = new LinkedHashMap<>();
+        noUpdatedAt.put("id", UUID.randomUUID().toString());
+        noUpdatedAt.put("name", "Sem Data");
+        Map<String, Object> badId = new LinkedHashMap<>();
+        badId.put("id", "not-a-uuid");
+        badId.put("name", "Id Ruim");
+        badId.put("updatedAt", now().toString());
+
+        Response response = push(actors.managerToken(), List.of(
+                item("WAREHOUSE", Map.of("id", UUID.randomUUID().toString())),
+                item("SUPPLIER", noUpdatedAt),
+                item("SUPPLIER", badId),
+                supplier(supplier, "Distribuidora Teste", now(), null)));
+
+        assertThat(results(response)).containsExactly("invalid", "invalid", "invalid", "applied");
+        assertThat(reasons(response)).containsExactly("MALFORMED_ITEM", "MALFORMED_ITEM", "MALFORMED_ITEM", null);
+        assertThat(response.jsonPath().getList("results.type")).containsExactly("WAREHOUSE", "SUPPLIER", "SUPPLIER",
+                "SUPPLIER");
+    }
+
+    private static List<String> results(Response response) {
+        response.then().statusCode(200);
+        return response.jsonPath().getList("results.result", String.class);
+    }
+
+    private static List<String> reasons(Response response) {
+        return response.jsonPath().getList("results.reason", String.class);
+    }
+}
