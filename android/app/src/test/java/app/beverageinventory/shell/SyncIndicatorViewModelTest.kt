@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.local.aSupplier
 import app.beverageinventory.data.sync.SyncPhone
 import app.beverageinventory.data.sync.SyncStateRepository
+import app.beverageinventory.data.sync.answered
 import app.beverageinventory.testing.MainDispatcherRule
 import app.cash.turbine.test
 import assertk.assertThat
@@ -52,11 +53,25 @@ class SyncIndicatorViewModelTest {
         }
     }
 
-    /** Staff can do nothing about them, so the indicator does not read as offline (#59). */
+    /** It is not on the server yet, so it is pending. The phone may be online, so it is not offline (#59). */
     @Test
-    fun whatWaitsForTheManagerReadsAsSyncedForStaff() = runTest {
+    fun whatWaitsForTheManagerIsPendingForStaff() = runTest {
         phone.catalog.saveSupplier(aSupplier(), UUID.randomUUID())
         phone.signIn()
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.WaitingForManager(items = 1))
+        }
+    }
+
+    /** The queue screen is where they show (#62). */
+    @Test
+    fun whatTheServerRejectedIsNotPending() = runTest {
+        phone.signIn()
+        phone.count()
+        phone.resultOf = { it.answered("invalid", "NO_ITEMS") }
+        phone.sender.send()
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.Loading)

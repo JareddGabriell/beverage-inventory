@@ -70,6 +70,10 @@
         <item quantity="one">Offline · %d na fila</item>
         <item quantity="other">Offline · %d na fila</item>
     </plurals>
+    <plurals name="sync_waiting">
+        <item quantity="one">%d na fila</item>
+        <item quantity="other">%d na fila</item>
+    </plurals>
     <string name="sync_open_queue">Ver a fila deste aparelho</string>
     <string name="device_queue_title">Fila deste aparelho</string>
 

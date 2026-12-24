@@ -21,6 +21,9 @@ sealed interface SyncIndicatorUiState {
     data class Sending(val items: Int) : SyncIndicatorUiState
 
     data class Offline(val queued: Int) : SyncIndicatorUiState
+
+    /** All that is left, [items], waits for the manager to sign in on this phone. */
+    data class WaitingForManager(val items: Int) : SyncIndicatorUiState
 }
 
 /** The state of the sync for the indicator at the top of the tabs. */
@@ -30,9 +33,13 @@ class SyncIndicatorViewModel @Inject constructor(sync: SyncStateRepository) : Vi
         .map { it.toUiState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SyncIndicatorUiState.Loading)
 
-    /** What waits for the manager reads as synced: the queue screen is where it shows (#62). */
     private fun SyncState.toUiState(): SyncIndicatorUiState = when (this) {
-        is SyncState.Synced -> SyncIndicatorUiState.Synced
+        is SyncState.Synced ->
+            if (waitingForManager == 0) {
+                SyncIndicatorUiState.Synced
+            } else {
+                SyncIndicatorUiState.WaitingForManager(waitingForManager)
+            }
         is SyncState.Sending -> SyncIndicatorUiState.Sending(items)
         is SyncState.Offline -> SyncIndicatorUiState.Offline(queued)
     }

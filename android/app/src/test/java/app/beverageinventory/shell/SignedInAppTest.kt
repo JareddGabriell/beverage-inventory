@@ -155,6 +155,14 @@ class SignedInAppTest {
         compose.onNodeWithText("Offline · 2 na fila").assertIsDisplayed()
     }
 
+    /** Without "Offline": the phone may well have a connection. */
+    @Test
+    fun theIndicatorSaysHowManyItemsWaitForTheManager() {
+        show(isManager = false, sync = SyncIndicatorUiState.WaitingForManager(items = 2))
+
+        compose.onNodeWithText("2 na fila").assertIsDisplayed()
+    }
+
     @Test
     fun theIndicatorShowsOnEveryTabAndOpensTheQueue() {
         show(isManager = false, sync = SyncIndicatorUiState.Offline(queued = 1))

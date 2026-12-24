@@ -25,7 +25,7 @@ sealed interface SyncState {
     /** [items] are being sent now. */
     data class Sending(val items: Int) : SyncState
 
-    /** [queued] items wait for a connection, or for the next try. */
+    /** [queued] items are not on the server: they wait for a connection, for the next try or for the manager. */
     data class Offline(val queued: Int) : SyncState
 }
 
@@ -63,7 +63,7 @@ class SyncStateRepository @Inject constructor(
         return when {
             ready == 0 -> SyncState.Synced(waitingForManager = waiting)
             sending -> SyncState.Sending(ready)
-            else -> SyncState.Offline(ready)
+            else -> SyncState.Offline(pending.size)
         }
     }
 }

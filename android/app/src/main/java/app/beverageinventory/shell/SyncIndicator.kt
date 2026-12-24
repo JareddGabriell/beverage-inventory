@@ -34,6 +34,11 @@ fun SyncIndicator(state: SyncIndicatorUiState, onClick: () -> Unit) {
             pluralStringResource(R.plurals.sync_offline, state.queued, state.queued),
             onClick,
         )
+        is SyncIndicatorUiState.WaitingForManager -> Indicator(
+            R.drawable.ic_sync_waiting,
+            pluralStringResource(R.plurals.sync_waiting, state.items, state.items),
+            onClick,
+        )
     }
 }
 

@@ -24,6 +24,7 @@ color in Compose.
 | `cloud_done` | `ic_sync_synced.xml` |
 | `cloud_upload` | `ic_sync_sending.xml` |
 | `cloud_off` | `ic_sync_offline.xml` |
+| `schedule` | `ic_sync_waiting.xml` |
 | `person` | `ic_person.xml` |
 | `logout` | `ic_logout.xml` |
 | `palette` | `ic_palette.xml` |
