@@ -114,6 +114,14 @@ final class SchemaRows implements AutoCloseable {
                 + " VALUES (?, ?, ?, ?, ?)", user, PLACEHOLDER_HASH, startedAt, expiresAt, attempts);
     }
 
+    /** A staff invite (#52): {@code staff} is null for a new-staff invite, the staff member for a reset invite. */
+    void staffInvite(String lookup, UUID staff, Instant createdAt, Instant expiresAt, int attempts)
+            throws SQLException {
+        update("INSERT INTO staff_invite (id, lookup, secret_hash, staff_id, created_at, expires_at, attempts)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID(), lookup, PLACEHOLDER_HASH, staff, createdAt, expiresAt, attempts);
+    }
+
     int update(String sql, Object... parameters) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, parameters);

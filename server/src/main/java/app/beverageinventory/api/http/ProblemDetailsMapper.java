@@ -11,6 +11,11 @@ import app.beverageinventory.service.signup.EmailCodeRefusedException;
 import app.beverageinventory.service.signup.InstallCodeRefusedException;
 import app.beverageinventory.service.signup.SignUpClosedException;
 import app.beverageinventory.service.signup.SignUpLockedException;
+import app.beverageinventory.service.staff.InviteFieldsMissingException;
+import app.beverageinventory.service.staff.InviteRefusedException;
+import app.beverageinventory.service.staff.StaffInactiveException;
+import app.beverageinventory.service.staff.StaffNotFoundException;
+import app.beverageinventory.service.staff.UsernameTakenException;
 import app.beverageinventory.service.sync.InvalidCursorException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
@@ -50,6 +55,8 @@ public class ProblemDetailsMapper {
 
     private static final String UNAUTHORIZED_DETAIL = "The request needs a valid access token.";
 
+    private static final String INVALID_FIELDS_DETAIL = "The request has invalid fields.";
+
     @ServerExceptionMapper
     public Response invalidFields(ConstraintViolationException exception, RoutingContext context) {
         if (exception.getConstraintViolations().stream().anyMatch(violation -> isReturnValue(violation.getPropertyPath()))) {
@@ -61,7 +68,7 @@ public class ProblemDetailsMapper {
                 .map(violation -> new InvalidField(fieldOf(violation.getPropertyPath()), violation.getMessage()))
                 .sorted(Comparator.comparing(InvalidField::field))
                 .toList();
-        return problem(context, Response.Status.BAD_REQUEST, "The request has invalid fields.", errors);
+        return problem(context, Response.Status.BAD_REQUEST, INVALID_FIELDS_DETAIL, errors);
     }
 
     @ServerExceptionMapper
@@ -165,6 +172,42 @@ public class ProblemDetailsMapper {
     public Response passwordResetRefused(PasswordResetRefusedException exception, RoutingContext context) {
         return problem(context, Response.Status.BAD_REQUEST,
                 "The email or the code is not valid, or the code expired or was used. Request a new code.", null);
+    }
+
+    /**
+     * Every refused invite code: one response, so the client cannot tell
+     * which part of the code was wrong (decided on #52, 2026-12-24).
+     */
+    @ServerExceptionMapper
+    public Response inviteRefused(InviteRefusedException exception, RoutingContext context) {
+        return problem(context, Response.Status.BAD_REQUEST,
+                "The invite code is not valid, or it expired or was used. Ask the manager for a new invite.", null);
+    }
+
+    /** A new-staff invite redeemed without the fields of the account: listed as Bean Validation lists its own. */
+    @ServerExceptionMapper
+    public Response inviteFieldsMissing(InviteFieldsMissingException exception, RoutingContext context) {
+        List<InvalidField> errors = exception.fields().stream()
+                .sorted()
+                .map(field -> new InvalidField(field, "is required by a new-staff invite"))
+                .toList();
+        return problem(context, Response.Status.BAD_REQUEST, INVALID_FIELDS_DETAIL, errors);
+    }
+
+    @ServerExceptionMapper
+    public Response usernameTaken(UsernameTakenException exception, RoutingContext context) {
+        return problem(context, Response.Status.CONFLICT, "The username is taken. Choose another one.", null);
+    }
+
+    @ServerExceptionMapper
+    public Response staffNotFound(StaffNotFoundException exception, RoutingContext context) {
+        return problem(context, Response.Status.NOT_FOUND, "No staff member has this id.", null);
+    }
+
+    @ServerExceptionMapper
+    public Response staffInactive(StaffInactiveException exception, RoutingContext context) {
+        return problem(context, Response.Status.CONFLICT,
+                "The staff member is inactive, so the account cannot get a reset invite.", null);
     }
 
     /**

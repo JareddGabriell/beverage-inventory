@@ -44,7 +44,7 @@ class SchemaMigrationIT {
     void theMigrationCreatesTheTablesOfTheDataModel() throws SQLException {
         assertThat(publicTables())
                 .contains("app_user", "supplier", "product", "stock_count", "stock_count_item",
-                        "refresh_token_family", "refresh_token")
+                        "refresh_token_family", "refresh_token", "staff_invite")
                 .doesNotContain("count", "count_item");
     }
 
