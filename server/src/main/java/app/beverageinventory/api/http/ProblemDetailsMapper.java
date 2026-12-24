@@ -4,6 +4,7 @@ import app.beverageinventory.api.http.ProblemDetail.InvalidField;
 import app.beverageinventory.service.auth.LoginFailedException;
 import app.beverageinventory.service.auth.LoginLockedException;
 import app.beverageinventory.service.auth.RefreshRefusedException;
+import app.beverageinventory.service.passwordreset.PasswordResetRefusedException;
 import app.beverageinventory.service.signup.EmailCodeExpiredException;
 import app.beverageinventory.service.signup.EmailCodeLockedException;
 import app.beverageinventory.service.signup.EmailCodeRefusedException;
@@ -153,6 +154,16 @@ public class ProblemDetailsMapper {
     public Response emailCodeLocked(EmailCodeLockedException exception, RoutingContext context) {
         return problem(context, Response.Status.TOO_MANY_REQUESTS,
                 "Too many wrong email codes. Start the sign-up again.", null);
+    }
+
+    /**
+     * Every refused password reset confirmation: one response, so the client
+     * cannot tell which address is the manager's (decided on #51, 2026-12-23).
+     */
+    @ServerExceptionMapper
+    public Response passwordResetRefused(PasswordResetRefusedException exception, RoutingContext context) {
+        return problem(context, Response.Status.BAD_REQUEST,
+                "The email or the code is not valid, or the code expired or was used. Request a new code.", null);
     }
 
     /** A valid token without the role the endpoint needs. */

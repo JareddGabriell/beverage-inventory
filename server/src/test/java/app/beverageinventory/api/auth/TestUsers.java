@@ -15,7 +15,8 @@ import javax.sql.DataSource;
  * Inserts users for the login tests and deletes them after each test. The
  * rows are committed, because the server reads them in its own transaction.
  * Deleting matters: the database allows one manager in the whole table. The
- * refresh token families of the users go first, because they reference them.
+ * password resets and refresh token families of the users go first, because
+ * they reference them.
  *
  * <p>Test data is invented (security.md). Passwords are random and passed as
  * parameters (testing.md); the stored hash is bcrypt, from the server's own
@@ -50,20 +51,27 @@ public final class TestUsers implements AutoCloseable {
     }
 
     public UUID create(String username, String password, String role, boolean active) throws SQLException {
+        return create(username, password, role, active, null);
+    }
+
+    /** A user with an email, such as the manager of a password reset (#51). */
+    public UUID create(String username, String password, String role, boolean active, String email)
+            throws SQLException {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement insert = connection.prepareStatement(
                         "INSERT INTO app_user (id, username, email, name, role, active, password_hash,"
-                                + " created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)")) {
+                                + " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
             insert.setObject(1, id);
             insert.setString(2, username);
-            insert.setString(3, NAME);
-            insert.setString(4, role);
-            insert.setBoolean(5, active);
-            insert.setString(6, hashes.hash(password));
-            insert.setTimestamp(7, Timestamp.from(now));
+            insert.setString(3, email);
+            insert.setString(4, NAME);
+            insert.setString(5, role);
+            insert.setBoolean(6, active);
+            insert.setString(7, hashes.hash(password));
             insert.setTimestamp(8, Timestamp.from(now));
+            insert.setTimestamp(9, Timestamp.from(now));
             insert.executeUpdate();
         }
         created.add(id);
@@ -91,8 +99,10 @@ public final class TestUsers implements AutoCloseable {
                         + " (SELECT id FROM refresh_token_family WHERE user_id = ?)");
                 PreparedStatement families = connection.prepareStatement(
                         "DELETE FROM refresh_token_family WHERE user_id = ?");
+                PreparedStatement resets = connection.prepareStatement("DELETE FROM password_reset WHERE user_id = ?");
                 PreparedStatement users = connection.prepareStatement("DELETE FROM app_user WHERE id = ?")) {
             for (UUID id : created) {
+                deleteRowsOf(resets, id);
                 deleteRowsOf(tokens, id);
                 deleteRowsOf(families, id);
                 deleteRowsOf(users, id);

@@ -49,6 +49,8 @@ dependencies {
     testImplementation("io.quarkus:quarkus-junit")
     testImplementation("io.quarkus:quarkus-jacoco")
     testImplementation("io.rest-assured:rest-assured")
+    // Waits for the emails that the server sends in the background (#51).
+    testImplementation("org.awaitility:awaitility")
     testImplementation("org.mockito:mockito-core")
     testImplementation("org.mockito:mockito-junit-jupiter")
     testImplementation(libs.assertj.core)
