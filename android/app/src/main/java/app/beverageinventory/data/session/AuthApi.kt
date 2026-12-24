@@ -10,6 +10,14 @@ interface AuthApi {
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): TokenResponse
 
+    /** New tokens for a refresh token, which is used up. 401 when the session is over. */
+    @POST("auth/refresh")
+    suspend fun refresh(@Body request: RefreshRequest): TokenResponse
+
+    /** Ends the session of a refresh token. 204 for an unknown one too, so a retry succeeds. */
+    @POST("auth/logout")
+    suspend fun logout(@Body request: RefreshRequest): Response<Unit>
+
     /** 204 once the email code is sent. */
     @POST("auth/sign-up")
     suspend fun startSignUp(@Body request: SignUpStartRequest): Response<Unit>
@@ -31,6 +39,12 @@ interface AuthApi {
 data class LoginRequest(val username: String, val password: String) {
     /** Leaves the credentials out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "LoginRequest"
+}
+
+@Serializable
+data class RefreshRequest(val refreshToken: String) {
+    /** Leaves the token out, so a log line cannot carry it (security.md). */
+    override fun toString(): String = "RefreshRequest"
 }
 
 /** The manager-to-be, with the [id] the app generated and the install code of the server. */

@@ -1,17 +1,29 @@
 package app.beverageinventory.data.network
 
 import app.beverageinventory.BuildConfig
+import app.beverageinventory.data.session.SessionAuthenticator
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Duration
+import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+/**
+ * The HTTP client of the endpoints that need a signed-in user. The
+ * unqualified one sends no token: it is for the auth endpoints.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FIELD, AnnotationTarget.VALUE_PARAMETER, AnnotationTarget.FUNCTION)
+annotation class Authenticated
 
 /** The HTTP client: Retrofit on OkHttp, with kotlinx.serialization for JSON. */
 @Module
@@ -43,4 +55,26 @@ object NetworkModule {
             .client(client)
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
+
+    /**
+     * LANDMINE: the dispatcher must not be the one of [client]. OkHttp runs 5
+     * calls at once per host, and each one that got a 401 keeps its place
+     * while it waits for the refresh. On the same dispatcher, 5 of them would
+     * leave no place for the refresh, and all would wait forever.
+     */
+    @Provides
+    @Singleton
+    @Authenticated
+    fun authenticatedClient(client: OkHttpClient, authenticator: SessionAuthenticator): OkHttpClient =
+        client.newBuilder()
+            .dispatcher(Dispatcher())
+            .addInterceptor(authenticator)
+            .authenticator(authenticator)
+            .build()
+
+    @Provides
+    @Singleton
+    @Authenticated
+    fun authenticatedRetrofit(retrofit: Retrofit, @Authenticated client: OkHttpClient): Retrofit =
+        retrofit.newBuilder().client(client).build()
 }

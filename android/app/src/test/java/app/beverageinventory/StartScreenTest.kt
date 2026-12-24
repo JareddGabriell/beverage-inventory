@@ -21,7 +21,7 @@ class StartScreenTest {
     fun greetsTheSignedInUserByName() {
         compose.setContent {
             BeverageInventoryTheme {
-                StartScreen(name = SessionFakes.NAME)
+                StartScreen(name = SessionFakes.NAME, onSignOut = {})
             }
         }
 

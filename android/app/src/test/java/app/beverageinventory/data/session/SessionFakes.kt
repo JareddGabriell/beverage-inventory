@@ -10,6 +10,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import okhttp3.Protocol
 import okhttp3.Request
@@ -78,7 +79,14 @@ object SessionFakes {
         return HttpException(Response.error<Any>("{}".toResponseBody(), raw))
     }
 
-    /** A DataStore on [file], encrypted with [cipher], whose coroutines run in [scope]. */
+    /**
+     * A DataStore on [file], encrypted with [cipher], whose coroutines run in [scope].
+     *
+     * LANDMINE: a test that writes the session twice needs Robolectric
+     * (AndroidJUnit4). In a plain JVM test the API level is 0, so DataStore
+     * replaces the file with File.renameTo, which fails on Windows when the
+     * file exists ("Unable to rename") and works in CI.
+     */
     fun store(file: File, scope: CoroutineScope, cipher: SessionCipher = XorCipher()): DataStore<Session?> =
         DataStoreFactory.create(serializer = SessionSerializer(cipher, json), scope = scope, produceFile = { file })
 }
@@ -106,9 +114,17 @@ class FailingKeystoreCipher : SessionCipher {
     override fun decrypt(ciphertext: ByteArray): ByteArray = throw java.security.ProviderException("keystore")
 }
 
+/** A session that is kept in memory only, for the tests of whole screens. */
+class InMemoryStore(session: Session? = null) : DataStore<Session?> {
+    override val data = MutableStateFlow(session)
+
+    override suspend fun updateData(transform: suspend (t: Session?) -> Session?): Session? =
+        transform(data.value).also { data.value = it }
+}
+
 /** A DataStore whose file cannot be read. */
-class UnreadableStore : DataStore<Session?> {
-    override val data: kotlinx.coroutines.flow.Flow<Session?> = kotlinx.coroutines.flow.flow { throw IOException("read") }
+class UnreadableStore(private val failure: Exception = IOException("read")) : DataStore<Session?> {
+    override val data: kotlinx.coroutines.flow.Flow<Session?> = kotlinx.coroutines.flow.flow { throw failure }
 
     override suspend fun updateData(transform: suspend (t: Session?) -> Session?): Session? = throw IOException("write")
 }
@@ -120,6 +136,26 @@ class FakeAuthApi(var answer: suspend (LoginRequest) -> TokenResponse = { throw 
     override suspend fun login(request: LoginRequest): TokenResponse {
         requests += request
         return answer(request)
+    }
+
+    val refreshes = mutableListOf<RefreshRequest>()
+
+    /** Answers a refresh. */
+    var refreshed: suspend () -> TokenResponse = { throw IOException("offline") }
+
+    override suspend fun refresh(request: RefreshRequest): TokenResponse {
+        refreshes += request
+        return refreshed()
+    }
+
+    val logouts = mutableListOf<RefreshRequest>()
+
+    /** Answers a logout. */
+    var loggedOut: suspend () -> Response<Unit> = { throw IOException("offline") }
+
+    override suspend fun logout(request: RefreshRequest): Response<Unit> {
+        logouts += request
+        return loggedOut()
     }
 
     val signUpStarts = mutableListOf<SignUpStartRequest>()
