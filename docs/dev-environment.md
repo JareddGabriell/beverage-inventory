@@ -143,7 +143,7 @@ LANDMINE: the Dev Services database is dropped when the server stops, but the ap
 `quarkusDev` starts its own throwaway PostgreSQL unless a database URL is configured. Starting the one in `infra/` is not enough: the server also has to be told to use it.
 
 1. Copy `infra/.env.example` to `infra/.env` and set `POSTGRES_PASSWORD`.
-2. Start the database: `cd infra && docker compose up -d db`.
+2. Start the database: `cd infra && docker compose up -d db`. It listens on this machine only. The `server` and `backup` services belong to the `prod` profile of the restaurant (`docs/deployment.md`), so they do not start here.
 3. From `server/`, start the server with the three variables below and the password of `infra/.env`.
 
    Linux:

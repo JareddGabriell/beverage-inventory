@@ -44,6 +44,7 @@ jobs:
     outputs:
       server: ${{ github.event_name != 'pull_request' || steps.filter.outputs.server == 'true' }}
       android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
+      infra: ${{ github.event_name != 'pull_request' || steps.filter.outputs.infra == 'true' }}
     steps:
       - name: Detect changed modules
         id: filter
@@ -56,6 +57,11 @@ jobs:
               - '.github/workflows/ci.yml'
             android:
               - 'android/**'
+              - '.github/workflows/ci.yml'
+            # The infra tests build the server image (server/Dockerfile).
+            infra:
+              - 'infra/**'
+              - 'server/**'
               - '.github/workflows/ci.yml'
 
   server:
@@ -289,15 +295,15 @@ jobs:
           echo "${SHELLCHECK_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
           tar -xJf "${RUNNER_TEMP}/${archive}" -C "$RUNNER_TEMP"
           echo "${RUNNER_TEMP}/shellcheck-${SHELLCHECK_VERSION}" >> "$GITHUB_PATH"
-      # Every tracked file under .githooks/, .claude/hooks/ and .claude/skills/
-      # that is a shell script by extension or shebang, so new hooks and skill
-      # scripts are covered without editing this list. ShellCheck reads
-      # .shellcheckrc from the repository root.
+      # Every tracked file under .githooks/, .claude/hooks/, .claude/skills/
+      # and infra/ that is a shell script by extension or shebang, so new
+      # hooks, skill scripts and infra scripts are covered without editing
+      # this list. ShellCheck reads .shellcheckrc from the repository root.
       - name: Run ShellCheck
         run: |
           shellcheck --version
           mapfile -t scripts < <(
-            git ls-files -- .githooks .claude/hooks .claude/skills | while IFS= read -r f; do
+            git ls-files -- .githooks .claude/hooks .claude/skills infra | while IFS= read -r f; do
               if [[ $f == *.sh ]] || head -n 1 "$f" | grep -Eq '^#!.*\b(ba)?sh\b'; then
                 printf '%s\n' "$f"
               fi
@@ -388,10 +394,17 @@ jobs:
           betterleaks git --no-banner --redact --config .gitleaks.toml \
             --gitleaks-ignore-path . .
 
+  # Validates the compose file on every run. On a PR that changes infra/,
+  # server/ or this workflow, and on every push to main, it also runs
+  # infra/run-tests.sh: the .env.example check and, on throwaway containers,
+  # the server health check, the backup service and the backup and restore
+  # scripts (#70). The tests run here, not in the policy job, because they
+  # need Docker, and in this job because it is already a required check.
   compose-validate:
     name: compose-validate
+    needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -403,3 +416,10 @@ jobs:
         run: |
           cp infra/.env.example infra/.env
           docker compose -f infra/docker-compose.yml config -q
+      # The first build of the server image downloads the Gradle distribution
+      # and the dependencies: most of the run time.
+      - name: Test the stack and the backup scripts
+        if: needs.changes.outputs.infra == 'true'
+        run: |
+          docker compose version
+          bash infra/run-tests.sh

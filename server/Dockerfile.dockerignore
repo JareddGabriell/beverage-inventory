@@ -1,0 +1,10 @@
+# Files sent to the build of server/Dockerfile. BuildKit reads this file in
+# place of server/.dockerignore for that Dockerfile only.
+*
+!gradlew
+!gradle/
+!settings.gradle.kts
+!build.gradle.kts
+!gradle.properties
+!config/
+!src/main/
