@@ -29,6 +29,8 @@ Keep both files out of the repository (`security.md`). Changing the pair signs o
 
 In dev mode the emails go to Mailpit (`docs/dev-environment.md`). The mock mailbox of the tests prints nothing: the mailer's own log line names the recipient and quotes the body, so its category `quarkus-mailer` is kept at WARN in every profile (`application.properties`).
 
+At the restaurant these variables come from `infra/.env` through `infra/docker-compose.yml`, which builds the image from `server/Dockerfile` (`docs/deployment.md`). That Dockerfile runs Gradle inside Docker and has its own ignore file, `Dockerfile.dockerignore`; the `.dockerignore` of this directory serves `src/main/docker/Dockerfile.jvm`, which copies a `build/` made outside Docker.
+
 ## Running the application in dev mode
 
 You can run your application in dev mode that enables live coding using:

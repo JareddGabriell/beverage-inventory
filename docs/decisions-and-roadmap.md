@@ -15,6 +15,8 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
   - **HTTP client:** Retrofit on OkHttp, with kotlinx.serialization for JSON. The decoder ignores unknown fields, so the server can add a field without breaking the app builds still installed.
   - **Server address:** `BuildConfig.SERVER_BASE_URL`, `http://10.0.2.2:8080/` in debug (the development machine, from the emulator). The release value waits for the hosting decision (#71).
 - **Backend:** Quarkus (Java 25), PostgreSQL and Flyway, packaged with Docker Compose. The preferred deployment is a local server at the restaurant, backed up off-site.
+  - **Deployment:** `infra/docker-compose.yml` runs `db`, `server` and `backup`, the last two in the `prod` profile. The server image is built on the machine from `server/Dockerfile`, which runs Gradle inside Docker, so the machine needs only Docker and a clone. The server answers plain HTTP on port 8080 of the local network; HTTPS is left to the hosting decision (decided in #70, 2026-12-24). Steps in `docs/deployment.md`.
+  - **Backups:** a daily `pg_dump` (custom format) to `BACKUP_DIR`, a directory of the host on a second medium (an external disk or a mounted share), marked by the file `.beverage-inventory-backups`. A dump is due 24 hours after the newest, checked every 15 minutes, so a machine that is off at night catches up when it starts. Retention keeps the newest `BACKUP_KEEP` dumps (14) and deletes only after a dump succeeded. `infra/backup/restore.sh` restores into a new database and swaps it in only when the restore succeeded, keeping the replaced one. The copy off-site is left to the operator, outside the stack (decided in #70, 2026-12-24).
   - **Errors:** every error is RFC 9457 problem details (`application/problem+json`), with `type` `about:blank` and the reason phrase of the status as `title`, plus two extension members: `requestId`, and `errors` (`field`, `message`) for a 400 from Bean Validation. A 500 never carries exception text (decided in #43, 2026-12-21).
   - **Request ids:** the server gives every HTTP request a random UUID, returned in the `X-Request-Id` header and printed on every log line of the request. It ignores an `X-Request-Id` sent by the client, so a client cannot write into the logs (decided in #43, 2026-12-21).
 - **Sync:**
@@ -137,7 +139,8 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - The server rejects an `updated_at` more than 5 minutes in the future.
 
 ### Still open
-- Hosting and HTTPS: decided before the production issues.
+- Hosting and HTTPS: how the phones reach the server over HTTPS. Left out of #70, which serves plain HTTP on the local network; decided before #71, whose release build uses HTTPS only.
+- Pull cursors after a restore: the server accepts a cursor ahead of its data, so after a restore the phones miss changes without noticing (the LANDMINE in `docs/deployment.md`).
 
 ### Out of the MVP
 - POS integration, the waiter app and other integrations (roadmap items 2 to 4).

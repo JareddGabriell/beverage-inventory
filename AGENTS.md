@@ -22,8 +22,8 @@ Each module has its own Gradle wrapper. Run Gradle from the module directory (`c
 ```
 android/            Android app: :app and the pure Kotlin :core:domain
 server/             Quarkus API
-infra/              docker-compose.yml, .env.example
-docs/               project documentation
+infra/              docker-compose.yml, .env.example, backup/ (backup and restore scripts), tests/
+docs/               project documentation, including deployment.md (the server at the restaurant)
 .claude/rules/      rules for agents and humans, one theme per file
 .claude/hooks/      Claude Code hooks and their tests
 .claude/agents/     subagents (android-reviewer)
@@ -94,7 +94,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | No emoji in commit messages | `[gate]` | commit-msg and pre-push hooks, CI `policy`: `no-emoji.sh --file`, `--range` |
 | No emoji in tracked files and file names | `[gate]` | pre-push hook and CI `policy`: `no-emoji.sh --tracked` |
 | The check scripts, Claude Code hooks and skill scripts pass their own tests | `[gate]` | pre-push hook and CI `policy`: `.githooks/run-tests.sh` (needs Python 3.12 or later, as `python3`, `python` or `py -3`) |
-| Shell scripts in `.githooks/`, `.claude/hooks/` and `.claude/skills/` pass ShellCheck | `[gate]` | CI `shellcheck` job, ShellCheck 0.11.0 pinned by checksum, settings in `.shellcheckrc`. Every tracked `*.sh` file or file with a shell shebang under those folders is checked |
+| Shell scripts in `.githooks/`, `.claude/hooks/`, `.claude/skills/` and `infra/` pass ShellCheck | `[gate]` | CI `shellcheck` job, ShellCheck 0.11.0 pinned by checksum, settings in `.shellcheckrc`. Every tracked `*.sh` file or file with a shell shebang under those folders is checked |
 | GitHub Actions workflows pass actionlint | `[gate]` | CI `actionlint` job, actionlint 1.7.12 pinned by checksum, on every `*.yml` and `*.yaml` file in `.github/workflows/`, with the pinned ShellCheck on the `run:` scripts |
 | No secrets in the repository | `[gate]` | CI `secret-scan` job: Betterleaks 1.10.1 pinned by checksum, whole history, with `.gitleaks.toml` and `.gitleaksignore` (the job fails without the ignore file; see `docs/ci.md`). pre-push runs it on the pushed commits only when Betterleaks 1.x is installed |
 | PR title follows the commit rules | `[gate]` | `pr-title` workflow: `.githooks/checks/pull-request.sh` runs `commit-subject.sh --subject`, `no-emoji.sh` and `no-ai-coauthor.sh` on the title. For Dependabot PRs (author `dependabot[bot]`) it checks the format but not the 72-character limit |
@@ -110,6 +110,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | Exported Room schemas are committed with the code | `[gate]` | CI `android` job: fails when the build creates or changes a file under `android/app/schemas` that is not committed. A changed entity without a version bump also fails its `MigrationTestHelper` test |
 | `:core:domain` uses only Java APIs available on minSdk 26 | `[backlog]` | Not checked: Android Lint skips API levels in JVM modules. Issue #23 |
 | `infra/docker-compose.yml` is valid | `[gate]` | CI `compose-validate` job: `docker compose config -q` with `infra/.env.example` |
+| The production stack works: `infra/.env.example` lists every variable and no secret value, the `server` service is healthy only while `/q/health` reports the database, the `backup` service writes its first dump, and the backup and restore scripts pass on a throwaway database | `[gate]` | CI `compose-validate` job: `infra/run-tests.sh` (Docker, openssl), on PRs that change `infra/**`, `server/**` or `ci.yml`, and on every push to `main`. See `docs/deployment.md` |
 | Claude Code does not edit Flyway migrations merged into main | `[gate]` | PreToolUse hook: `.claude/hooks/protect-tracked-file.sh flyway` blocks files present in `origin/main`, and fails closed when `origin/main` is missing locally. Covers Write, Edit and MultiEdit only, not shell commands or humans, and is only as fresh as the last fetch |
 | Claude Code does not edit Room schema JSON merged into main | `[gate]` | PreToolUse hook: `.claude/hooks/protect-tracked-file.sh room` (same criterion and limits) |
 | Claude Code leaves `server/src` and `android/` compiling with unit tests green | `[gate]` | Stop hook: `.claude/hooks/stop-verify.sh` (uncommitted changes only). It runs `./gradlew test` in the module that changed: on the server the unit, property and architecture tests (no Docker), not the integration tests; on Android the tests of `:core:domain` and the debug unit tests of `:app`, screenshots included |

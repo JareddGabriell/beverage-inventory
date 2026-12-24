@@ -1,6 +1,6 @@
 # Testing
 
-The strategy and the rules live in `.claude/rules/testing.md` and `.claude/rules/tdd.md`. This page lists what is set up and the command for each layer, for the [server](#server) and the [Android app](#android). Phase 5 completes it (test pyramid, what runs where, manual checklist).
+The strategy and the rules live in `.claude/rules/testing.md` and `.claude/rules/tdd.md`. This page lists what is set up and the command for each layer, for the [server](#server), the [Android app](#android) and the [infra](#infra) stack. Phase 5 completes it (test pyramid, what runs where, manual checklist).
 
 ## Server
 
@@ -178,3 +178,19 @@ LANDMINE: `:core:domain` compiles against the JDK, so it can call a Java API tha
 Every tool is pinned in `android/gradle/libs.versions.toml`, which Dependabot updates, and was run with AGP 9.5.3, Kotlin 2.4.21, Gradle 9.9.3 and compileSdk 37.1 before it was added.
 
 LANDMINE: jqwik 1.10.2 is built against JUnit Platform 1.14, so `:core:domain` uses JUnit Jupiter 5.14, not 6. Move to JUnit 6 only with a jqwik release built for it.
+
+## Infra
+
+`infra/run-tests.sh` runs the tests of the production stack (#70), from any directory. They are shell tests (`infra/tests/*.test.sh`) on the helpers of `.githooks/lib/testlib.sh`, and every one but the first needs Docker and openssl. They start containers under their own Compose project names, with generated secrets and no published port, and remove them at the end, so they run beside any other stack.
+
+| Test | What it proves |
+|---|---|
+| `env-example.test.sh` | `infra/.env.example` lists every variable of the server and the backups, and every variable that `docker-compose.yml` reads, with no value except a few non-secret defaults |
+| `server-health.test.sh` | The `server` service is healthy with the database up, unhealthy once the database stops, healthy again when it is back. It builds `server/Dockerfile` |
+| `backup-service.test.sh` | The `backup` service writes its first dump to `BACKUP_DIR` at startup, and writes nothing when `BACKUP_DIR` is missing |
+| `backup.test.sh` | `backup.sh` on a throwaway database: the marker of the second medium, the dump, retention by count, nothing deleted after a failure, `--if-due` |
+| `restore.test.sh` | `restore.sh` on a throwaway database: a dump brings the data back and the replaced database is kept; a missing or broken file, or an open session, leaves the database as it was |
+
+CI runs them in the `compose-validate` job (`docs/ci.md`).
+
+LANDMINE: never leave a process in the background of a `postgres` container in a test. Postgres is PID 1 there, adopts the orphan and restarts every session when it exits (`infra/tests/lib/throwaway-db.sh`).
