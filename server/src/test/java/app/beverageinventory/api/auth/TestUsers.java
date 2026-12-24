@@ -23,6 +23,9 @@ import javax.sql.DataSource;
  */
 public final class TestUsers implements AutoCloseable {
 
+    /** The name of every user created here. */
+    public static final String NAME = "Test User";
+
     private final DataSource dataSource;
     private final PasswordHashes hashes;
     private final List<UUID> created = new ArrayList<>();
@@ -55,7 +58,7 @@ public final class TestUsers implements AutoCloseable {
                                 + " created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)")) {
             insert.setObject(1, id);
             insert.setString(2, username);
-            insert.setString(3, "Test User");
+            insert.setString(3, NAME);
             insert.setString(4, role);
             insert.setBoolean(5, active);
             insert.setString(6, hashes.hash(password));

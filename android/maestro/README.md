@@ -1,6 +1,10 @@
 # Maestro flows
 
-End-to-end flows that drive the installed debug app on an emulator or a phone. Today there is one: `smoke.yaml` launches the app from a clean state and checks that the first screen shows up. It runs locally only: a CI job on an emulator never passed on the hosted runners (issue #25). Run it before a release.
+End-to-end flows that drive the installed debug app on an emulator or a phone:
+
+- `smoke.yaml` launches the app from a clean state and checks that the first screen, the login, shows up.
+- `sign-in.yaml` signs in on the dev server, restarts the app in airplane mode and checks that it opens with the cached session. It is the check of the Keystore cipher that encrypts the session, which the JVM tests replace with a fake (#53).
+ It runs locally only: a CI job on an emulator never passed on the hosted runners (issue #25). Run it before a release.
 
 ## Install Maestro
 
@@ -34,8 +38,18 @@ The emulator needs read and write access to `/dev/kvm` (see `docs/dev-environmen
 
 A passing run ends with every step `COMPLETED`. When a step fails, Maestro prints the failed step and saves screenshots and logs under `~/.maestro/tests/`.
 
+## Run the sign-in flow
+
+It needs the server in dev mode on the development machine (the debug build calls `http://10.0.2.2:8080/`, see `docs/dev-environment.md`) and a user to sign in as. On a fresh database, create the manager with the one-time sign-up: the install code is in the server log at startup, and the email code in Mailpit (`docs/dev-environment.md`, "Email in dev mode"). Then pass the credentials to Maestro, never in the flow file:
+
+```bash
+maestro test -e USERNAME=<username> -e PASSWORD=<password> maestro/sign-in.yaml
+```
+
+The flow turns airplane mode on and back off at the end. If it fails in between, turn it off by hand (`adb shell cmd connectivity airplane-mode disable`).
+
 ## Writing flows
 
 - One flow per user journey, named after it (`count-offline.yaml`, for example).
 - Assert what the user sees. User-facing text is pt-BR and lives in `res/values/strings.xml`; a flow that asserts on a text must change with that string.
-- Start from a known state (`launchApp` with `clearState: true`), and never depend on real restaurant data or on a real server.
+- Start from a known state (`launchApp` with `clearState: true`), and never depend on real restaurant data or on a real server. A flow that needs the dev server says so, and takes its credentials as `-e` parameters.

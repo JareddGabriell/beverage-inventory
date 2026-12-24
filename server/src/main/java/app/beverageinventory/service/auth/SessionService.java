@@ -9,7 +9,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
@@ -43,11 +42,11 @@ public class SessionService {
     }
 
     /** Starts a family for a user who just signed in, and issues both tokens. */
-    public IssuedTokens start(UUID userId, String role) {
+    public IssuedTokens start(SignedInUser user) {
         Instant now = clock.instant();
         String refreshToken = RefreshTokens.generate();
-        repository.startFamily(userId, RefreshTokens.hash(refreshToken), now, rotation.expiresAt(now));
-        return new IssuedTokens(accessTokens.issue(userId, role), refreshToken, rotation.lifetime());
+        repository.startFamily(user.id(), RefreshTokens.hash(refreshToken), now, rotation.expiresAt(now));
+        return new IssuedTokens(accessTokens.issue(user.id(), user.role()), refreshToken, rotation.lifetime(), user);
     }
 
     /**
@@ -102,7 +101,7 @@ public class SessionService {
             return apply(current, refreshToken, now, false);
         }
         LOG.infof("Refresh token rotated for family %s of user %s", token.familyId(), token.userId());
-        return new IssuedTokens(accessTokens.issue(token.userId(), token.role()), next, rotation.lifetime());
+        return issued(token, next);
     }
 
     private IssuedTokens rotateAgain(StoredRefreshToken token, Instant now) {
@@ -112,7 +111,12 @@ public class SessionService {
         }
         LOG.infof("Refresh token presented again within the grace window: family %s of user %s,"
                 + " another token issued", token.familyId(), token.userId());
-        return new IssuedTokens(accessTokens.issue(token.userId(), token.role()), next, rotation.lifetime());
+        return issued(token, next);
+    }
+
+    private IssuedTokens issued(StoredRefreshToken token, String nextRefreshToken) {
+        return new IssuedTokens(accessTokens.issue(token.userId(), token.role()), nextRefreshToken,
+                rotation.lifetime(), new SignedInUser(token.userId(), token.userName(), token.role()));
     }
 
     private static RefreshRefusedException refused(StoredRefreshToken token) {

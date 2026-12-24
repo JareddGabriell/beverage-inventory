@@ -26,7 +26,7 @@ This skill defines no brand values: no brand colors, no typeface, no logo.
   new decision there first; screens use the roles that
   `MaterialTheme.colorScheme` provides.
 - Keep the Material 3 default shapes (`Shapes()`) until `DESIGN.md` decides
-  otherwise.
+  otherwise. It has decided the buttons (#53): see Shape below.
 - `DESIGN.md` exists and is applied (#38): `Color.kt` holds every role of
   both schemes, `Type.kt` sets Montserrat on the M3 type scale, and
   `Theme.kt` has no dynamic color. Change a value in `DESIGN.md` first, then
@@ -103,7 +103,10 @@ plus `CircleShape` (full) and `RectangleShape` (none).
 | `ListItem`, top app bar | none |
 
 Do not pass a `shape` to a component to restyle it in one screen. A shape
-change belongs in the theme's `Shapes`, decided in `DESIGN.md`. Full table with
+change belongs in the theme's `Shapes`, decided in `DESIGN.md`. Buttons are
+the exception: material3 buttons do not read a `Shapes` slot, so the button
+decision of `DESIGN.md` (48dp, 4dp corners) lives in `ui/theme/Buttons.kt`,
+and screens use `AppButton` and `AppTextButton` from there. Full table with
 token names: `references/shapes-and-elevation.md`.
 
 ## Elevation and surfaces
@@ -140,7 +143,8 @@ Component colors and elevations: `references/shapes-and-elevation.md`.
 Interactive elements are at least 48dp x 48dp (material3's
 `LocalMinimumInteractiveComponentSize` default). Material components enforce
 it. For a custom clickable, add `Modifier.minimumInteractiveComponentSize()`
-or size it to 48dp. Buttons are 40dp tall but keep a 48dp touch area.
+or size it to 48dp. Material3 buttons are 40dp tall but keep a 48dp touch area;
+the app's buttons (`ui/theme/Buttons.kt`) are 48dp tall by a `DESIGN.md` decision.
 
 ## Example
 

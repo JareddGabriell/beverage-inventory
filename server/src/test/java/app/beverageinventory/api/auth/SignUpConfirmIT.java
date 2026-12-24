@@ -103,6 +103,9 @@ class SignUpConfirmIT {
         JsonWebToken token = parser.parse(body.getString("accessToken"));
         assertThat(token.getSubject()).isEqualTo(applicant.id().toString());
         assertThat(token.getGroups()).containsExactly("manager");
+        assertThat(body.getString("user.id")).isEqualTo(applicant.id().toString());
+        assertThat(body.getString("user.name")).isEqualTo(applicant.name());
+        assertThat(body.getString("user.role")).isEqualTo("manager");
         assertThat(managerRow(applicant.id())).containsExactly(
                 applicant.username(), applicant.email(), applicant.name(), "manager", "true");
         AuthRequests.login(applicant.username(), applicant.password()).then().statusCode(200);

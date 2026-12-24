@@ -17,7 +17,7 @@ import javax.sql.DataSource;
 public class UserRepository {
 
     private static final String FIND_CREDENTIALS =
-            "SELECT id, role, active, password_hash FROM app_user WHERE lower(username) = lower(?)";
+            "SELECT id, name, role, active, password_hash FROM app_user WHERE lower(username) = lower(?)";
 
     private final DataSource dataSource;
 
@@ -37,7 +37,8 @@ public class UserRepository {
                 if (!row.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new UserCredentials(row.getObject("id", UUID.class), row.getString("role"),
+                return Optional.of(new UserCredentials(row.getObject("id", UUID.class), row.getString("name"),
+                        row.getString("role"),
                         row.getBoolean("active"), row.getString("password_hash")));
             }
         } catch (SQLException e) {

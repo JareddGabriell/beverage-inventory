@@ -18,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Navigation 3 setup: the start of the back stack and the per-entry ViewModel scope. */
+/** Navigation 3 setup: the start of each back stack and the per-entry ViewModel scope. */
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
 
@@ -26,9 +26,17 @@ class AppNavigationTest {
     val compose = createComposeRule()
 
     @Test
-    fun backStackStartsOnTheStartScreen() {
+    fun signedOutTheBackStackStartsOnTheLogin() {
         lateinit var backStack: NavBackStack<NavKey>
-        compose.setContent { backStack = rememberAppBackStack() }
+        compose.setContent { backStack = rememberSignedOutBackStack() }
+
+        compose.runOnIdle { assertThat(backStack.toList()).containsExactly(LoginKey) }
+    }
+
+    @Test
+    fun signedInTheBackStackStartsOnTheStartScreen() {
+        lateinit var backStack: NavBackStack<NavKey>
+        compose.setContent { backStack = rememberSignedInBackStack() }
 
         compose.runOnIdle { assertThat(backStack.toList()).containsExactly(StartKey) }
     }

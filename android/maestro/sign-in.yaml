@@ -1,0 +1,23 @@
+# Sign-in flow (#53): signs in on the dev server, then restarts the app with
+# no connection and expects the cached session. The restart is what checks
+# the real Keystore cipher, which the JVM tests replace with a fake: the
+# session is read back only if it decrypts. How to run it, with the user to
+# sign in as: android/maestro/README.md.
+# LANDMINE: the texts below are string resources (login_username,
+# login_password, login_submit, start_greeting). Update both together.
+appId: app.beverageinventory
+---
+- launchApp:
+    clearState: true
+- tapOn: "Usuário"
+- inputText: ${USERNAME}
+- tapOn: "Senha"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Entrar"
+- assertVisible: "Olá, .*"
+- stopApp
+- setAirplaneMode: enabled
+- launchApp
+- assertVisible: "Olá, .*"
+- setAirplaneMode: disabled

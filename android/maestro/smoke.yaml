@@ -1,9 +1,10 @@
 # Smoke flow: the app installs, launches from a clean state and shows its
-# first screen. How to run it: android/maestro/README.md.
-# LANDMINE: the text below is the app_name string resource. Update both
-# together.
+# first screen, the login. How to run it: android/maestro/README.md.
+# LANDMINE: the texts below are the app_name and login_submit string
+# resources. Update both together.
 appId: app.beverageinventory
 ---
 - launchApp:
     clearState: true
 - assertVisible: "Estoque Pantanal"
+- assertVisible: "Entrar"

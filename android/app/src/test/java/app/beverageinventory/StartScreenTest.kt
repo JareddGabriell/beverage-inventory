@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import org.junit.Rule
 import org.junit.Test
@@ -17,13 +18,13 @@ class StartScreenTest {
     val compose = createComposeRule()
 
     @Test
-    fun showsTheAppName() {
+    fun greetsTheSignedInUserByName() {
         compose.setContent {
             BeverageInventoryTheme {
-                StartScreen()
+                StartScreen(name = SessionFakes.NAME)
             }
         }
 
-        compose.onNodeWithText("Estoque Pantanal").assertIsDisplayed()
+        compose.onNodeWithText("Olá, ${SessionFakes.NAME}").assertIsDisplayed()
     }
 }

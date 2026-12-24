@@ -83,6 +83,20 @@ class LoginIT {
         assertThat(token.getExpirationTime() - token.getIssuedAtTime()).isEqualTo(Duration.ofMinutes(15).toSeconds());
     }
 
+    /** The app keeps the user with the session, so it can open offline (#53). */
+    @Test
+    void aValidLoginReturnsTheUser() throws SQLException {
+        String username = TestUsers.uniqueUsername("ana");
+        String password = TestUsers.randomPassword();
+        UUID id = users.create(username, password, "staff", true);
+
+        JsonPath body = login(username, password).then().statusCode(200).extract().jsonPath();
+
+        assertThat(body.getString("user.id")).isEqualTo(id.toString());
+        assertThat(body.getString("user.name")).isEqualTo(TestUsers.NAME);
+        assertThat(body.getString("user.role")).isEqualTo("staff");
+    }
+
     @Test
     void theUsernameMatchesWhateverItsCase() throws SQLException {
         String username = TestUsers.uniqueUsername("ana");
