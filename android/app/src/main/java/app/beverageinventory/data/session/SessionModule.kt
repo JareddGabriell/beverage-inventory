@@ -11,11 +11,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 
 /**
@@ -53,6 +55,24 @@ abstract class SessionModule {
 
         @Provides
         @Singleton
-        fun authApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
+        fun authApi(retrofit: Retrofit): AuthApi {
+            // The same connections and dispatcher as the client it comes from.
+            val client = (retrofit.callFactory() as OkHttpClient).newBuilder()
+                .addInterceptor { chain ->
+                    val refresh = chain.request().url.encodedPath.endsWith("/auth/refresh")
+                    (if (refresh) chain.withReadTimeout(REFRESH_SECONDS, TimeUnit.SECONDS) else chain)
+                        .proceed(chain.request())
+                }
+                .build()
+            return retrofit.newBuilder().client(client).build().create(AuthApi::class.java)
+        }
+
+        /**
+         * LANDMINE: how long a refresh waits for its answer. The server takes
+         * a used refresh token again for 60 seconds, counted from the first
+         * use (security.md). Two tries of this (SessionRepository) and the
+         * first retry of the sync (SyncScheduler) have to fit in them.
+         */
+        private const val REFRESH_SECONDS = 10
     }
 }

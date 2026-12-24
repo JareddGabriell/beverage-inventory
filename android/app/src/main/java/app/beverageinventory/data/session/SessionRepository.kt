@@ -10,10 +10,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -75,10 +76,19 @@ class SessionRepository @Inject constructor(
     /**
      * The stored session, or null when there is none, its refresh token has
      * expired, or the file cannot be read (the user signs in again).
+     *
+     * After a failed read the file is read again, so the flow never ends.
+     * Whoever watches it for the life of the process, such as SyncTrigger,
+     * would otherwise miss the logins that follow.
      */
     val session: Flow<Session?> = store.data
         .map { stored -> stored?.takeIf { clock.instant().epochSecond < it.refreshExpiresAtEpochSecond } }
-        .catch { if (it is IOException) emit(null) else throw it }
+        .retryWhen { failure, _ ->
+            if (failure !is IOException) return@retryWhen false
+            emit(null)
+            delay(READ_AGAIN_MILLIS)
+            true
+        }
 
     /**
      * Signs in on the server and stores the session. Nothing is stored when
@@ -244,5 +254,6 @@ class SessionRepository @Inject constructor(
     private companion object {
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_TOO_MANY_REQUESTS = 429
+        const val READ_AGAIN_MILLIS = 5_000L
     }
 }

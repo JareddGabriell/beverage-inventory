@@ -129,6 +129,19 @@ class UnreadableStore(private val failure: Exception = IOException("read")) : Da
     override suspend fun updateData(transform: suspend (t: Session?) -> Session?): Session? = throw IOException("write")
 }
 
+/** A DataStore whose first read fails, as a disk does now and then; the reads after it work. */
+class FlakyStore(private val store: DataStore<Session?>) : DataStore<Session?> by store {
+    private var failed = false
+
+    override val data: kotlinx.coroutines.flow.Flow<Session?> = kotlinx.coroutines.flow.flow {
+        if (!failed) {
+            failed = true
+            throw IOException("read")
+        }
+        store.data.collect { emit(it) }
+    }
+}
+
 /** The server: answers each login with [answer] and records the requests. */
 class FakeAuthApi(var answer: suspend (LoginRequest) -> TokenResponse = { throw IOException("offline") }) : AuthApi {
     val requests = mutableListOf<LoginRequest>()

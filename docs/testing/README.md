@@ -110,7 +110,7 @@ Run every command from `android/`. Two modules have tests:
 
 `./gradlew test` runs `:core:domain:test` and `:app:testDebugUnitTest` (AGP 9 creates unit tests for the debug build type only). It verifies the screenshots too: `gradle.properties` sets `roborazzi.test.verify=true`. The Claude Code Stop hook runs it when `android/` has uncommitted changes, and the CI `android` job runs it on every PR that changes `android/`.
 
-The example that proves the WorkManager wiring uses a test-only worker (`app/src/test/java/app/beverageinventory/probe/`), because the app has none yet. Replace it with the tests of the real outbox worker (#59); keep the test shapes.
+The sync tests (`app/src/test/java/app/beverageinventory/data/sync/`) share the `SyncPhone` rule: the real database, session, HTTP client and sender, against a MockWebServer that can lose its answers. `SyncWorkerTest` enqueues through the production `SyncScheduler` and gives WorkManager a clock of its own, so a test checks when a retry is due without waiting for it.
 
 ### Reports
 

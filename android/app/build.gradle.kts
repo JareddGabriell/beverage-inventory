@@ -219,10 +219,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.work.runtime)
 
-    // JVM unit tests (src/test), Robolectric included. WorkManager is
-    // test-only until the first worker of the app exists (#59); it then moves
-    // to implementation.
+    // JVM unit tests (src/test), Robolectric included.
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
@@ -240,7 +239,6 @@ dependencies {
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)
     testImplementation(libs.okhttp.mockwebserver3)
-    testImplementation(libs.androidx.work.runtime)
     testImplementation(libs.androidx.work.testing)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)

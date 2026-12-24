@@ -1,6 +1,7 @@
 package app.beverageinventory.data.session
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
@@ -120,6 +121,19 @@ class SessionRepositoryTest {
 
         assertThat(SessionRepository(api, UnreadableStore(), SessionFakes.clock).signIn("ana", SessionFakes.secret()))
             .isEqualTo(SignInResult.Failed)
+    }
+
+    /** Whoever watches the session, such as the sync, would otherwise miss every login after the failure. */
+    @Test
+    fun theSessionIsReadAgainAfterAFailedRead() = runTest {
+        val session = SessionFakes.session()
+        val repository = SessionRepository(api, FlakyStore(InMemoryStore(session)), SessionFakes.clock)
+
+        repository.session.test {
+            assertThat(awaitItem()).isNull()
+            assertThat(awaitItem()).isEqualTo(session)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
