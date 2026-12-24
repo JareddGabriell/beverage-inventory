@@ -1,0 +1,107 @@
+package app.beverageinventory.api.sync;
+
+import static io.restassured.RestAssured.given;
+
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * POST /sync/push (#57) as the app calls it, for the *IT tests. Each payload
+ * is the JSON the app stores in its outbox (android/.../OutboxPayloads.kt):
+ * the same field names, ids as strings and times in ISO-8601 with
+ * milliseconds. Values are invented.
+ */
+final class SyncRequests {
+
+    static final String PUSH = "/sync/push";
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private SyncRequests() {
+    }
+
+    static Response push(String token, List<Map<String, Object>> items) {
+        return push(token, "v1", items);
+    }
+
+    static Response push(String token, String version, List<Map<String, Object>> items) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("version", version);
+        body.put("items", items);
+        return given().auth().oauth2(token).contentType(ContentType.JSON).body(JSON.writeValueAsString(body))
+                .when().post(PUSH);
+    }
+
+    /** The current time as the app sends it: in milliseconds. */
+    static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    static Map<String, Object> item(String type, Map<String, Object> payload) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("type", type);
+        item.put("payload", payload);
+        return item;
+    }
+
+    static Map<String, Object> supplier(UUID id, String name, Instant updatedAt, Instant deletedAt) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", id.toString());
+        payload.put("name", name);
+        payload.put("whatsapp", "+55 67 99999-0000");
+        payload.put("notes", "Entrega às terças");
+        payload.put("updatedAt", time(updatedAt));
+        payload.put("deletedAt", time(deletedAt));
+        return item("SUPPLIER", payload);
+    }
+
+    static Map<String, Object> product(UUID id, UUID supplierId, String name, Integer minStock, Integer targetStock,
+            Instant updatedAt, Instant deletedAt) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", id.toString());
+        payload.put("supplierId", supplierId.toString());
+        payload.put("name", name);
+        payload.put("description", "Lata 350 ml");
+        payload.put("unitsPerPackage", 12);
+        payload.put("minStock", minStock);
+        payload.put("targetStock", targetStock);
+        payload.put("updatedAt", time(updatedAt));
+        payload.put("deletedAt", time(deletedAt));
+        return item("PRODUCT", payload);
+    }
+
+    static Map<String, Object> product(UUID id, UUID supplierId, String name, Instant updatedAt) {
+        return product(id, supplierId, name, 10, 24, updatedAt, null);
+    }
+
+    static Map<String, Object> count(UUID id, UUID supplierId, UUID authorId, Instant countedAt,
+            List<Map<String, Object>> lines) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", id.toString());
+        payload.put("supplierId", supplierId.toString());
+        payload.put("authorId", authorId.toString());
+        payload.put("countedAt", time(countedAt));
+        payload.put("items", lines);
+        return item("COUNT", payload);
+    }
+
+    static Map<String, Object> line(UUID id, UUID productId, int quantity) {
+        Map<String, Object> line = new LinkedHashMap<>();
+        line.put("id", id.toString());
+        line.put("productId", productId.toString());
+        line.put("quantity", quantity);
+        line.put("note", "Duas latas amassadas");
+        return line;
+    }
+
+    private static String time(Instant instant) {
+        return instant == null ? null : instant.truncatedTo(ChronoUnit.MILLIS).toString();
+    }
+}

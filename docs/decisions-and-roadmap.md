@@ -20,6 +20,13 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
 - **Sync:**
   - The app generates UUIDs, and the server drops duplicate submissions.
   - Endpoints: `POST /sync/push` and `GET /sync/pull?since=`.
+  - **Push:** `POST /sync/push` takes `{"version": "v1", "items": [{"type": "SUPPLIER" | "PRODUCT" | "COUNT", "payload": ...}]}`, where each payload is the JSON of the app's outbox (`OutboxPayloads.kt`), and at most 200 items. It answers `{"version": "v1", "results": [{"type", "id", "result", "reason"}]}`, one result per item in the order of the items. The result is `applied`, `duplicate`, `stale`, `forbidden` or `invalid`. `reason` is a stable code (`PushReason`) that the app turns into its own text, and is null when the item applied. Another version, a missing token or more than 200 items refuse the whole request; an item that cannot be read is `invalid` with `MALFORMED_ITEM`, so one bad entry never blocks a queue (decided in #57, 2026-12-24).
+    - Each item is applied on its own, in its own transaction. Catalog items go first, in batch order, then the counts, so a count can refer to a product of the same batch.
+    - Permissions come from the sender's token: a staff member's catalog edit is `forbidden`, also when the manager made it on a shared phone. The author in a count's payload only attributes it, and must be a user.
+    - Catalog edits use last-write-wins on the device's `updated_at`: the same `updated_at` is a `duplicate`, an older one is `stale`. A device time (`updated_at`, `deleted_at`, `counted_at`) more than 5 minutes after the server's is `invalid`.
+    - Deleting a supplier soft-deletes its products, and moves their `updated_at` up to the supplier's, so older queued edits of them are `stale`. A product that is not deleted, under a deleted supplier, is `invalid`.
+    - A count needs at least one line, products of its own supplier and line ids of its own. A supplier or product deleted since the count is accepted, because the count is history. A count already received is a `duplicate` and is never changed.
+    - The field rules repeat the V1 constraints, plus bounds on text: a name up to 200 characters, a WhatsApp number up to 32, notes, descriptions and line notes up to 2000.
   - Deletions are soft deletes (`deleted_at`).
   - Counts are append-only and are never overwritten.
 - **Authentication:**
