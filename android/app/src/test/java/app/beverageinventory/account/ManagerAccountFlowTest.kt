@@ -69,7 +69,7 @@ class ManagerAccountFlowTest {
         type("Código", "012345")
         click("Criar conta")
 
-        compose.onNodeWithText("Olá, ${SessionFakes.NAME}").assertIsDisplayed()
+        compose.onNodeWithText("Pedidos").assertIsDisplayed()
         assertThat(server.signUpConfirms).containsExactly(SignUpConfirmRequest(server.signUpStarts.single().id, "012345"))
     }
 
@@ -128,7 +128,7 @@ class ManagerAccountFlowTest {
         type("Nova senha", password)
         click("Trocar senha e entrar")
 
-        compose.onNodeWithText("Olá, ${SessionFakes.NAME}").assertIsDisplayed()
+        compose.onNodeWithText("Pedidos").assertIsDisplayed()
         assertThat(server.resetConfirms)
             .containsExactly(PasswordResetConfirmRequest("ana@example.com", "012345", password))
     }

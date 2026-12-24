@@ -138,6 +138,8 @@ A screenshot test captures a composable with `captureRoboImage()` and compares i
 
 A new screenshot test fails until its image is recorded and committed. Render with fixed inputs: pass `darkTheme` to `BeverageInventoryTheme` (a light and a dark variant), so the image does not depend on the system theme. The theme has no dynamic color.
 
+LANDMINE: Robolectric draws nothing of the window of a `DropdownMenu`, so an image of the open menu shows the screen without it and approves nothing. Capture the items of the menu outside it, as `SignedInAppScreenshotTest` does, and check the opening with a UI test. Dialogs are drawn (`SignOutDialogScreenshotTest`).
+
 ### Room schemas and migrations
 
 Room exports the schema of every database to `app/schemas/<database class>/<version>.json` when it compiles. Commit those files with the change. When an entity changes:
@@ -163,7 +165,7 @@ LANDMINE: when an entity and its schema JSON go back together to an earlier stat
 - LANDMINE: a test that writes the session twice needs Robolectric (`AndroidJUnit4`). In a plain JVM test the API level is 0, so DataStore replaces its file with `File.renameTo`, which fails on Windows when the file exists and passes in CI.
 - Use `runTest` for coroutines and Turbine for `Flow` (`flow.test { awaitItem() }`).
 - Robolectric runs on the `targetSdk` (Android 17, API 37). `testOptions.unitTests.isIncludeAndroidResources` is on, so resources and assets resolve as on a device.
-- A Hilt test uses `@HiltAndroidTest` with `@Config(application = HiltTestApplication::class)`, and the `HiltAndroidRule` as the first rule (`order = 0`). To replace a binding, uninstall its module with `@UninstallModules` and give the test value with `@BindValue` (see `StartViewModelInjectionTest`). Other Robolectric tests run the real `BeverageInventoryApplication`, so the production graph.
+- A Hilt test uses `@HiltAndroidTest` with `@Config(application = HiltTestApplication::class)`, and the `HiltAndroidRule` as the first rule (`order = 0`). To replace a binding, uninstall its module with `@UninstallModules` and give the test value with `@BindValue` (see `SignOutFlowTest`). Other Robolectric tests run the real `BeverageInventoryApplication`, so the production graph.
 - Get a ViewModel the way a screen does: `hiltViewModel()` inside a Navigation 3 entry of `AppNavDisplay`, which scopes it to the entry.
 - Property tests follow the same rules as on the server ([Property tests](#property-tests)): `:core:domain` sets `jqwik.database` and shows standard output, so a failing property prints its seed and shrunk sample.
 

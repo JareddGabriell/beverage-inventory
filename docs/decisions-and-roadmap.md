@@ -69,6 +69,8 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - **Tabs:** Fornecedores, Contar, Pedidos (manager only) and Histórico.
 - **Sync indicator** at the top: "Sincronizado", "Enviando 3…", "Offline · 2 na fila". It opens the device queue screen, which also lists the items the server rejected.
 - **Avatar panel:** Conta and Sair. Conta holds the theme setting and, for the manager only, staff management.
+- A screen opened over a tab, such as Conta or the device queue, hides the tabs. Back returns to the tab, then to the first tab, then leaves the app. Each tab keeps its state while another one shows (decided in #61, 2026-12-24).
+- What waits for the manager, and what the server rejected, does not change "Sincronizado": it shows on the device queue screen (#62).
 
 ### Shared devices
 - Each outbox entry keeps its author.

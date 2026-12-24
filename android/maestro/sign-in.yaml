@@ -4,7 +4,7 @@
 # session is read back only if it decrypts. How to run it, with the user to
 # sign in as: android/maestro/README.md.
 # LANDMINE: the texts below are string resources (login_username,
-# login_password, login_submit, start_greeting). Update both together.
+# login_password, login_submit, tab_suppliers). Update both together.
 appId: app.beverageinventory
 ---
 - launchApp:
@@ -15,9 +15,9 @@ appId: app.beverageinventory
 - inputText: ${PASSWORD}
 - hideKeyboard
 - tapOn: "Entrar"
-- assertVisible: "Olá, .*"
+- assertVisible: "Fornecedores"
 - stopApp
 - setAirplaneMode: enabled
 - launchApp
-- assertVisible: "Olá, .*"
+- assertVisible: "Fornecedores"
 - setAirplaneMode: disabled

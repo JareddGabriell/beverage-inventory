@@ -39,13 +39,26 @@ class SessionViewModelTest {
 
     @Test
     fun aLoginOpensTheAppWithTheUsersName() = runTest {
-        val repository = repository(FakeAuthApi { SessionFakes.tokenResponse() }, backgroundScope)
+        val repository = repository(FakeAuthApi { SessionFakes.tokenResponse(userId = USER_ID) }, backgroundScope)
 
         SessionViewModel(repository).uiState.test {
             assertThat(awaitItem()).isEqualTo(AppUiState.Loading)
             assertThat(awaitItem()).isEqualTo(AppUiState.SignedOut)
             repository.signIn("ana", SessionFakes.secret())
-            assertThat(awaitItem()).isEqualTo(AppUiState.SignedIn(SessionFakes.NAME))
+            assertThat(awaitItem()).isEqualTo(signedIn())
+        }
+    }
+
+    @Test
+    fun theStateTellsTheManagerFromStaff() = runTest {
+        val repository = repository(
+            FakeAuthApi { SessionFakes.tokenResponse(userId = USER_ID, role = "manager") },
+            backgroundScope,
+        )
+        repository.signIn("ana", SessionFakes.secret())
+
+        SessionViewModel(repository).uiState.test {
+            assertThat(awaitItem()).isEqualTo(signedIn(isManager = true))
         }
     }
 
@@ -56,7 +69,7 @@ class SessionViewModelTest {
 
         SessionViewModel(repository(offline, backgroundScope)).uiState.test {
             assertThat(awaitItem()).isEqualTo(AppUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(AppUiState.SignedIn(SessionFakes.NAME))
+            assertThat(awaitItem()).isEqualTo(signedIn())
         }
         assertThat(offline.requests).isEqualTo(emptyList())
     }
@@ -74,13 +87,13 @@ class SessionViewModelTest {
 
     @Test
     fun aRefusedRefreshBringsTheLoginBack() = runTest {
-        val api = FakeAuthApi { SessionFakes.tokenResponse() }
+        val api = FakeAuthApi { SessionFakes.tokenResponse(userId = USER_ID) }
         val repository = repository(api, backgroundScope)
         repository.signIn("ana", SessionFakes.secret())
         api.refreshed = { throw SessionFakes.httpError(401) }
 
         SessionViewModel(repository).uiState.test {
-            assertThat(awaitItem()).isEqualTo(AppUiState.SignedIn(SessionFakes.NAME))
+            assertThat(awaitItem()).isEqualTo(signedIn())
             repository.refresh(repository.accessToken()!!)
             assertThat(awaitItem()).isEqualTo(AppUiState.SignedOut)
         }
@@ -88,13 +101,15 @@ class SessionViewModelTest {
 
     @Test
     fun theSignedInStateLeavesTheNameOutOfItsText() {
-        assertThat(AppUiState.SignedIn(SessionFakes.NAME).toString().contains(SessionFakes.NAME)).isEqualTo(false)
+        assertThat(signedIn().toString().contains(SessionFakes.NAME)).isEqualTo(false)
     }
+
+    private fun signedIn(isManager: Boolean = false) = AppUiState.SignedIn(USER_ID, SessionFakes.NAME, isManager)
 
     /** A first run of the app that signs in, then ends (its DataStore closes). */
     private suspend fun TestScope.signInAndStop() {
         val firstRun = Job()
-        repository(FakeAuthApi { SessionFakes.tokenResponse() }, CoroutineScope(coroutineContext + firstRun))
+        repository(FakeAuthApi { SessionFakes.tokenResponse(userId = USER_ID) }, CoroutineScope(coroutineContext + firstRun))
             .signIn("ana", SessionFakes.secret())
         firstRun.cancel()
         firstRun.join()
@@ -102,4 +117,8 @@ class SessionViewModelTest {
 
     private fun repository(api: FakeAuthApi, scope: CoroutineScope, clock: Clock = SessionFakes.clock) =
         SessionRepository(api, SessionFakes.store(folder.root.resolve("session.pb"), scope), clock)
+
+    private companion object {
+        const val USER_ID = "1c1f8a52-3f0e-4a51-9d3b-0b6f6f1f2a10"
+    }
 }

@@ -49,13 +49,16 @@ object SessionFakes {
     )
 
     /** A session as a login at [NOW] stores it. */
-    fun session(refreshExpiresAt: Instant = NOW.plusSeconds(THIRTY_DAYS)): Session = Session(
+    fun session(
+        refreshExpiresAt: Instant = NOW.plusSeconds(THIRTY_DAYS),
+        role: String = "staff",
+    ): Session = Session(
         accessToken = secret(),
         refreshToken = secret(),
         refreshExpiresAtEpochSecond = refreshExpiresAt.epochSecond,
         userId = UUID.randomUUID().toString(),
         name = NAME,
-        role = "staff",
+        role = role,
     )
 
     /** The answer to a start that sent its code. */

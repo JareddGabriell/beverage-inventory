@@ -17,7 +17,7 @@ sealed interface AppUiState {
 
     data object SignedOut : AppUiState
 
-    data class SignedIn(val name: String) : AppUiState {
+    data class SignedIn(val userId: String, val name: String, val isManager: Boolean) : AppUiState {
         /** Leaves the name out, so a log line cannot carry it (security.md). */
         override fun toString(): String = "SignedIn"
     }
@@ -27,7 +27,7 @@ sealed interface AppUiState {
 @HiltViewModel
 class SessionViewModel @Inject constructor(sessions: SessionRepository) : ViewModel() {
     val uiState: StateFlow<AppUiState> = sessions.session
-        .map { session -> session?.let { AppUiState.SignedIn(it.name) } ?: AppUiState.SignedOut }
+        .map { session -> session?.let { AppUiState.SignedIn(it.userId, it.name, it.isManager) } ?: AppUiState.SignedOut }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AppUiState.Loading)
 
     private companion object {

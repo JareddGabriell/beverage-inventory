@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.datastore.core.DataStore
@@ -39,7 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Signing out from the start screen, in the real MainActivity and Hilt graph.
+ * Signing out from the account panel, in the real MainActivity and Hilt graph.
  * Only the server, the clock, the session file and the database file are replaced.
  */
 @HiltAndroidTest
@@ -72,7 +73,7 @@ class SignOutFlowTest {
 
     @Test
     fun withNothingToSendTheLoginShowsAtOnce() {
-        compose.onNodeWithText("Sair").performClick()
+        chooseSignOut()
 
         waitFor("Entrar")
         compose.onNodeWithText("Sair com itens pendentes?").assertDoesNotExist()
@@ -82,7 +83,7 @@ class SignOutFlowTest {
     fun withItemsToSendTheWarningComesFirst() {
         queueItems(2)
 
-        compose.onNodeWithText("Sair").performClick()
+        chooseSignOut()
 
         waitFor("Sair com itens pendentes?")
         compose.onNodeWithText("2 itens ainda não foram enviados.", substring = true).assertIsDisplayed()
@@ -91,25 +92,30 @@ class SignOutFlowTest {
     @Test
     fun cancellingTheWarningKeepsTheUserSignedIn() {
         queueItems(1)
-        compose.onNodeWithText("Sair").performClick()
+        chooseSignOut()
         waitFor("Sair com itens pendentes?")
 
         compose.onNodeWithText("Cancelar").performClick()
 
         compose.onNodeWithText("Sair com itens pendentes?").assertDoesNotExist()
-        compose.onNodeWithText("Olá, ${SessionFakes.NAME}").assertIsDisplayed()
+        compose.onNodeWithText("Fornecedores").assertIsDisplayed()
     }
 
     @Test
     fun confirmingTheWarningShowsTheLoginAndKeepsTheQueue() {
         val queued = queueItems(2)
-        compose.onNodeWithText("Sair").performClick()
+        chooseSignOut()
         waitFor("Sair com itens pendentes?")
 
         compose.onNode(hasText("Sair") and hasAnyAncestor(isDialog())).performClick()
 
         waitFor("Entrar")
         assertThat(queue()).isEqualTo(queued)
+    }
+
+    private fun chooseSignOut() {
+        compose.onNodeWithContentDescription("Painel da conta").performClick()
+        compose.onNodeWithText("Sair").performClick()
     }
 
     private fun queueItems(count: Int): List<OutboxEntryEntity> {
