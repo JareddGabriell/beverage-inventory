@@ -21,6 +21,9 @@ data class Session(
     val name: String,
     val role: String,
 ) {
+    /** The manager edits the catalog; staff only counts. */
+    val isManager: Boolean get() = role == "manager"
+
     /** Leaves the tokens and the name out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "Session(userId=$userId, role=$role)"
 }

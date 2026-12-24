@@ -1,0 +1,165 @@
+package app.beverageinventory.data.sync
+
+import app.beverageinventory.data.local.AppDatabase
+import app.beverageinventory.data.local.CatalogRepository
+import app.beverageinventory.data.local.CountRepository
+import app.beverageinventory.data.local.OutboxEntryEntity
+import app.beverageinventory.data.local.OutboxWriter
+import app.beverageinventory.data.local.aCount
+import app.beverageinventory.data.local.anItem
+import app.beverageinventory.data.local.inMemoryDatabase
+import app.beverageinventory.data.network.NetworkModule
+import app.beverageinventory.data.session.FakeAuthServer
+import app.beverageinventory.data.session.SessionAuthenticator
+import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.data.session.SessionModule
+import app.beverageinventory.data.session.SessionRepository
+import app.beverageinventory.data.session.TokenResponse
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
+import org.junit.rules.ExternalResource
+import org.junit.rules.TemporaryFolder
+
+/**
+ * A phone and its server, as a JUnit rule. The database, the session file,
+ * the HTTP client and the sender are the real ones. The server is a
+ * MockWebServer that remembers the ids it applied, so a resend is a duplicate.
+ */
+class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase) : ExternalResource() {
+    private val folder = TemporaryFolder()
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val server = MockWebServer()
+    private val applied = CopyOnWriteArrayList<String>()
+    private lateinit var api: SyncApi
+
+    val auth = FakeAuthServer()
+    lateinit var database: AppDatabase
+        private set
+    lateinit var sessions: SessionRepository
+        private set
+    lateinit var sender: OutboxSender
+        private set
+    lateinit var counts: CountRepository
+        private set
+    lateinit var catalog: CatalogRepository
+        private set
+
+    /** Every push the server got with a good token, answered or not. */
+    val pushes = CopyOnWriteArrayList<PushRequest>()
+
+    /** The result of an item; by default applied, or duplicate when it was applied before. */
+    @Volatile
+    var resultOf: (PushItem) -> PushResult = ::appliedOnce
+
+    /** Changes the results before they are sent. */
+    @Volatile
+    var results: (List<PushResult>) -> List<PushResult> = { it }
+
+    /** With true, the server applies the push and the connection drops before its answer. */
+    @Volatile
+    var losesAnswers = false
+
+    /** Answers a push instead of applying it. */
+    @Volatile
+    var pushAnswer: (() -> MockResponse)? = null
+
+    /** Runs on the server's thread when a push arrives. */
+    @Volatile
+    var onPush: () -> Unit = {}
+
+    override fun before() {
+        folder.create()
+        auth.answer = ::push
+        server.dispatcher = auth
+        server.start()
+        val plainClient = NetworkModule.okHttpClient()
+        val retrofit = NetworkModule.retrofit(plainClient, NetworkModule.json()).newBuilder()
+            .baseUrl(server.url("/"))
+            .build()
+        val store = SessionFakes.store(folder.root.resolve("session.pb"), scope)
+        sessions = SessionRepository(SessionModule.authApi(retrofit), store, SessionFakes.clock)
+        val client = NetworkModule.authenticatedClient(plainClient, SessionAuthenticator(sessions, Dispatchers.IO))
+        api = SyncModule.syncApi(NetworkModule.authenticatedRetrofit(retrofit, client))
+        startProcess()
+    }
+
+    private fun startProcess() {
+        val json = NetworkModule.json()
+        database = openDatabase()
+        val outbox = OutboxWriter(database, SessionFakes.clock)
+        counts = CountRepository(database, outbox, json)
+        catalog = CatalogRepository(database, outbox, json)
+        sender = OutboxSender(database, sessions, api, json)
+    }
+
+    /** The process dies and starts again: only what is in the database file is left of the queue. */
+    fun restartProcess() {
+        database.close()
+        startProcess()
+    }
+
+    override fun after() {
+        server.close()
+        scope.cancel()
+        database.close()
+        folder.delete()
+    }
+
+    /** A login on the server and in the app. */
+    suspend fun signIn(user: UUID = UUID.randomUUID(), role: String = "staff"): TokenResponse {
+        val tokens = SessionFakes.tokenResponse(userId = user.toString(), role = role)
+        auth.current = tokens
+        sessions.store(tokens)
+        return tokens
+    }
+
+    /** Saves a count, which queues it. Returns its id. */
+    suspend fun count(
+        author: UUID = UUID.randomUUID(),
+        productId: UUID = UUID.randomUUID(),
+        supplierId: UUID = UUID.randomUUID(),
+    ): UUID {
+        val count = aCount(authorId = author).copy(supplierId = supplierId)
+        counts.saveCount(count, listOf(anItem(count.id, productId = productId)))
+        return count.id
+    }
+
+    /** Every entry on the phone, rejected ones included. */
+    suspend fun queue(): List<OutboxEntryEntity> = database.outboxDao().observeAll().first()
+
+    suspend fun pendingIds(): List<UUID> = database.outboxDao().pending().map { it.entityId }
+
+    /** The ids of each push, in order. */
+    fun pushedIds(): List<List<String>> = pushes.map { push -> push.items.map { it.id() } }
+
+    fun appliedOnce(item: PushItem): PushResult =
+        if (applied.addIfAbsent(item.id())) item.answered("applied") else item.answered("duplicate", "ALREADY_APPLIED")
+
+    private fun push(request: RecordedRequest): MockResponse {
+        val push = Json.decodeFromString<PushRequest>(request.body!!.utf8())
+        pushes += push
+        onPush()
+        pushAnswer?.let { return it() }
+        val response = PushResponse(results(push.items.map { resultOf(it) }))
+        if (losesAnswers) return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+        return MockResponse.Builder()
+            .addHeader("Content-Type", "application/json")
+            .body(Json.encodeToString(response))
+            .build()
+    }
+}
+
+fun PushItem.id(): String = payload.getValue("id").jsonPrimitive.content
+
+fun PushItem.answered(result: String, reason: String? = null) = PushResult(type, id(), result, reason)

@@ -19,6 +19,14 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox WHERE status = 'PENDING' ORDER BY id")
     suspend fun pending(): List<OutboxEntryEntity>
 
+    /** The entries still to be sent, in the order they were made. */
+    @Query("SELECT * FROM outbox WHERE status = 'PENDING' ORDER BY id")
+    fun observePending(): Flow<List<OutboxEntryEntity>>
+
+    /** The id of the newest entry still to be sent, or 0. A new change always has a higher id than any before. */
+    @Query("SELECT COALESCE(MAX(id), 0) FROM outbox WHERE status = 'PENDING'")
+    fun observeNewestPendingId(): Flow<Long>
+
     /** How many entries are still to be sent. */
     @Query("SELECT COUNT(*) FROM outbox WHERE status = 'PENDING'")
     suspend fun pendingCount(): Int

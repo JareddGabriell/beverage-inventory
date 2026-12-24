@@ -2,6 +2,7 @@ package app.beverageinventory.data.session
 
 import app.beverageinventory.data.network.NetworkModule
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -61,6 +62,27 @@ class AuthApiTest {
             SessionFakes.tokenResponse(access = access, refresh = refresh, userId = USER_ID, role = "manager"),
         )
         assertPosted("/auth/refresh", """{"refreshToken":"$old"}""")
+    }
+
+    /**
+     * The server takes a used refresh token again for 60 seconds. Two tries of
+     * 30 seconds would use them up before the sync worker can try again.
+     */
+    @Test
+    fun aRefreshGivesUpOnItsAnswerSoonerThanTheOtherCalls() = runTest {
+        val readTimeouts = mutableListOf<Int>()
+        val client = NetworkModule.okHttpClient().newBuilder()
+            .addNetworkInterceptor { readTimeouts += it.readTimeoutMillis(); it.proceed(it.request()) }
+            .build()
+        val api = SessionModule.authApi(
+            NetworkModule.retrofit(client, NetworkModule.json()).newBuilder().baseUrl(server.url("/")).build(),
+        )
+        repeat(2) { server.enqueue(json(responseBody(SessionFakes.secret(), SessionFakes.secret()))) }
+
+        api.refresh(RefreshRequest(SessionFakes.secret()))
+        api.login(LoginRequest("ana", SessionFakes.secret()))
+
+        assertThat(readTimeouts).containsExactly(10_000, 30_000)
     }
 
     @Test

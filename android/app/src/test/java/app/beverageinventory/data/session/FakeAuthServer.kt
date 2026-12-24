@@ -35,6 +35,10 @@ class FakeAuthServer : Dispatcher() {
     @Volatile
     var redirectTo: String? = null
 
+    /** Answers a protected request whose token is good. */
+    @Volatile
+    var answer: (RecordedRequest) -> MockResponse = { status(204) }
+
     val refreshes = AtomicInteger()
 
     /** Every request that reached a protected path. */
@@ -66,7 +70,7 @@ class FakeAuthServer : Dispatcher() {
         requests += request
         redirectTo?.let { return MockResponse.Builder().code(302).addHeader("Location", it).build() }
         val accepted = current?.let { "Bearer ${it.accessToken}" }
-        if (acceptsTokens && accepted != null && request.headers["Authorization"] == accepted) return status(204)
+        if (acceptsTokens && accepted != null && request.headers["Authorization"] == accepted) return answer(request)
         refusedTogether.countDown()
         refusedTogether.await(10, TimeUnit.SECONDS)
         return status(401)
