@@ -139,6 +139,12 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - **Schema:** the first Flyway migration, `V1__create_users_catalog_and_counts.sql` (#44), creates `app_user`, `supplier`, `product`, `stock_count` and `stock_count_item` with client UUIDs as ids, named constraints for the rules above, a case-insensitive unique username and email, one line per product in a count, and a partial unique index that allows one manager. Count and CountItem are stored as `stock_count` and `stock_count_item`, so the tables do not read as the SQL aggregate `count()`.
 - **Change sequence:** every synced table has a `change_seq` from one global PostgreSQL sequence, set by a trigger on every insert and update, whatever the client sent. Pull pages and the pull cursor are built on it (decided in #44, 2026-12-22).
   - LANDMINE: the number is taken when the row is written, not when its transaction commits, so a pull can skip a change that commits late. The pull endpoint must not hand out a cursor past a change still in flight; the migration's comment describes one way.
+- **Local database:** Room (`AppDatabase`, version 1) has the synced tables under the server's names, `app_user` as a directory of id, name and active, `outbox` and the single-row `sync_cursor` (decided in #45, 2026-12-23).
+  - An outbox entry holds one changed entity as JSON, a count with its items, copied when the change is made. Entries are sent in the order of a local id that is never reused, not by the clock of the phone.
+  - Ids are stored as 16-byte BLOBs (Room's default for `UUID`), which a hand-written migration or raw query must follow.
+  - Times are kept in milliseconds, in the rows and in the outbox JSON alike.
+  - The sender of a count is recorded on the server only.
+  - LANDMINE: only `stock_count_item` has a foreign key, to its count. A pull page can bring a product before its supplier, because an edited supplier moves behind its products in the change sequence, and a foreign key would reject that page.
 - **Terms:** "conjunto" in the pt-BR UI is "package" in code (`unitsPerPackage`, as in `PackageMath`). Help text of the field, verbatim: "Conjunto: como o fornecedor vende (caixa, fardo, engradado). Use 1 para itens vendidos por unidade."
 
 ## Roadmap

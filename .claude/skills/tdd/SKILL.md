@@ -162,29 +162,25 @@ No `delay` or `Thread.sleep`: virtual time from `runTest` and Turbine's `awaitIt
 ### Room in-memory DAO test (Robolectric)
 
 ```kotlin
-@RunWith(RobolectricTestRunner::class)
-class OutboxDaoTest {
+@RunWith(AndroidJUnit4::class)
+class OutboxWriteTest {
 
-    private lateinit var db: AppDatabase
-
-    @Before
-    fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-    }
+    private val clock = Clock.fixed(Instant.parse("2026-03-14T15:30:00Z"), ZoneOffset.UTC)
+    private val database = inMemoryDatabase() // LocalFixtures.kt
+    private val counts = CountRepository(database, OutboxWriter(database, clock), NetworkModule.json())
 
     @After
-    fun tearDown() = db.close()
+    fun closeDatabase() = database.close()
 
     @Test
-    fun `saving a count writes the count and its outbox entry together`() = runTest {
-        val count = aCount(id = UUID.fromString("0b6f6c1e-4a52-4a8e-9a0c-6d1f1f7c2a10"))
+    fun savingACountQueuesItInOneEntry() = runTest {
+        val count = aCount()
+        val items = listOf(anItem(count.id, quantity = 7))
 
-        db.countDao().saveWithOutbox(count)
+        counts.saveCount(count, items)
 
-        assertThat(db.countDao().all()).containsExactly(count)
-        assertThat(db.outboxDao().pending().map { it.entityId }).containsExactly(count.id)
+        assertThat(database.countDao().observeAll().first()).containsExactly(CountWithItems(count, items))
+        assertThat(database.outboxDao().pending().map { it.entityId }).containsExactly(count.id)
     }
 }
 ```
@@ -193,7 +189,7 @@ class OutboxDaoTest {
 
 Each schema version bump gets a test that migrates from the previous exported schema and checks the data survived. The exported schema JSON files are tracked and must never be edited.
 
-Pass the absolute database path to the helper, as `ProbeMigrationTest` does: the short name fails on Windows because of a bug in `androidx.sqlite` (see the LANDMINE in `docs/testing/README.md`).
+Pass the absolute database path to the helper, as `AppDatabaseSchemaTest` does: the short name fails on Windows because of a bug in `androidx.sqlite` (see the LANDMINE in `docs/testing/README.md`).
 
 ### Compose UI test on Robolectric
 

@@ -110,7 +110,7 @@ Run every command from `android/`. Two modules have tests:
 
 `./gradlew test` runs `:core:domain:test` and `:app:testDebugUnitTest` (AGP 9 creates unit tests for the debug build type only). It verifies the screenshots too: `gradle.properties` sets `roborazzi.test.verify=true`. The Claude Code Stop hook runs it when `android/` has uncommitted changes, and the CI `android` job runs it on every PR that changes `android/`.
 
-The examples that prove the Room and WorkManager wiring use a test-only database and worker (`app/src/test/java/app/beverageinventory/probe/`), because the app has neither yet. Replace them with tests of the real database and outbox worker when those arrive; keep the test shapes.
+The example that proves the WorkManager wiring uses a test-only worker (`app/src/test/java/app/beverageinventory/probe/`), because the app has none yet. Replace it with the tests of the real outbox worker (#59); keep the test shapes.
 
 ### Reports
 
@@ -144,18 +144,21 @@ Room exports the schema of every database to `app/schemas/<database class>/<vers
 
 1. Bump the database `version`, and add a `Migration` from the previous version (never `fallbackToDestructiveMigration`).
 2. Build, and commit the new `<version>.json`. Never edit a schema that is already in `main`.
-3. Add a `MigrationTestHelper` test that creates the old version, inserts rows, runs the migration with `runMigrationsAndValidate` and checks the rows (see `ProbeMigrationTest`).
+3. Add a `MigrationTestHelper` test that creates the old version, inserts rows, runs the migration with `runMigrationsAndValidate` and checks the rows, in `AppDatabaseSchemaTest`, which holds the setup.
 
 `MigrationTestHelper` reads the schemas from the assets of the debug variant (`app/build.gradle.kts`), so the migration tests run on Robolectric.
 
 LANDMINE: pass the absolute path (`context.getDatabasePath(name).absolutePath`) to `createDatabase` and `runMigrationsAndValidate`, not the short name. It works around a bug in `androidx.sqlite`: `SupportSQLiteDriver.open` compares names with `substringAfterLast('/')`, which never matches a Windows path, so the short name fails on Windows and passes in CI. Go back to the short name once `androidx.sqlite` fixes it (#77).
 
-LANDMINE: an entity changed without a version bump rewrites the schema of the current version. The migration test then fails, and CI fails on the uncommitted schema change. Committing the rewritten file to silence both would break the phones that have the old schema installed.
+LANDMINE: an entity changed without a version bump rewrites the schema of the current version. `AppDatabaseSchemaTest` then fails, because it holds the identity hash of the version, and CI fails on the uncommitted schema change. Committing the rewritten file and the new hash to silence both would break the phones that have the old schema installed.
+
+LANDMINE: when an entity and its schema JSON go back together to an earlier state (a branch switch, or `git restore` on both), the next build can overwrite the right JSON with the schema of the build before. Room does not export a schema that already matches the tracked file, and `copyRoomSchemas` then copies its old output. `AppDatabaseSchemaTest` fails with another identity hash. Delete `app/build/intermediates/room`, restore the JSON with git and build again.
 
 ### Conventions
 
 - `:core:domain` holds pure business rules. It never depends on Android: its build fails when a dependency in the `androidx`, `com.android` or `com.google.android` groups, or a module named `*-android` (such as `kotlinx-coroutines-android`), reaches its classpaths, and `android.*` does not compile there. Test it with plain JVM tests, which PIT mutates.
 - Mock only the edges with MockK (clock, network, platform services); never the domain or Room. Use an in-memory Room database instead of a mocked DAO.
+- To test the local database, open it with `inMemoryDatabase()` and build rows with the helpers in `LocalFixtures.kt` (`app.beverageinventory.data.local`). To make a write fail halfway, add a SQLite trigger that raises an error, as `OutboxWriteTest` does, instead of mocking a DAO.
 - Use `runTest` for coroutines and Turbine for `Flow` (`flow.test { awaitItem() }`).
 - Robolectric runs on the `targetSdk` (Android 17, API 37). `testOptions.unitTests.isIncludeAndroidResources` is on, so resources and assets resolve as on a device.
 - A Hilt test uses `@HiltAndroidTest` with `@Config(application = HiltTestApplication::class)`, and the `HiltAndroidRule` as the first rule (`order = 0`). To replace a binding, uninstall its module with `@UninstallModules` and give the test value with `@BindValue` (see `StartViewModelInjectionTest`). Other Robolectric tests run the real `BeverageInventoryApplication`, so the production graph.

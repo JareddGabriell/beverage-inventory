@@ -217,10 +217,12 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.okhttp)
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
 
-    // JVM unit tests (src/test), Robolectric included. Room and WorkManager
-    // are test-only until the first database and worker of the app exist;
-    // they then move to implementation and ksp.
+    // JVM unit tests (src/test), Robolectric included. WorkManager is
+    // test-only until the first worker of the app exists (#59); it then moves
+    // to implementation.
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
@@ -234,9 +236,7 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
-    testImplementation(libs.androidx.room.runtime)
     testImplementation(libs.androidx.room.testing)
-    kspTest(libs.androidx.room.compiler)
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)
     testImplementation(libs.okhttp.mockwebserver3)
