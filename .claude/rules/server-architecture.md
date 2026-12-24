@@ -14,7 +14,7 @@ Applies to everything under `server/`. Stack: Quarkus 4.0.x, Java 25, Gradle Kot
 - NEVER edit, rename or delete a migration once it is merged. Fix a mistake with a new migration. A Claude Code hook blocks edits to migrations that exist in `origin/main`. On a feature branch, a migration that is not merged yet can still be edited.
 - MUST make every migration safe to run on a database with real data. Backfill in the migration, and add `NOT NULL` only after the backfill.
 - MUST name every constraint and unique index (`<table>_<column>_check`, `_fk`, `_key`), so a violation names the rule it broke and a test can assert on it.
-- MUST give every new synced table a `change_seq bigint NOT NULL` column and the `set_change_seq()` trigger from V1, so its rows reach the pull.
+- MUST give every new synced table a `change_seq bigint NOT NULL` column, a `change_xid xid8 NOT NULL` column (V5) and the `set_change_seq()` trigger, which sets both, so its rows reach the pull. The pull reads only the tables its query names (`repository.SyncPullRepository`): add the new table there too.
 - LANDMINE: Quarkus 4 removed `quarkus.hibernate-orm.database.generation`. Use `schema-management.strategy`.
 - LANDMINE: the Hibernate ORM dialect in Quarkus 4 targets PostgreSQL 16 or later by default. Set `quarkus.datasource.db-version` if you ever have to run against an older server.
 

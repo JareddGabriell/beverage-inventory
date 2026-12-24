@@ -15,8 +15,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Every synced table has a change sequence number from one global sequence,
- * set by the database on insert and on update (#44). The pull cursor is built
- * on it (offline-sync.md: pull pages ordered by the server's change sequence).
+ * set by the database on insert and on update (#44), and the id of the
+ * transaction that wrote the row (#58). The pull orders changes by both
+ * (V5, offline-sync.md).
  */
 @QuarkusTest
 class ChangeSequenceIT {
@@ -28,6 +29,15 @@ class ChangeSequenceIT {
             "product", "SELECT change_seq FROM product WHERE id = ?",
             "stock_count", "SELECT change_seq FROM stock_count WHERE id = ?",
             "stock_count_item", "SELECT change_seq FROM stock_count_item WHERE id = ?");
+
+    /** Whether the row was written by the current transaction, which wrote every row of a test. */
+    private static final Map<String, String> WRITTEN_BY_THIS_TRANSACTION = Map.of(
+            "app_user", "SELECT count(*) FROM app_user WHERE id = ? AND change_xid = pg_current_xact_id()",
+            "supplier", "SELECT count(*) FROM supplier WHERE id = ? AND change_xid = pg_current_xact_id()",
+            "product", "SELECT count(*) FROM product WHERE id = ? AND change_xid = pg_current_xact_id()",
+            "stock_count", "SELECT count(*) FROM stock_count WHERE id = ? AND change_xid = pg_current_xact_id()",
+            "stock_count_item",
+            "SELECT count(*) FROM stock_count_item WHERE id = ? AND change_xid = pg_current_xact_id()");
 
     @Inject
     DataSource dataSource;
@@ -93,6 +103,31 @@ class ChangeSequenceIT {
 
         assertThat(rows.longValue("SELECT count(*) FROM supplier WHERE id = ? AND change_seq IS NOT NULL", supplier))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void everySyncedTableRecordsTheTransactionThatWroteTheRow() throws SQLException {
+        UUID user = rows.staff("ana");
+        UUID supplier = rows.supplier();
+        UUID product = rows.product(supplier);
+        UUID count = rows.stockCount(supplier, user, user);
+        UUID item = rows.stockCountItem(count, product, 3);
+
+        Map<String, UUID> written = Map.of("app_user", user, "supplier", supplier, "product", product,
+                "stock_count", count, "stock_count_item", item);
+        for (Map.Entry<String, UUID> row : written.entrySet()) {
+            assertThat(rows.longValue(WRITTEN_BY_THIS_TRANSACTION.get(row.getKey()), row.getValue()))
+                    .as(row.getKey()).isOne();
+        }
+    }
+
+    @Test
+    void theClientCannotChooseTheTransaction() throws SQLException {
+        UUID supplier = UUID.randomUUID();
+        rows.update("INSERT INTO supplier (id, name, updated_at, change_xid) VALUES (?, 'Distribuidora Teste', now(),"
+                + " '3'::xid8)", supplier);
+
+        assertThat(rows.longValue(WRITTEN_BY_THIS_TRANSACTION.get("supplier"), supplier)).isOne();
     }
 
     private long changeSeq(String table, UUID id) throws SQLException {
