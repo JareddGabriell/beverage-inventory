@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
+import app.beverageinventory.data.session.InMemoryStore
 import app.beverageinventory.data.session.PasswordResetConfirmRequest
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionFakes
@@ -25,7 +26,6 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -216,12 +216,5 @@ class ManagerAccountFlowTest {
 
     private fun click(text: String) {
         compose.onNodeWithText(text).performScrollTo().performClick()
-    }
-
-    private class InMemoryStore : DataStore<Session?> {
-        override val data = MutableStateFlow<Session?>(null)
-
-        override suspend fun updateData(transform: suspend (t: Session?) -> Session?): Session? =
-            transform(data.value).also { data.value = it }
     }
 }

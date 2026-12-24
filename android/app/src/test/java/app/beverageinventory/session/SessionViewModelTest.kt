@@ -1,5 +1,6 @@
 package app.beverageinventory.session
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionRepository
@@ -16,8 +17,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
 
 /** What the app root shows: the login, or the app with the stored session, offline included. */
+@RunWith(AndroidJUnit4::class)
 class SessionViewModelTest {
 
     @get:Rule
@@ -65,6 +68,20 @@ class SessionViewModelTest {
 
         SessionViewModel(repository(FakeAuthApi(), backgroundScope, expired)).uiState.test {
             assertThat(awaitItem()).isEqualTo(AppUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(AppUiState.SignedOut)
+        }
+    }
+
+    @Test
+    fun aRefusedRefreshBringsTheLoginBack() = runTest {
+        val api = FakeAuthApi { SessionFakes.tokenResponse() }
+        val repository = repository(api, backgroundScope)
+        repository.signIn("ana", SessionFakes.secret())
+        api.refreshed = { throw SessionFakes.httpError(401) }
+
+        SessionViewModel(repository).uiState.test {
+            assertThat(awaitItem()).isEqualTo(AppUiState.SignedIn(SessionFakes.NAME))
+            repository.refresh(repository.accessToken()!!)
             assertThat(awaitItem()).isEqualTo(AppUiState.SignedOut)
         }
     }

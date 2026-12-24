@@ -49,6 +49,31 @@ class AuthApiTest {
     }
 
     @Test
+    fun refreshPostsTheRefreshTokenAndDecodesTheNewOnes() = runTest {
+        val old = SessionFakes.secret()
+        val access = SessionFakes.secret()
+        val refresh = SessionFakes.secret()
+        server.enqueue(json(responseBody(access, refresh)))
+
+        val response = api().refresh(RefreshRequest(old))
+
+        assertThat(response).isEqualTo(
+            SessionFakes.tokenResponse(access = access, refresh = refresh, userId = USER_ID, role = "manager"),
+        )
+        assertPosted("/auth/refresh", """{"refreshToken":"$old"}""")
+    }
+
+    @Test
+    fun logoutPostsTheRefreshToken() = runTest {
+        val refresh = SessionFakes.secret()
+        server.enqueue(MockResponse.Builder().code(204).build())
+
+        assertThat(api().logout(RefreshRequest(refresh)).code()).isEqualTo(204)
+
+        assertPosted("/auth/logout", """{"refreshToken":"$refresh"}""")
+    }
+
+    @Test
     fun startingASignUpPostsTheAccountAsJson() = runTest {
         val password = SessionFakes.secret()
         server.enqueue(MockResponse.Builder().code(204).build())

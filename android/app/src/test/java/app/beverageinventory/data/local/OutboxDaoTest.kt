@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -60,6 +61,16 @@ class OutboxDaoTest {
             rejected.copy(status = OutboxStatus.REJECTED, rejectionReason = "forbidden"),
             waiting,
         )
+    }
+
+    @Test
+    fun onlyEntriesStillToBeSentAreCounted() = runTest {
+        assertThat(outbox.pendingCount()).isEqualTo(0)
+        repeat(3) { outbox.insert(anOutboxEntry()) }
+
+        outbox.reject(outbox.pending().first().id, "forbidden")
+
+        assertThat(outbox.pendingCount()).isEqualTo(2)
     }
 
     @Test

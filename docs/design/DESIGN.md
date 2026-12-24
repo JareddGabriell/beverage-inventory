@@ -302,6 +302,7 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | Main action | `Button` (`primary`) | `references/linear.md` |
 | Secondary action next to the main one | `OutlinedButton` | `references/linear.md` |
 | Go back or a low-emphasis action below a form | `TextButton` | `references/linear.md` |
+| Confirmation of an action with a consequence (signing out with items to send) | `AlertDialog` with two `AppTextButton`s, the action on the right and "Cancelar" on its left | M3 default |
 | Tonal highlight in the lighter brand green | `secondaryContainer` (#4BA48C) with `onSecondaryContainer` (#00261A) text; `FilledTonalButton` uses these roles by default | `references/restaurante.md`; decided above |
 
 ## Logo and name

@@ -19,6 +19,10 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox WHERE status = 'PENDING' ORDER BY id")
     suspend fun pending(): List<OutboxEntryEntity>
 
+    /** How many entries are still to be sent. */
+    @Query("SELECT COUNT(*) FROM outbox WHERE status = 'PENDING'")
+    suspend fun pendingCount(): Int
+
     /** Keeps an entry that the server refused, with its reason. It is not sent again. */
     @Query("UPDATE outbox SET status = 'REJECTED', rejection_reason = :reason WHERE id = :id")
     suspend fun reject(id: Long, reason: String)

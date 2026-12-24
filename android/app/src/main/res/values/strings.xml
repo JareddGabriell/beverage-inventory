@@ -45,6 +45,15 @@
     <string name="account_error_no_connection">Sem conexão. Confira a internet e tente de novo.</string>
     <string name="account_error_failed">Algo deu errado. Tente de novo.</string>
 
+    <!-- Sign-out (#56) -->
+    <string name="sign_out">Sair</string>
+    <string name="sign_out_pending_title">Sair com itens pendentes?</string>
+    <plurals name="sign_out_pending_message">
+        <item quantity="one">%d item ainda não foi enviado. Ele continua guardado neste aparelho e será enviado depois do próximo login.</item>
+        <item quantity="other">%d itens ainda não foram enviados. Eles continuam guardados neste aparelho e serão enviados depois do próximo login.</item>
+    </plurals>
+    <string name="cancel">Cancelar</string>
+
     <!-- Screens that later issues build (#55, #61) -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>
