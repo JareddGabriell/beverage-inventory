@@ -14,22 +14,12 @@ public final class InstallCode {
     /** Characters of a code, without the hyphens. */
     public static final int LENGTH = 20;
 
-    private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    private static final int GROUP = 4;
-
     private InstallCode() {
     }
 
     /** A new code, drawn from the generator: pass a {@link java.security.SecureRandom}. */
     public static String generate(RandomGenerator random) {
-        StringBuilder code = new StringBuilder(LENGTH + LENGTH / GROUP);
-        for (int i = 0; i < LENGTH; i++) {
-            if (i > 0 && i % GROUP == 0) {
-                code.append('-');
-            }
-            code.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
-        }
-        return code.toString();
+        return Base32Codes.generate(random, LENGTH);
     }
 
     /** The code as it is compared: upper case, without hyphens and whitespace. */

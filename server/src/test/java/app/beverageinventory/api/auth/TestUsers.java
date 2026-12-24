@@ -15,8 +15,8 @@ import javax.sql.DataSource;
  * Inserts users for the login tests and deletes them after each test. The
  * rows are committed, because the server reads them in its own transaction.
  * Deleting matters: the database allows one manager in the whole table. The
- * password resets and refresh token families of the users go first, because
- * they reference them.
+ * password resets, staff invites and refresh token families of the users go
+ * first, because they reference them.
  *
  * <p>Test data is invented (security.md). Passwords are random and passed as
  * parameters (testing.md); the stored hash is bcrypt, from the server's own
@@ -100,9 +100,11 @@ public final class TestUsers implements AutoCloseable {
                 PreparedStatement families = connection.prepareStatement(
                         "DELETE FROM refresh_token_family WHERE user_id = ?");
                 PreparedStatement resets = connection.prepareStatement("DELETE FROM password_reset WHERE user_id = ?");
+                PreparedStatement invites = connection.prepareStatement("DELETE FROM staff_invite WHERE staff_id = ?");
                 PreparedStatement users = connection.prepareStatement("DELETE FROM app_user WHERE id = ?")) {
             for (UUID id : created) {
                 deleteRowsOf(resets, id);
+                deleteRowsOf(invites, id);
                 deleteRowsOf(tokens, id);
                 deleteRowsOf(families, id);
                 deleteRowsOf(users, id);
