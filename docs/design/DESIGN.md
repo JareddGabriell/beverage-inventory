@@ -296,6 +296,8 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | Need in this app | Material 3 component | Source |
 |---|---|---|
 | Login: one centered column, a field per line, the main action below at the same width, no app bar | `Column` with `OutlinedTextField`, `OutlinedSecureTextField` for the password, and `AppButton` | `references/linear.md` (layout only) |
+| Sign-up and password reset: the login layout, one step per screen, with `TextButton`s below to go back | `FormColumn`, `FormTitle` and `FormError` (`ui/form`), shared with the login | `references/linear.md` (layout only) |
+| Code from an email: the address in `onSurface` inside `onSurfaceVariant` text, then one field with the digits centered in `titleLarge` | `OutlinedTextField` with the number keyboard | `references/linear.md` (layout only) |
 | Field with a hint inside | `OutlinedTextField` with `placeholder` in `onSurfaceVariant` | `references/linear.md`; color decided above |
 | Main action | `Button` (`primary`) | `references/linear.md` |
 | Secondary action next to the main one | `OutlinedButton` | `references/linear.md` |

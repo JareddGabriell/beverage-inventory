@@ -40,7 +40,7 @@ A passing run ends with every step `COMPLETED`. When a step fails, Maestro print
 
 ## Run the sign-in flow
 
-It needs the server in dev mode on the development machine (the debug build calls `http://10.0.2.2:8080/`, see `docs/dev-environment.md`) and a user to sign in as. On a fresh database, create the manager with the one-time sign-up: the install code is in the server log at startup, and the email code in Mailpit (`docs/dev-environment.md`, "Email in dev mode"). Then pass the credentials to Maestro, never in the flow file:
+It needs the server in dev mode on the development machine (the debug build calls `http://10.0.2.2:8080/`, see `docs/dev-environment.md`) and a user to sign in as. On a fresh database, create the manager in the app ("Criar conta de gerente"): the install code is in the server log at startup, and the email code in Mailpit (`docs/dev-environment.md`, "Email in dev mode"). Then pass the credentials to Maestro, never in the flow file:
 
 ```bash
 maestro test -e USERNAME=<username> -e PASSWORD=<password> maestro/sign-in.yaml

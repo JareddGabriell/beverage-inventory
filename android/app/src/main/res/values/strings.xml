@@ -6,6 +6,7 @@
     <string name="login_password">Senha</string>
     <string name="login_submit">Entrar</string>
     <string name="login_create_manager_account">Criar conta de gerente</string>
+    <string name="login_forgot_password">Esqueci minha senha</string>
     <string name="login_have_invite">Tenho um convite</string>
     <string name="login_error_wrong_credentials">Usuário ou senha incorretos.</string>
     <plurals name="login_error_locked_minutes">
@@ -16,7 +17,35 @@
     <string name="login_error_no_connection">Sem conexão. O primeiro acesso neste aparelho precisa de internet.</string>
     <string name="login_error_failed">Não foi possível entrar. Tente de novo.</string>
 
-    <!-- Screens that later issues build (#54, #55, #61) -->
+    <!-- Manager sign-up and password reset (#54) -->
+    <string name="account_name">Nome</string>
+    <string name="account_email">E-mail</string>
+    <string name="account_password_hint">De 8 a 128 caracteres.</string>
+    <string name="account_continue">Continuar</string>
+    <string name="account_code_title">Confira seu e-mail</string>
+    <string name="account_code">Código</string>
+    <string name="account_another_code">Pedir outro código</string>
+    <string name="account_back_to_login">Voltar ao login</string>
+    <string name="sign_up_install_code">Código de instalação</string>
+    <string name="sign_up_install_code_hint">Aparece no registro do servidor enquanto não há gerente.</string>
+    <string name="sign_up_code_sent">Enviamos um código de 6 dígitos para %1$s. Ele vale por 15 minutos.</string>
+    <string name="sign_up_confirm">Criar conta</string>
+    <string name="password_reset_title">Redefinir senha</string>
+    <string name="password_reset_intro">Só para a conta do gerente. Se você é da equipe, peça um novo convite ao gerente.</string>
+    <string name="password_reset_code_sent">Se %1$s for o e-mail do gerente, ele vai receber um código de 6 dígitos, que vale por 15 minutos.</string>
+    <string name="password_reset_new_password">Nova senha</string>
+    <string name="password_reset_confirm">Trocar senha e entrar</string>
+    <string name="account_error_wrong_install_code">Código de instalação incorreto.</string>
+    <string name="account_error_sign_up_closed">Já existe um gerente cadastrado. Volte ao login e entre com o usuário e a senha dele.</string>
+    <string name="account_error_invalid_data">Confira os dados: algum campo não é válido, como o e-mail.</string>
+    <string name="account_error_wrong_code">Código incorreto.</string>
+    <string name="account_error_expired_code">Este código venceu ou foi trocado por outro. Peça outro código.</string>
+    <string name="account_error_code_locked">Muitas tentativas com este código. Peça outro código.</string>
+    <string name="account_error_refused_reset_code">Código incorreto, vencido ou já usado. Peça outro código ou, se a senha já mudou, entre com ela no login.</string>
+    <string name="account_error_no_connection">Sem conexão. Confira a internet e tente de novo.</string>
+    <string name="account_error_failed">Algo deu errado. Tente de novo.</string>
+
+    <!-- Screens that later issues build (#55, #61) -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>
     <string name="start_greeting">Olá, %1$s</string>

@@ -46,6 +46,7 @@ class LoginScreenImeTest {
                         onUsernameChange = {},
                         onPasswordChange = {},
                         onSubmit = {},
+                        onForgotPassword = {},
                         onCreateManagerAccount = {},
                         onHaveInvite = {},
                         modifier = Modifier.padding(padding),

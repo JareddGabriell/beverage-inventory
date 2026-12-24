@@ -17,8 +17,7 @@ import app.beverageinventory.R
 import app.beverageinventory.ui.theme.AppTextButton
 
 /**
- * Stands in for a screen that a later issue builds: the manager sign-up
- * (#54) and the invite (#55).
+ * Stands in for a screen that a later issue builds: the invite (#55).
  */
 @Composable
 fun ComingSoonScreen(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {

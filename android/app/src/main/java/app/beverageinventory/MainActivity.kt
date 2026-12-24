@@ -17,11 +17,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.NavKey
+import app.beverageinventory.account.PasswordResetCodeRoute
+import app.beverageinventory.account.PasswordResetRoute
+import app.beverageinventory.account.SignUpCodeRoute
+import app.beverageinventory.account.SignUpRoute
 import app.beverageinventory.login.LoginRoute
 import app.beverageinventory.navigation.AppNavDisplay
 import app.beverageinventory.navigation.InviteKey
 import app.beverageinventory.navigation.LoginKey
+import app.beverageinventory.navigation.ManagerSignUpCodeKey
 import app.beverageinventory.navigation.ManagerSignUpKey
+import app.beverageinventory.navigation.PasswordResetCodeKey
+import app.beverageinventory.navigation.PasswordResetKey
 import app.beverageinventory.navigation.StartKey
 import app.beverageinventory.navigation.rememberSignedInBackStack
 import app.beverageinventory.navigation.rememberSignedOutBackStack
@@ -64,22 +72,45 @@ fun BeverageInventoryApp(state: AppUiState) {
 @Composable
 private fun SignedOutApp(modifier: Modifier) {
     val backStack = rememberSignedOutBackStack()
-    val back: () -> Unit = { backStack.removeLastOrNull() }
+    // LANDMINE: a leaving screen can still be tapped during its exit animation.
+    // Without the checks on the top of the stack, a double tap opens a screen
+    // twice, or pops the login too, and NavDisplay crashes on an empty stack.
+    fun openFromLogin(key: NavKey): () -> Unit = { if (backStack.lastOrNull() == LoginKey) backStack.add(key) }
+    fun leave(key: NavKey): () -> Unit = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() }
+    val backToLogin: () -> Unit = { while (backStack.size > 1) backStack.removeLastOrNull() }
     AppNavDisplay(
         backStack = backStack,
-        onBack = back,
+        onBack = { backStack.removeLastOrNull() },
         entryProvider = entryProvider {
             entry<LoginKey> {
                 LoginRoute(
-                    onCreateManagerAccount = { backStack.add(ManagerSignUpKey) },
-                    onHaveInvite = { backStack.add(InviteKey) },
+                    onForgotPassword = openFromLogin(PasswordResetKey),
+                    onCreateManagerAccount = openFromLogin(ManagerSignUpKey),
+                    onHaveInvite = openFromLogin(InviteKey),
                 )
             }
-            entry<ManagerSignUpKey> {
-                ComingSoonScreen(title = stringResource(R.string.login_create_manager_account), onBack = back)
+            entry<ManagerSignUpKey> { key ->
+                SignUpRoute(
+                    onCodeSent = { backStack.add(ManagerSignUpCodeKey(it.signUpId, it.email)) },
+                    onBack = leave(key),
+                )
             }
-            entry<InviteKey> {
-                ComingSoonScreen(title = stringResource(R.string.login_have_invite), onBack = back)
+            entry<ManagerSignUpCodeKey> { key ->
+                SignUpCodeRoute(
+                    signUpId = key.signUpId,
+                    email = key.email,
+                    onAnotherCode = leave(key),
+                    onBackToLogin = backToLogin,
+                )
+            }
+            entry<PasswordResetKey> { key ->
+                PasswordResetRoute(onCodeSent = { backStack.add(PasswordResetCodeKey(it)) }, onBack = leave(key))
+            }
+            entry<PasswordResetCodeKey> { key ->
+                PasswordResetCodeRoute(email = key.email, onAnotherCode = leave(key), onBackToLogin = backToLogin)
+            }
+            entry<InviteKey> { key ->
+                ComingSoonScreen(title = stringResource(R.string.login_have_invite), onBack = leave(key))
             }
         },
         modifier = modifier,

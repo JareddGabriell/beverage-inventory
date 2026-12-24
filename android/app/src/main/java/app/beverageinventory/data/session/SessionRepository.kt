@@ -14,6 +14,15 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import retrofit2.HttpException
 
+/** How long the server asks to wait (Retry-After, in seconds); null when it does not say. */
+internal fun HttpException.retryAfter(): Duration? =
+    response()?.headers()?.get("Retry-After")?.toLongOrNull()?.let(Duration::ofSeconds)
+
+/** The whole minutes to tell a person to wait: never less than the real wait. */
+fun Duration.roundedUpToMinutes(): Long = plusSeconds(SECONDS_PER_MINUTE - 1).toMinutes()
+
+private const val SECONDS_PER_MINUTE = 60L
+
 /** What a login attempt ended with. */
 sealed interface SignInResult {
     data object SignedIn : SignInResult
@@ -56,7 +65,7 @@ class SessionRepository @Inject constructor(
         } catch (e: HttpException) {
             return when (e.code()) {
                 HTTP_UNAUTHORIZED -> SignInResult.WrongCredentials
-                HTTP_TOO_MANY_REQUESTS -> SignInResult.Locked(retryAfter(e))
+                HTTP_TOO_MANY_REQUESTS -> SignInResult.Locked(e.retryAfter())
                 else -> SignInResult.Failed
             }
         } catch (_: IOException) {
@@ -69,11 +78,14 @@ class SessionRepository @Inject constructor(
             // HTML, for example) or an empty one.
             return SignInResult.Failed
         }
-        return if (save(response)) SignInResult.SignedIn else SignInResult.Failed
+        return if (store(response)) SignInResult.SignedIn else SignInResult.Failed
     }
 
-    /** False when the session could not be written: the disk, or the Keystore, failed. */
-    private suspend fun save(response: TokenResponse): Boolean {
+    /**
+     * Stores the session of a [response], which signs the user in. False when
+     * it could not be written: the disk, or the Keystore, failed.
+     */
+    suspend fun store(response: TokenResponse): Boolean {
         val now = clock.instant()
         try {
             store.updateData {
@@ -95,9 +107,6 @@ class SessionRepository @Inject constructor(
         }
         return true
     }
-
-    private fun retryAfter(e: HttpException): Duration? =
-        e.response()?.headers()?.get("Retry-After")?.toLongOrNull()?.let(Duration::ofSeconds)
 
     private companion object {
         const val HTTP_UNAUTHORIZED = 401

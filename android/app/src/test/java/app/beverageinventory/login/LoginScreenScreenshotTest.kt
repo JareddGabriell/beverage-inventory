@@ -41,6 +41,7 @@ class LoginScreenScreenshotTest {
                         onUsernameChange = {},
                         onPasswordChange = {},
                         onSubmit = {},
+                        onForgotPassword = {},
                         onCreateManagerAccount = {},
                         onHaveInvite = {},
                         modifier = Modifier.padding(padding),
