@@ -54,8 +54,38 @@
     </plurals>
     <string name="cancel">Cancelar</string>
 
-    <!-- Screens that later issues build (#55, #61) -->
+    <!-- Tabs (#61) -->
+    <string name="tab_suppliers">Fornecedores</string>
+    <string name="tab_count">Contar</string>
+    <string name="tab_orders">Pedidos</string>
+    <string name="tab_history">Histórico</string>
+
+    <!-- Sync indicator (#61) -->
+    <string name="sync_synced">Sincronizado</string>
+    <plurals name="sync_sending">
+        <item quantity="one">Enviando %d…</item>
+        <item quantity="other">Enviando %d…</item>
+    </plurals>
+    <plurals name="sync_offline">
+        <item quantity="one">Offline · %d na fila</item>
+        <item quantity="other">Offline · %d na fila</item>
+    </plurals>
+    <plurals name="sync_waiting">
+        <item quantity="one">%d na fila</item>
+        <item quantity="other">%d na fila</item>
+    </plurals>
+    <string name="sync_open_queue">Ver a fila deste aparelho</string>
+    <string name="device_queue_title">Fila deste aparelho</string>
+
+    <!-- Avatar panel and account (#61) -->
+    <string name="account_panel">Painel da conta</string>
+    <string name="account_title">Conta</string>
+    <string name="account_role_manager">Gerente</string>
+    <string name="account_role_staff">Equipe</string>
+    <string name="theme_title">Tema</string>
+    <string name="staff_title">Gerenciar equipe</string>
+
+    <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>
-    <string name="start_greeting">Olá, %1$s</string>
 </resources>

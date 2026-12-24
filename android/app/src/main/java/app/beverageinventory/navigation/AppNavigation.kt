@@ -5,7 +5,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -13,9 +15,37 @@ import kotlinx.serialization.Serializable
 
 // Keys are @Serializable so rememberNavBackStack can save them.
 
-/** The first screen once signed in. */
+/** The tab of the suppliers and their products, the first screen once signed in (#63). */
 @Serializable
-data object StartKey : NavKey
+data object SuppliersKey : NavKey
+
+/** The tab of the stock count (#65). */
+@Serializable
+data object CountKey : NavKey
+
+/** The tab of the suggested orders, for the manager only (#67). */
+@Serializable
+data object OrdersKey : NavKey
+
+/** The tab of the count history (#66). */
+@Serializable
+data object HistoryKey : NavKey
+
+/** What this device still has to send, opened from the sync indicator (#62). */
+@Serializable
+data object DeviceQueueKey : NavKey
+
+/** The account of the signed-in user, opened from the avatar panel. */
+@Serializable
+data object AccountKey : NavKey
+
+/** The theme setting, opened from the account (#69). */
+@Serializable
+data object ThemeKey : NavKey
+
+/** The staff management, opened from the manager's account (#68). */
+@Serializable
+data object StaffKey : NavKey
 
 /** The login, the first screen while signed out. */
 @Serializable
@@ -60,23 +90,16 @@ data object InviteKey : NavKey
 
 /**
  * The back stack while signed out, saved across configuration changes and
- * process death. Signing in replaces it with [rememberSignedInBackStack], so
+ * process death. Signing in replaces it with [rememberTabNavigation], so
  * back never leads from the app to the login.
  */
 @Composable
 fun rememberSignedOutBackStack(): NavBackStack<NavKey> = rememberNavBackStack(LoginKey)
 
-/** The back stack while signed in. */
-@Composable
-fun rememberSignedInBackStack(): NavBackStack<NavKey> = rememberNavBackStack(StartKey)
-
 /**
  * Shows the top of [backStack]. Each entry gets its own saveable state and its
  * own ViewModelStore, so a ViewModel (hiltViewModel() included) is created
  * when its entry is pushed and cleared when it is popped.
- *
- * LANDMINE: the saveable state decorator must come first in entryDecorators,
- * as the Navigation 3 guide requires.
  */
 @Composable
 fun AppNavDisplay(
@@ -85,14 +108,28 @@ fun AppNavDisplay(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
     modifier: Modifier = Modifier,
 ) {
-    NavDisplay(
-        backStack = backStack,
-        modifier = modifier,
+    AppNavDisplay(
+        entries = rememberDecoratedNavEntries(backStack, entryDecorators(), entryProvider),
         onBack = onBack,
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
-        entryProvider = entryProvider,
+        modifier = modifier,
     )
 }
+
+/** Shows the last of [entries], which already carry the [entryDecorators]. */
+@Composable
+fun AppNavDisplay(entries: List<NavEntry<NavKey>>, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    NavDisplay(entries = entries, modifier = modifier, onBack = onBack)
+}
+
+/**
+ * What gives each entry its own saveable state and ViewModelStore. One call
+ * for each list of entries.
+ *
+ * LANDMINE: the saveable state decorator must come first, as the Navigation 3
+ * guide requires.
+ */
+@Composable
+internal fun entryDecorators(): List<NavEntryDecorator<NavKey>> = listOf(
+    rememberSaveableStateHolderNavEntryDecorator(),
+    rememberViewModelStoreNavEntryDecorator(),
+)

@@ -7,6 +7,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +51,14 @@ class MainActivityEdgeToEdgeTest {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             assertThat(controller.isAppearanceLightStatusBars).isTrue()
             assertThat(controller.isAppearanceLightNavigationBars).isTrue()
+        }
+    }
+
+    /** The tab bar draws behind the navigation bar, so the system must not put its own scrim over it (#61). */
+    @Test
+    fun leavesTheNavigationBarWithoutAScrim() {
+        onMainActivityWindow { window ->
+            assertThat(window.isNavigationBarContrastEnforced).isFalse()
         }
     }
 

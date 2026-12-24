@@ -1,23 +1,24 @@
 package app.beverageinventory
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import app.beverageinventory.account.PasswordResetCodeRoute
@@ -32,15 +33,11 @@ import app.beverageinventory.navigation.ManagerSignUpCodeKey
 import app.beverageinventory.navigation.ManagerSignUpKey
 import app.beverageinventory.navigation.PasswordResetCodeKey
 import app.beverageinventory.navigation.PasswordResetKey
-import app.beverageinventory.navigation.StartKey
-import app.beverageinventory.navigation.rememberSignedInBackStack
 import app.beverageinventory.navigation.rememberSignedOutBackStack
 import app.beverageinventory.placeholder.ComingSoonScreen
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SessionViewModel
-import app.beverageinventory.session.SignOutDialog
-import app.beverageinventory.session.SignOutViewModel
-import app.beverageinventory.ui.theme.AppTextButton
+import app.beverageinventory.shell.SignedInRoute
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -49,6 +46,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The tab bar draws behind the navigation bar; enableEdgeToEdge() would
+        // put a translucent scrim of the system over it (edge-to-edge skill).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         setContent {
             BeverageInventoryTheme {
                 val sessionViewModel: SessionViewModel = hiltViewModel()
@@ -62,15 +62,22 @@ class MainActivity : ComponentActivity() {
 /** The root of the UI, inside the theme the caller applies: the login while signed out, the app once signed in. */
 @Composable
 fun BeverageInventoryApp(state: AppUiState) {
+    if (state is AppUiState.SignedIn) {
+        // On a shared phone, nothing of one user may reach the next. The key
+        // keeps the screens that Android saved for one from being restored for
+        // another, and the owner clears the ViewModels when the session ends.
+        key(state.userId) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+                SignedInRoute(state)
+            }
+        }
+        return
+    }
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
         // The Scaffold pads for the system bars; consuming them lets a screen
         // add the IME insets without counting the navigation bar twice.
         val modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
-        when (state) {
-            AppUiState.Loading -> Unit
-            AppUiState.SignedOut -> SignedOutApp(modifier)
-            is AppUiState.SignedIn -> SignedInApp(state.name, modifier)
-        }
+        if (state == AppUiState.SignedOut) SignedOutApp(modifier)
     }
 }
 
@@ -120,44 +127,4 @@ private fun SignedOutApp(modifier: Modifier) {
         },
         modifier = modifier,
     )
-}
-
-@Composable
-private fun SignedInApp(name: String, modifier: Modifier) {
-    val backStack = rememberSignedInBackStack()
-    AppNavDisplay(
-        backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
-        entryProvider = entryProvider {
-            entry<StartKey> { StartRoute(name = name) }
-        },
-        modifier = modifier,
-    )
-}
-
-/** The start screen with the sign-out, whose warning shows over it. */
-@Composable
-private fun StartRoute(name: String, viewModel: SignOutViewModel = hiltViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    StartScreen(name = name, onSignOut = viewModel::onSignOut)
-    state.pendingToConfirm?.let {
-        SignOutDialog(pending = it, onConfirm = viewModel::onConfirm, onDismiss = viewModel::onDismiss)
-    }
-}
-
-/** The first screen once signed in. A placeholder until the tabs and the account panel replace it (#61). */
-@Composable
-fun StartScreen(name: String, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.padding(16.dp)) {
-        Text(text = stringResource(R.string.start_greeting, name))
-        AppTextButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun StartScreenPreview() {
-    BeverageInventoryTheme {
-        StartScreen(name = "Ana", onSignOut = {})
-    }
 }

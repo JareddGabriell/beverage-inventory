@@ -34,16 +34,8 @@ class AppNavigationTest {
     }
 
     @Test
-    fun signedInTheBackStackStartsOnTheStartScreen() {
-        lateinit var backStack: NavBackStack<NavKey>
-        compose.setContent { backStack = rememberSignedInBackStack() }
-
-        compose.runOnIdle { assertThat(backStack.toList()).containsExactly(StartKey) }
-    }
-
-    @Test
     fun eachEntryGetsItsOwnViewModelClearedWhenTheEntryIsPopped() {
-        val backStack = mutableStateListOf<NavKey>(StartKey)
+        val backStack = mutableStateListOf<NavKey>(LoginKey)
         val viewModels = mutableMapOf<NavKey, ProbeViewModel>()
         compose.setContent {
             AppNavDisplay(
@@ -57,7 +49,7 @@ class AppNavigationTest {
         compose.runOnIdle { backStack.removeAt(backStack.lastIndex) }
 
         compose.runOnIdle {
-            val start = viewModels.getValue(StartKey)
+            val start = viewModels.getValue(LoginKey)
             val other = viewModels.getValue(OtherKey)
             assertThat(other).isNotSameInstanceAs(start)
             assertThat(other.cleared).isTrue()

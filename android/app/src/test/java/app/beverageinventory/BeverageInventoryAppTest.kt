@@ -5,8 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -14,6 +17,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
+import assertk.assertThat
+import assertk.assertions.isFalse
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -46,19 +51,48 @@ class BeverageInventoryAppTest {
     }
 
     @Test
-    fun signedInShowsTheAppWithTheName() {
-        show(AppUiState.SignedIn(SessionFakes.NAME))
+    fun signedInShowsTheTabs() {
+        show(signedIn)
 
-        compose.onNodeWithText("Olá, ${SessionFakes.NAME}").assertIsDisplayed()
+        compose.onNodeWithText("Fornecedores").assertIsDisplayed()
         compose.onNodeWithText("Entrar").assertDoesNotExist()
     }
+
+    @Test
+    fun signedInShowsTheStateOfTheSync() {
+        show(signedIn)
+
+        // Room answers on its own thread.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("Sincronizado").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun systemBackClosesTheScreenThenReturnsToTheFirstTabThenLeavesTheApp() {
+        show(signedIn)
+        compose.onNodeWithText("Histórico").performClick()
+        compose.onNodeWithContentDescription("Painel da conta").performClick()
+        compose.onNodeWithText("Conta").performClick()
+        compose.onNodeWithText("Tema").assertIsDisplayed()
+
+        systemBack()
+        compose.onNodeWithText("Histórico").assertIsSelected()
+        systemBack()
+        compose.onNodeWithText("Fornecedores").assertIsSelected()
+
+        // Nothing in the app takes the next one, so the system closes the activity.
+        compose.runOnIdle { assertThat(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()).isFalse() }
+    }
+
+    private fun systemBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     @Test
     fun whileTheSessionIsReadNeitherShows() {
         show(AppUiState.Loading)
 
         compose.onNodeWithText("Entrar").assertDoesNotExist()
-        compose.onNodeWithText("Olá", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Fornecedores").assertDoesNotExist()
     }
 
     @Test
@@ -89,12 +123,14 @@ class BeverageInventoryAppTest {
         compose.activity.setContent { BeverageInventoryTheme(darkTheme = false) { BeverageInventoryApp(state) } }
         compose.onNodeWithText("Usuário").performTextInput("ana")
 
-        compose.runOnIdle { state = AppUiState.SignedIn(SessionFakes.NAME) }
-        compose.onNodeWithText("Olá, ${SessionFakes.NAME}").assertIsDisplayed()
+        compose.runOnIdle { state = signedIn }
+        compose.onNodeWithText("Fornecedores").assertIsDisplayed()
         compose.runOnIdle { state = AppUiState.SignedOut }
 
         compose.onNodeWithText("ana").assertDoesNotExist()
     }
+
+    private val signedIn = AppUiState.SignedIn("1c1f8a52-3f0e-4a51-9d3b-0b6f6f1f2a10", SessionFakes.NAME, isManager = false)
 
     private fun show(state: AppUiState) {
         compose.activity.setContent {

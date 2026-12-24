@@ -99,7 +99,8 @@ class SyncStateRepositoryTest {
         phone.resultOf = { it.answered("invalid", "UNKNOWN_PRODUCT") }
 
         states.test {
-            assertThat(awaitItem()).isEqualTo(SyncState.Offline(queued = 1))
+            // The product waits already, and nothing tells yet that the count will.
+            assertThat(awaitItem()).isEqualTo(SyncState.Offline(queued = 2))
 
             phone.sender.send()
 

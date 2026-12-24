@@ -36,7 +36,7 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
     - **Retries:** 10 seconds after a failure, then twice as long each time. The first one has to come well within the 60 seconds in which the server takes a used refresh token again, so a refresh waits 10 seconds for its answer, not the 30 of the other calls. After 6 retries the queue waits for the next periodic sync, instead of waits that grow up to 5 hours.
     - **Catalog edits on a shared phone:** the manager's edits wait in the queue while staff is signed in, instead of being sent and rejected, and go once the manager signs in on that phone. A catalog edit made by anyone but the signed-in user counts as the manager's, because the app offers those edits to the manager only; the outbox keeps the author's id, not the role.
     - A count refused as `UNKNOWN_SUPPLIER`, `UNKNOWN_PRODUCT` or `PRODUCT_OF_ANOTHER_SUPPLIER` stays pending, not rejected, while an edit of its supplier or of one of its products waits for the manager on the same phone.
-    - **State for the indicator** (`SyncStateRepository`): synced, sending N, or offline with N queued. Edits that wait for the manager, and the counts that need them, do not count as queued for staff; the synced state says how many there are.
+    - **State for the indicator** (`SyncStateRepository`): synced, sending N, or offline with N queued. Edits that wait for the manager, and the counts that need them, are part of N while offline. When they are all that is left for staff, the state is synced and says how many there are.
     - LANDMINE: the network constraint asks for validated internet access. If the server ends up on the restaurant's LAN (#71), the queue would wait whenever the internet is down, even with the server in reach.
   - Deletions are soft deletes (`deleted_at`).
   - Counts are append-only and are never overwritten.
@@ -67,8 +67,10 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 
 ### Navigation
 - **Tabs:** Fornecedores, Contar, Pedidos (manager only) and Histórico.
-- **Sync indicator** at the top: "Sincronizado", "Enviando 3…", "Offline · 2 na fila". It opens the device queue screen, which also lists the items the server rejected.
+- **Sync indicator** at the top: "Sincronizado", "Enviando 3…", "Offline · 2 na fila", or "2 na fila" when all that is left waits for the manager. It opens the device queue screen, which also lists the items the server rejected.
 - **Avatar panel:** Conta and Sair. Conta holds the theme setting and, for the manager only, staff management.
+- A screen opened over a tab, such as Conta or the device queue, hides the tabs. Back returns to the tab, then to the first tab, then leaves the app. Each tab keeps its state while another one shows (decided in #61, 2026-12-24).
+- What waits for the manager is pending, so the indicator counts it and does not say "Sincronizado". It does not say "Offline" for it alone, because the phone may have a connection. What the server rejected does not change the indicator: it shows on the device queue screen (#62) (decided in #61, 2026-12-24).
 
 ### Shared devices
 - Each outbox entry keeps its author.

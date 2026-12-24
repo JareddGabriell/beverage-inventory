@@ -1,0 +1,174 @@
+package app.beverageinventory.shell
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import app.beverageinventory.R
+import app.beverageinventory.navigation.AccountKey
+import app.beverageinventory.navigation.AppNavDisplay
+import app.beverageinventory.navigation.DeviceQueueKey
+import app.beverageinventory.navigation.StaffKey
+import app.beverageinventory.navigation.ThemeKey
+import app.beverageinventory.navigation.rememberTabNavigation
+import app.beverageinventory.placeholder.ComingSoon
+import app.beverageinventory.session.AppUiState
+import app.beverageinventory.session.SignOutDialog
+import app.beverageinventory.session.SignOutViewModel
+
+/** The app of the signed-in [user], with the warning of the sign-out over it. */
+@Composable
+fun SignedInRoute(
+    user: AppUiState.SignedIn,
+    sync: SyncIndicatorViewModel = hiltViewModel(),
+    signOut: SignOutViewModel = hiltViewModel(),
+) {
+    val syncState by sync.uiState.collectAsStateWithLifecycle()
+    val signOutState by signOut.uiState.collectAsStateWithLifecycle()
+    SignedInApp(name = user.name, isManager = user.isManager, sync = syncState, onSignOut = signOut::onSignOut)
+    signOutState.pendingToConfirm?.let {
+        SignOutDialog(pending = it, onConfirm = signOut::onConfirm, onDismiss = signOut::onDismiss)
+    }
+}
+
+/**
+ * The app once signed in: the tabs of the role, under the bar with the sync
+ * indicator and the avatar, and the screens opened over them under a bar with their title.
+ */
+@Composable
+fun SignedInApp(name: String, isManager: Boolean, sync: SyncIndicatorUiState, onSignOut: () -> Unit) {
+    val tabs = AppTab.of(isManager)
+    val navigation = rememberTabNavigation(tabs.map { it.key })
+    val openedTitle = openedTitle(navigation.current)
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            if (openedTitle == null) {
+                TabTopBar(
+                    name = name,
+                    sync = sync,
+                    onQueue = { navigation.open(DeviceQueueKey) },
+                    onAccount = { navigation.open(AccountKey) },
+                    onSignOut = onSignOut,
+                )
+            } else {
+                OpenedTopBar(openedTitle, onBack = navigation::close)
+            }
+        },
+        bottomBar = {
+            if (openedTitle == null) TabBar(tabs, selected = navigation.tab, onSelect = navigation::select)
+        },
+    ) { innerPadding ->
+        AppNavDisplay(
+            entries = navigation.entries(
+                entryProvider {
+                    tabs.forEach { tab -> entry(tab.key) { ComingSoon() } }
+                    entry<DeviceQueueKey> { ComingSoon() }
+                    entry<AccountKey> {
+                        AccountScreen(
+                            name = name,
+                            isManager = isManager,
+                            onTheme = { navigation.open(ThemeKey) },
+                            onStaff = { navigation.open(StaffKey) },
+                        )
+                    }
+                    entry<ThemeKey> { ComingSoon() }
+                    entry<StaffKey> { ComingSoon() }
+                },
+            ),
+            onBack = navigation::back,
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+        )
+    }
+}
+
+/** The title of a screen opened over the tabs, or null for a tab. */
+@StringRes
+private fun openedTitle(key: NavKey): Int? = when (key) {
+    DeviceQueueKey -> R.string.device_queue_title
+    AccountKey -> R.string.account_title
+    ThemeKey -> R.string.theme_title
+    StaffKey -> R.string.staff_title
+    else -> null
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TabTopBar(
+    name: String,
+    sync: SyncIndicatorUiState,
+    onQueue: () -> Unit,
+    onAccount: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    TopAppBar(
+        // The tab bar already names the screen, so the indicator gets the room of the title.
+        title = { SyncIndicator(sync, onClick = onQueue) },
+        actions = { AccountPanel(name, onAccount, onSignOut) },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OpenedTopBar(@StringRes title: Int, onBack: () -> Unit) {
+    TopAppBar(
+        title = { Text(stringResource(title)) },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+            }
+        },
+    )
+}
+
+@Composable
+private fun TabBar(tabs: List<AppTab>, selected: NavKey, onSelect: (NavKey) -> Unit) {
+    NavigationBar {
+        tabs.forEach { tab ->
+            NavigationBarItem(
+                selected = tab.key == selected,
+                onClick = { onSelect(tab.key) },
+                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                label = { TabLabel(stringResource(tab.label)) },
+            )
+        }
+    }
+}
+
+/**
+ * Montserrat is wide: on a phone of 360dp, "Fornecedores" does not fit in a
+ * quarter of the width. It shrinks a little instead of being cut; the other
+ * labels keep their size. On 320dp with large text it is still cut: any
+ * smaller would undo the size the user chose, and the icon and the screen
+ * reader still tell the tab.
+ */
+@Composable
+private fun TabLabel(text: String) {
+    Text(
+        text = text,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
+    )
+}
