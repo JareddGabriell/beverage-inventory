@@ -2,8 +2,14 @@
 <!--
    Auto Backup up to API 30. The encrypted session (SessionModule) stays out:
    its Keystore key never leaves the device, and tokens must not reach a
-   backup (security.md). BackupRulesTest checks this file.
+   backup (security.md). The local database (DatabaseModule) stays out with
+   the files SQLite keeps next to it: it holds personal data (#45).
+   BackupRulesTest checks this file.
 -->
 <full-backup-content>
     <exclude domain="file" path="datastore/session.pb" />
+    <exclude domain="database" path="beverage-inventory.db" />
+    <exclude domain="database" path="beverage-inventory.db-journal" />
+    <exclude domain="database" path="beverage-inventory.db-shm" />
+    <exclude domain="database" path="beverage-inventory.db-wal" />
 </full-backup-content>

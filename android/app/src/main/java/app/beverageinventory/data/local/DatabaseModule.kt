@@ -16,6 +16,8 @@ object DatabaseModule {
 
     const val DATABASE_NAME = "beverage-inventory.db"
 
+    // LANDMINE: the backup rules (res/xml) exclude this file by name, because it
+    // holds personal data. BackupRulesTest fails if only one of them changes.
     // LANDMINE: never add fallbackToDestructiveMigration here. It would erase
     // the counts that were not sent yet (android-architecture.md).
     @Provides
