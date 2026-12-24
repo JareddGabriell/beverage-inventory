@@ -109,6 +109,11 @@ final class SchemaRows implements AutoCloseable {
                 PLACEHOLDER_HASH, startedAt, expiresAt, attempts);
     }
 
+    void passwordReset(UUID user, Instant startedAt, Instant expiresAt, int attempts) throws SQLException {
+        update("INSERT INTO password_reset (user_id, code_hash, started_at, expires_at, attempts)"
+                + " VALUES (?, ?, ?, ?, ?)", user, PLACEHOLDER_HASH, startedAt, expiresAt, attempts);
+    }
+
     int update(String sql, Object... parameters) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, parameters);
