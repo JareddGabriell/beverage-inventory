@@ -94,6 +94,7 @@ class LoginScreenAccessibilityTest {
                 onUsernameChange = {},
                 onPasswordChange = {},
                 onSubmit = {},
+                onForgotPassword = {},
                 onCreateManagerAccount = {},
                 onHaveInvite = {},
             )

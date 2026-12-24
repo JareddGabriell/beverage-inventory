@@ -66,8 +66,8 @@ class BeverageInventoryAppTest {
         show(AppUiState.SignedOut)
 
         compose.onNodeWithText("Criar conta de gerente").performScrollTo().performClick()
-        compose.onNodeWithText("Em breve.").assertIsDisplayed()
-        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithText("Código de instalação").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Voltar").performScrollTo().performClick()
 
         compose.onNodeWithText("Entrar").performScrollTo().assertIsDisplayed()
     }

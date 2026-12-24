@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.beverageinventory.data.session.SessionRepository
 import app.beverageinventory.data.session.SignInResult
+import app.beverageinventory.data.session.roundedUpToMinutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,9 +69,7 @@ class LoginViewModel @Inject constructor(private val sessions: SessionRepository
 private fun SignInResult.toError(): LoginError? = when (this) {
     SignInResult.SignedIn -> null
     SignInResult.WrongCredentials -> LoginError.WrongCredentials
-    is SignInResult.Locked -> LoginError.Locked(retryAfter?.let { (it.seconds + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE })
+    is SignInResult.Locked -> LoginError.Locked(retryAfter?.roundedUpToMinutes())
     SignInResult.NoConnection -> LoginError.NoConnection
     SignInResult.Failed -> LoginError.Failed
 }
-
-private const val SECONDS_PER_MINUTE = 60L

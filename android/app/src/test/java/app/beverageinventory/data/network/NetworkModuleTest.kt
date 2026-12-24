@@ -88,4 +88,13 @@ class NetworkModuleTest {
 
     @Serializable
     private data class Probe(val status: String)
+
+    /** The sign-up start answers only after the server has sent the email, which can take a while. */
+    @Test
+    fun aSlowAnswerIsNotTakenForALostConnection() {
+        val client = NetworkModule.okHttpClient()
+
+        assertThat(client.readTimeoutMillis).isEqualTo(30_000)
+        assertThat(client.connectTimeoutMillis).isEqualTo(10_000)
+    }
 }

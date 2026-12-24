@@ -5,6 +5,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import java.time.Duration
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,9 +26,14 @@ object NetworkModule {
     @Singleton
     fun json(): Json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * The sign-up start answers only after the server has sent the email, so
+     * an answer may take longer than OkHttp's 10 seconds. Connecting keeps
+     * that default: without a connection, the user still knows quickly.
+     */
     @Provides
     @Singleton
-    fun okHttpClient(): OkHttpClient = OkHttpClient()
+    fun okHttpClient(): OkHttpClient = OkHttpClient.Builder().readTimeout(Duration.ofSeconds(30)).build()
 
     @Provides
     @Singleton

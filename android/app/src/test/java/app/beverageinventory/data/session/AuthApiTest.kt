@@ -48,6 +48,68 @@ class AuthApiTest {
         )
     }
 
+    @Test
+    fun startingASignUpPostsTheAccountAsJson() = runTest {
+        val password = SessionFakes.secret()
+        server.enqueue(MockResponse.Builder().code(204).build())
+
+        val response = api().startSignUp(
+            SignUpStartRequest(USER_ID, "ABCD-EFGH", SessionFakes.NAME, "ana@example.com", "ana", password),
+        )
+
+        assertThat(response.code()).isEqualTo(204)
+        assertPosted(
+            "/auth/sign-up",
+            """{"id":"$USER_ID","installCode":"ABCD-EFGH","name":"${SessionFakes.NAME}",""" +
+                """"email":"ana@example.com","username":"ana","password":"$password"}""",
+        )
+    }
+
+    @Test
+    fun confirmingASignUpPostsTheCodeAndDecodesTheSession() = runTest {
+        val access = SessionFakes.secret()
+        val refresh = SessionFakes.secret()
+        server.enqueue(json(responseBody(access, refresh)))
+
+        val response = api().confirmSignUp(SignUpConfirmRequest(USER_ID, "012345"))
+
+        assertThat(response).isEqualTo(
+            SessionFakes.tokenResponse(access = access, refresh = refresh, userId = USER_ID, role = "manager"),
+        )
+        assertPosted("/auth/sign-up/confirm", """{"id":"$USER_ID","code":"012345"}""")
+    }
+
+    @Test
+    fun startingAPasswordResetPostsTheEmail() = runTest {
+        server.enqueue(MockResponse.Builder().code(204).build())
+
+        val response = api().startPasswordReset(PasswordResetStartRequest("ana@example.com"))
+
+        assertThat(response.code()).isEqualTo(204)
+        assertPosted("/auth/password-reset", """{"email":"ana@example.com"}""")
+    }
+
+    @Test
+    fun confirmingAPasswordResetPostsTheCodeAndTheNewPassword() = runTest {
+        val password = SessionFakes.secret()
+        server.enqueue(json(responseBody(SessionFakes.secret(), SessionFakes.secret())))
+
+        val response = api().confirmPasswordReset(PasswordResetConfirmRequest("ana@example.com", "012345", password))
+
+        assertThat(response.user.id).isEqualTo(USER_ID)
+        assertPosted(
+            "/auth/password-reset/confirm",
+            """{"email":"ana@example.com","code":"012345","newPassword":"$password"}""",
+        )
+    }
+
+    private fun assertPosted(path: String, body: String) {
+        val request = server.takeRequest()
+        assertThat(request.method).isEqualTo("POST")
+        assertThat(request.url.encodedPath).isEqualTo(path)
+        assertThat(request.body?.utf8()).isEqualTo(body)
+    }
+
     private fun api(): AuthApi = SessionModule.authApi(
         NetworkModule.retrofit(OkHttpClient(), NetworkModule.json()).newBuilder().baseUrl(server.url("/")).build(),
     )

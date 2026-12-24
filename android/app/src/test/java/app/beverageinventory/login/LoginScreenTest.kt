@@ -37,7 +37,7 @@ class LoginScreenTest {
     fun showsTheFieldsTheMainActionAndBothEntries() {
         show(LoginUiState())
 
-        listOf("Estoque Pantanal", "Usuário", "Senha", "Entrar", "Criar conta de gerente", "Tenho um convite")
+        listOf("Estoque Pantanal", "Usuário", "Senha", "Entrar", "Esqueci minha senha", "Criar conta de gerente", "Tenho um convite")
             .forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
     }
 
@@ -53,6 +53,7 @@ class LoginScreenTest {
                     onUsernameChange = { events += "username:$it"; state = state.copy(username = it) },
                     onPasswordChange = { events += "password:$it"; state = state.copy(password = it) },
                     onSubmit = {},
+                    onForgotPassword = {},
                     onCreateManagerAccount = {},
                     onHaveInvite = {},
                 )
@@ -120,13 +121,14 @@ class LoginScreenTest {
     }
 
     @Test
-    fun theEntriesOpenTheSignUpAndTheInvite() {
+    fun theEntriesOpenTheResetTheSignUpAndTheInvite() {
         show(LoginUiState())
 
+        compose.onNodeWithText("Esqueci minha senha").performScrollTo().performClick()
         compose.onNodeWithText("Criar conta de gerente").performScrollTo().performClick()
         compose.onNodeWithText("Tenho um convite").performScrollTo().performClick()
 
-        assertThat(events).containsExactly("createManagerAccount", "haveInvite")
+        assertThat(events).containsExactly("forgotPassword", "createManagerAccount", "haveInvite")
     }
 
     @Test
@@ -178,6 +180,7 @@ class LoginScreenTest {
         onUsernameChange = { events += "username:$it" },
         onPasswordChange = { events += "password:$it" },
         onSubmit = { events += "submit" },
+        onForgotPassword = { events += "forgotPassword" },
         onCreateManagerAccount = { events += "createManagerAccount" },
         onHaveInvite = { events += "haveInvite" },
     )

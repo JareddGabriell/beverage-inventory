@@ -57,6 +57,15 @@ object SessionFakes {
         role = "staff",
     )
 
+    /** The answer to a start that sent its code. */
+    fun noContent(): Response<Unit> = Response.success(204, Unit)
+
+    /** The refusal of a start: Retrofit returns it, because the call returns a Response. */
+    fun refusal(code: Int, retryAfter: String? = null): Response<Unit> {
+        val refused = httpError(code, retryAfter).response()!!
+        return Response.error("{}".toResponseBody(), refused.raw())
+    }
+
     /** The error Retrofit throws for an HTTP status that is not 2xx. */
     fun httpError(code: Int, retryAfter: String? = null): HttpException {
         val raw = okhttp3.Response.Builder()
@@ -111,5 +120,36 @@ class FakeAuthApi(var answer: suspend (LoginRequest) -> TokenResponse = { throw 
     override suspend fun login(request: LoginRequest): TokenResponse {
         requests += request
         return answer(request)
+    }
+
+    val signUpStarts = mutableListOf<SignUpStartRequest>()
+    val signUpConfirms = mutableListOf<SignUpConfirmRequest>()
+    val resetStarts = mutableListOf<PasswordResetStartRequest>()
+    val resetConfirms = mutableListOf<PasswordResetConfirmRequest>()
+
+    /** Answers the start of a sign-up or of a password reset. */
+    var start: suspend () -> Response<Unit> = { throw IOException("offline") }
+
+    /** Answers the confirmation of a sign-up or of a password reset. */
+    var confirm: suspend () -> TokenResponse = { throw IOException("offline") }
+
+    override suspend fun startSignUp(request: SignUpStartRequest): Response<Unit> {
+        signUpStarts += request
+        return start()
+    }
+
+    override suspend fun confirmSignUp(request: SignUpConfirmRequest): TokenResponse {
+        signUpConfirms += request
+        return confirm()
+    }
+
+    override suspend fun startPasswordReset(request: PasswordResetStartRequest): Response<Unit> {
+        resetStarts += request
+        return start()
+    }
+
+    override suspend fun confirmPasswordReset(request: PasswordResetConfirmRequest): TokenResponse {
+        resetConfirms += request
+        return confirm()
     }
 }

@@ -21,9 +21,38 @@ data object StartKey : NavKey
 @Serializable
 data object LoginKey : NavKey
 
-/** The manager sign-up, reached from the login (#54). */
+/** The manager sign-up, reached from the login. */
 @Serializable
 data object ManagerSignUpKey : NavKey
+
+/**
+ * The email code of the sign-up [signUpId]. The key holds what the code
+ * needs, so the screen still works if Android ends the process while the
+ * manager reads the email.
+ */
+@Serializable
+data class ManagerSignUpCodeKey(val signUpId: String, val email: String) : NavKey {
+    /** Leaves the email out, so a log line cannot carry it (security.md). */
+    override fun toString(): String = "ManagerSignUpCodeKey(signUpId=$signUpId)"
+}
+
+/** The manager's password reset, reached from the login. */
+@Serializable
+data object PasswordResetKey : NavKey
+
+/**
+ * The email code and the new password of a reset. The key holds the address
+ * for the same reason.
+ *
+ * LANDMINE: Navigation 3 identifies an entry by the text of its key, so with
+ * the email left out two of these keys in one back stack would share their
+ * state. The stack holds one at a time.
+ */
+@Serializable
+data class PasswordResetCodeKey(val email: String) : NavKey {
+    /** Leaves the email out, so a log line cannot carry it (security.md). */
+    override fun toString(): String = "PasswordResetCodeKey"
+}
 
 /** Accepting an invite, reached from the login (#55). */
 @Serializable
