@@ -1,0 +1,90 @@
+package app.beverageinventory.api.sync;
+
+import app.beverageinventory.domain.PulledChange;
+import app.beverageinventory.service.sync.PullResult;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * A page of GET /sync/pull (#58). Each change has the type and the payload
+ * shape of a push item (PushItemReader), so the app reads what it writes:
+ * ids as canonical UUID strings and times as ISO-8601 instants. USER is the
+ * one type the app never pushes.
+ *
+ * <p>LANDMINE: a change to these shapes that an installed app cannot read
+ * needs a new payload version, while v1 keeps its shapes (offline-sync.md).
+ *
+ * @param cursor  opaque: the app stores it and sends it back unchanged
+ * @param hasMore whether the app should pull again at once
+ */
+public record SyncPullResponse(String version, List<Change> changes, String cursor, boolean hasMore) {
+
+    public SyncPullResponse {
+        changes = List.copyOf(changes);
+    }
+
+    /** One change: USER, SUPPLIER, PRODUCT or COUNT, and the current version of the row. */
+    public record Change(String type, Payload payload) {
+    }
+
+    /** The JSON of one row. */
+    public sealed interface Payload {
+    }
+
+    /** A line of the user directory: never the username, email, role or password. */
+    public record UserPayload(String id, String name, boolean active) implements Payload {
+    }
+
+    public record SupplierPayload(String id, String name, String whatsapp, String notes, String updatedAt,
+            String deletedAt) implements Payload {
+    }
+
+    public record ProductPayload(String id, String supplierId, String name, String description, int unitsPerPackage,
+            Integer minStock, Integer targetStock, String updatedAt, String deletedAt) implements Payload {
+    }
+
+    public record CountPayload(String id, String supplierId, String authorId, String countedAt,
+            List<CountItemPayload> items) implements Payload {
+
+        public CountPayload {
+            items = List.copyOf(items);
+        }
+    }
+
+    public record CountItemPayload(String id, String productId, int quantity, String note) {
+    }
+
+    /** Leaves the changes out: they hold personal data (security.md). */
+    @Override
+    public String toString() {
+        return "SyncPullResponse[version=" + version + ", changes=" + changes.size() + ", hasMore=" + hasMore + "]";
+    }
+
+    static SyncPullResponse of(String version, PullResult result) {
+        return new SyncPullResponse(version, result.changes().stream().map(SyncPullResponse::change).toList(),
+                result.cursor(), result.hasMore());
+    }
+
+    private static Change change(PulledChange change) {
+        return switch (change) {
+            case PulledChange.User user -> new Change("USER",
+                    new UserPayload(user.id().toString(), user.name(), user.active()));
+            case PulledChange.Supplier supplier -> new Change("SUPPLIER",
+                    new SupplierPayload(supplier.id().toString(), supplier.name(), supplier.whatsapp(),
+                            supplier.notes(), time(supplier.updatedAt()), time(supplier.deletedAt())));
+            case PulledChange.Product product -> new Change("PRODUCT",
+                    new ProductPayload(product.id().toString(), product.supplierId().toString(), product.name(),
+                            product.description(), product.unitsPerPackage(), product.minStock(),
+                            product.targetStock(), time(product.updatedAt()), time(product.deletedAt())));
+            case PulledChange.Count count -> new Change("COUNT",
+                    new CountPayload(count.id().toString(), count.supplierId().toString(),
+                            count.authorId().toString(), time(count.countedAt()),
+                            count.lines().stream().map(line -> new CountItemPayload(line.id().toString(),
+                                    line.productId().toString(), line.quantity(), line.note())).toList()));
+        };
+    }
+
+    private static String time(Instant instant) {
+        return instant == null ? null : instant.toString();
+    }
+}

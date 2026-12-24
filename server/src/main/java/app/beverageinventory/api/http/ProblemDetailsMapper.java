@@ -11,6 +11,7 @@ import app.beverageinventory.service.signup.EmailCodeRefusedException;
 import app.beverageinventory.service.signup.InstallCodeRefusedException;
 import app.beverageinventory.service.signup.SignUpClosedException;
 import app.beverageinventory.service.signup.SignUpLockedException;
+import app.beverageinventory.service.sync.InvalidCursorException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.UnauthorizedException;
@@ -164,6 +165,16 @@ public class ProblemDetailsMapper {
     public Response passwordResetRefused(PasswordResetRefusedException exception, RoutingContext context) {
         return problem(context, Response.Status.BAD_REQUEST,
                 "The email or the code is not valid, or the code expired or was used. Request a new code.", null);
+    }
+
+    /**
+     * A pull cursor the server did not issue (#58). The app recovers by
+     * pulling again from the start, without a cursor.
+     */
+    @ServerExceptionMapper
+    public Response invalidCursor(InvalidCursorException exception, RoutingContext context) {
+        return problem(context, Response.Status.BAD_REQUEST,
+                "The cursor is not one this server issued. Pull again without a cursor.", null);
     }
 
     /** A valid token without the role the endpoint needs. */

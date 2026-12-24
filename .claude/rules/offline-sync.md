@@ -30,7 +30,8 @@ This is the most important rule set in the project. Staff count stock in a stock
 - Endpoints: `POST /sync/push` and `GET /sync/pull?since=<cursor>`.
 - The cursor is opaque to the client. The client stores the last cursor it got and sends it back unchanged.
 - MUST include soft-deleted rows in pull results, so that deletes propagate.
-- MUST make pull pages deterministic, ordered by the server's change sequence and not by wall-clock time on the device.
+- MUST make pull pages deterministic, ordered by the server's change sequence and not by wall-clock time on the device: the transaction that wrote a change, then its `change_seq` (V5).
+- MUST stop a pull page below the oldest transaction still in progress. `change_seq` is taken when a row is written, not when it commits, so a cursor past a change still in flight skips that change forever. `SyncPullLateCommitIT` proves it.
 - MUST version breaking changes to the push or pull payloads. Old app builds stay installed on phones for a while.
 
 ## Auth
