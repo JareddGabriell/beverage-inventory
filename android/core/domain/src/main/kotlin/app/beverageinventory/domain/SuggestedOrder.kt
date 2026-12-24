@@ -37,8 +37,7 @@ data class Product(
 
 /**
  * One line of a suggested order: [packages] whole packages of [product], which
- * was counted at [countedUnits]. [packages] is zero when the minimum, the
- * target and the count are equal.
+ * was counted at [countedUnits]. A suggested item has at least one package.
  */
 data class OrderItem(val product: Product, val countedUnits: Int, val packages: Int)
 
@@ -51,8 +50,8 @@ object SuggestedOrder {
     /**
      * Returns one [SupplierOrder] per supplier that has an item to order, in the
      * order of [suppliers], each with its items in the order of [products].
-     * Deleted suppliers and products, products never counted and products
-     * without [StockLevels] are left out.
+     * Deleted suppliers and products, products never counted, products
+     * without [StockLevels] and products that need no package are left out.
      *
      * @param lastCountedUnits the units of each product in its latest count, by product id
      */
@@ -75,6 +74,7 @@ object SuggestedOrder {
         if (counted == null || counted > levels.minimum) return null
         // counted <= minimum <= target, so the shortfall is never negative.
         val packages = PackageMath.wholePackages(levels.target - counted, product.unitsPerPackage)
-        return OrderItem(product, counted, packages)
+        // Zero when counted, minimum and target are equal: the stock is already at the target.
+        return if (packages == 0) null else OrderItem(product, counted, packages)
     }
 }

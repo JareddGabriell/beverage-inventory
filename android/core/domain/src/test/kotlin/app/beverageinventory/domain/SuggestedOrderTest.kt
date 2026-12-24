@@ -55,6 +55,14 @@ class SuggestedOrderTest {
     }
 
     @Test
+    fun `a product that needs no package is left out`() {
+        // Counted at a minimum equal to the target: the stock is already where it should be.
+        val water = product(minimum = 24, target = 24)
+
+        assertThat(orderedProducts(listOf(water), mapOf(water.id to 24))).isEmpty()
+    }
+
+    @Test
     fun `a product never counted is left out`() {
         val water = product()
 

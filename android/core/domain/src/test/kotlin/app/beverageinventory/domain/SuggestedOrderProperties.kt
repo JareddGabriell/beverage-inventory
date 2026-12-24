@@ -28,11 +28,12 @@ class SuggestedOrderProperties {
     }
 
     @Property
-    fun `whole packages cover the shortfall with less than one package to spare`(@ForAll("catalogs") catalog: Catalog) {
+    fun `every item orders at least one package, covering the shortfall with less than one to spare`(@ForAll("catalogs") catalog: Catalog) {
         for (item in catalog.order().flatMap { it.items }) {
             val shortfall = item.product.stockLevels!!.target - item.countedUnits
             val capacity = item.packages.toLong() * item.product.unitsPerPackage
 
+            assertThat(item.packages).isGreaterThanOrEqualTo(1)
             assertThat(capacity).isGreaterThanOrEqualTo(shortfall.toLong())
             assertThat(capacity - shortfall).isLessThan(item.product.unitsPerPackage.toLong())
         }
@@ -56,7 +57,7 @@ class SuggestedOrderProperties {
             val counted = catalog.lastCountedUnits[product.id]
             val levels = product.stockLevels
             !product.isDeleted && product.supplierId in liveSuppliers &&
-                levels != null && counted != null && counted <= levels.minimum
+                levels != null && counted != null && counted <= levels.minimum && counted < levels.target
         }
 
         assertThat(orders.flatMap { order -> order.items.map { it.product } })

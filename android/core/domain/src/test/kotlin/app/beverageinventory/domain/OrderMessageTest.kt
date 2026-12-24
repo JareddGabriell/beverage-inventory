@@ -95,8 +95,8 @@ class OrderMessageTest {
     }
 
     @Test
-    fun `an item suggested with no package is left out of the text`() {
-        // Counted at a minimum equal to the target: nothing to order unless adjusted.
+    fun `an item of zero packages is left out of the text`() {
+        // SuggestedOrder never builds one, but OrderItem is public: the text still leaves it out.
         val none = SupplierOrder(supplier, listOf(item("Agua tonica lata", unitsPerPackage = 6, packages = 0), juice))
 
         assertThat(message.textOf(none)).isEqualTo(
