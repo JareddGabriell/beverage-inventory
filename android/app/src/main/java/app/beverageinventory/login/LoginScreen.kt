@@ -30,7 +30,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -118,7 +120,15 @@ fun LoginScreen(
         Spacer(Modifier.height(16.dp))
         OutlinedSecureTextField(
             state = password,
-            modifier = fieldModifier,
+            // LANDMINE: the secure field marks its node as a password but
+            // still gives accessibility services (screen readers, UiAutomator,
+            // any app with such a service) the typed text as EditableText
+            // (Compose 1.13). A View EditText gives them the masked text, so
+            // this outer modifier, applied last, replaces it with one bullet
+            // per character. Autofill reads InputText, which keeps the raw
+            // text. Drop this only when LoginScreenAccessibilityTest passes
+            // without it.
+            modifier = fieldModifier.semantics { editableText = AnnotatedString(masked(password.text)) },
             label = { Text(stringResource(R.string.login_password)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             // The last keystroke may not have reached the state yet: send it
@@ -160,6 +170,11 @@ private fun errorText(error: LoginError): String = when (error) {
     LoginError.NoConnection -> stringResource(R.string.login_error_no_connection)
     LoginError.Failed -> stringResource(R.string.login_error_failed)
 }
+
+/** The password as a View EditText shows it: one bullet per character. */
+private fun masked(password: CharSequence): String = PASSWORD_MASK.toString().repeat(password.length)
+
+private const val PASSWORD_MASK = '\u2022'
 
 /** Keeps the form a readable width on a tablet or in landscape. */
 private val FORM_MAX_WIDTH = 480.dp
