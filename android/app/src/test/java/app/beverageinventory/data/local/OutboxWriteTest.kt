@@ -1,0 +1,229 @@
+package app.beverageinventory.data.local
+
+import android.database.sqlite.SQLiteException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.data.network.NetworkModule
+import assertk.assertFailure
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.UUID
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The repositories write an entity and its outbox entry in one transaction,
+ * on an in-memory Room database (Robolectric).
+ */
+@RunWith(AndroidJUnit4::class)
+class OutboxWriteTest {
+
+    private val savedAt = Instant.parse("2026-03-14T15:30:00Z")
+    private val clock = Clock.fixed(savedAt, ZoneOffset.UTC)
+    private val database = inMemoryDatabase()
+    private val outbox = OutboxWriter(database, clock)
+    private val json = NetworkModule.json()
+    private val catalog = CatalogRepository(database, outbox, json)
+    private val counts = CountRepository(database, outbox, json)
+
+    private val supplierId = UUID.fromString("6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01")
+    private val productId = UUID.fromString("b2d4e6f8-3a5c-4e7a-8c9e-1f3b5d7a9c02")
+    private val countId = UUID.fromString("0b6f6c1e-4a52-4a8e-9a0c-6d1f1f7c2a03")
+    private val itemId = UUID.fromString("3c9d8e7f-5b1a-4c2d-8e3f-7a6b5c4d3e04")
+    private val userId = UUID.fromString("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c05")
+
+    @After
+    fun closeDatabase() = database.close()
+
+    @Test
+    fun savingASupplierQueuesItWithItsAuthorAndTime() = runTest {
+        val supplier = aSupplier(id = supplierId, name = "Aurora")
+
+        catalog.saveSupplier(supplier, authorId = userId)
+
+        assertThat(database.supplierDao().observeAll().first()).containsExactly(supplier)
+        assertQueued(
+            OutboxEntityType.SUPPLIER,
+            supplierId,
+            """
+            {
+              "id": "6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01",
+              "name": "Aurora",
+              "whatsapp": "5500900000000",
+              "notes": "Entrega às terças",
+              "updatedAt": "2026-03-14T12:00:00Z",
+              "deletedAt": null
+            }
+            """,
+        )
+    }
+
+    @Test
+    fun savingAProductQueuesItWithItsAuthorAndTime() = runTest {
+        val product = aProduct(supplierId, id = productId, name = "Suco de uva")
+
+        catalog.saveProduct(product, authorId = userId)
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).containsExactly(product)
+        assertQueued(
+            OutboxEntityType.PRODUCT,
+            productId,
+            """
+            {
+              "id": "b2d4e6f8-3a5c-4e7a-8c9e-1f3b5d7a9c02",
+              "supplierId": "6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01",
+              "name": "Suco de uva",
+              "description": "Garrafa de 1 litro",
+              "unitsPerPackage": 6,
+              "minStock": 10,
+              "targetStock": 24,
+              "updatedAt": "2026-03-14T12:00:00Z",
+              "deletedAt": null
+            }
+            """,
+        )
+    }
+
+    @Test
+    fun savingACountQueuesItInOneEntryWithItsItems() = runTest {
+        val count = StockCountEntity(id = countId, supplierId = supplierId, authorId = userId, countedAt = EDITED_AT)
+        val item = anItem(countId, productId = productId, quantity = 7, note = "1 trincada", id = itemId)
+
+        counts.saveCount(count, listOf(item))
+
+        assertThat(database.countDao().observeAll().first()).containsExactly(CountWithItems(count, listOf(item)))
+        assertQueued(
+            OutboxEntityType.COUNT,
+            countId,
+            """
+            {
+              "id": "0b6f6c1e-4a52-4a8e-9a0c-6d1f1f7c2a03",
+              "supplierId": "6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01",
+              "authorId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c05",
+              "countedAt": "2026-03-14T12:00:00Z",
+              "items": [
+                {
+                  "id": "3c9d8e7f-5b1a-4c2d-8e3f-7a6b5c4d3e04",
+                  "productId": "b2d4e6f8-3a5c-4e7a-8c9e-1f3b5d7a9c02",
+                  "quantity": 7,
+                  "note": "1 trincada"
+                }
+              ]
+            }
+            """,
+        )
+    }
+
+    /** A delete is an edit that sets deletedAt, and it has to reach the server too. */
+    @Test
+    fun deletingASupplierQueuesTheDelete() = runTest {
+        catalog.saveSupplier(aSupplier(deletedAt = EDITED_AT), authorId = userId)
+
+        assertThat(queuedField("deletedAt")).isEqualTo("2026-03-14T12:00:00Z")
+    }
+
+    /**
+     * Last-write-wins compares the time in the row with the one the server got
+     * from the payload, so both must have the same precision.
+     */
+    @Test
+    fun theQueuedTimeIsTheStoredTime() = runTest {
+        catalog.saveSupplier(
+            aSupplier(updatedAt = Instant.parse("2026-03-14T12:00:00.123456789Z")),
+            authorId = userId,
+        )
+
+        val stored = database.supplierDao().observeAll().first().single().updatedAt
+        assertThat(stored).isEqualTo(Instant.parse("2026-03-14T12:00:00.123Z"))
+        assertThat(queuedField("updatedAt")).isEqualTo(stored.toString())
+    }
+
+    @Test
+    fun aSupplierIsNotSavedWhenItsOutboxEntryFails() = runTest {
+        val before = aSupplier(id = supplierId, name = "Aurora")
+        database.supplierDao().upsert(before)
+        breakTheOutbox()
+
+        assertFailure { catalog.saveSupplier(before.copy(name = "Boreal"), authorId = userId) }
+            .isInstanceOf<SQLiteException>()
+
+        assertThat(database.supplierDao().observeAll().first()).containsExactly(before)
+    }
+
+    @Test
+    fun aProductIsNotSavedWhenItsOutboxEntryFails() = runTest {
+        breakTheOutbox()
+
+        assertFailure { catalog.saveProduct(aProduct(supplierId), authorId = userId) }
+            .isInstanceOf<SQLiteException>()
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).isEmpty()
+    }
+
+    @Test
+    fun aCountIsNotSavedWhenItsOutboxEntryFails() = runTest {
+        val count = aCount()
+        breakTheOutbox()
+
+        assertFailure { counts.saveCount(count, listOf(anItem(count.id))) }
+            .isInstanceOf<SQLiteException>()
+
+        assertThat(database.countDao().observeAll().first()).isEmpty()
+    }
+
+    /** The other way around: nothing is queued for a change that was not stored. */
+    @Test
+    fun aCountThatCannotBeStoredIsNotQueued() = runTest {
+        val count = aCount()
+        val items = listOf(anItem(count.id, quantity = 7))
+        counts.saveCount(count, items)
+        val queued = database.outboxDao().pending()
+
+        assertFailure { counts.saveCount(count, listOf(anItem(count.id, quantity = 8))) }
+            .isInstanceOf<SQLiteException>()
+
+        assertThat(database.outboxDao().pending()).isEqualTo(queued)
+        assertThat(database.countDao().observeAll().first()).containsExactly(CountWithItems(count, items))
+    }
+
+    private suspend fun assertQueued(type: OutboxEntityType, entityId: UUID, payload: String) {
+        val entry = database.outboxDao().pending().single()
+        assertThat(Json.parseToJsonElement(entry.payload)).isEqualTo(Json.parseToJsonElement(payload))
+        assertThat(entry).isEqualTo(
+            OutboxEntryEntity(
+                id = entry.id,
+                entityType = type,
+                entityId = entityId,
+                payload = entry.payload,
+                authorId = userId,
+                createdAt = savedAt,
+                status = OutboxStatus.PENDING,
+                rejectionReason = null,
+            ),
+        )
+    }
+
+    /** A field of the payload of the only entry in the queue. */
+    private suspend fun queuedField(name: String): String =
+        Json.parseToJsonElement(database.outboxDao().pending().single().payload)
+            .jsonObject.getValue(name).jsonPrimitive.content
+
+    /** Makes every insert into the real outbox table fail, as a full disk would. */
+    private fun breakTheOutbox() {
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER broken_outbox BEFORE INSERT ON outbox " +
+                "BEGIN SELECT RAISE(ABORT, 'broken outbox'); END",
+        )
+    }
+}

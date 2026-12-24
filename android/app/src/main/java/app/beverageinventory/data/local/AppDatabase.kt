@@ -1,0 +1,38 @@
+package app.beverageinventory.data.local
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+
+/**
+ * The local database: the UI's source of truth, and the outbox of the changes
+ * waiting to be sent (offline-sync.md). The tables follow the server's schema.
+ *
+ * LANDMINE: product.supplier_id, stock_count.supplier_id, stock_count.author_id
+ * and stock_count_item.product_id have no foreign key, on purpose. Pull pages
+ * follow the server's change sequence, and an edited supplier moves behind its
+ * products, so a device can receive a product before its supplier. A foreign
+ * key would reject that page, and the sync would never get past it.
+ */
+@Database(
+    entities = [
+        SupplierEntity::class,
+        ProductEntity::class,
+        StockCountEntity::class,
+        StockCountItemEntity::class,
+        UserEntity::class,
+        OutboxEntryEntity::class,
+        SyncCursorEntity::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+@TypeConverters(InstantConverter::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun supplierDao(): SupplierDao
+    abstract fun productDao(): ProductDao
+    abstract fun countDao(): CountDao
+    abstract fun userDao(): UserDao
+    abstract fun outboxDao(): OutboxDao
+    abstract fun syncCursorDao(): SyncCursorDao
+}

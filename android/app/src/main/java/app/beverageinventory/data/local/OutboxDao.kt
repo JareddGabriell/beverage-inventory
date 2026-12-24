@@ -1,0 +1,29 @@
+package app.beverageinventory.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface OutboxDao {
+
+    @Insert
+    suspend fun insert(entry: OutboxEntryEntity)
+
+    /** Every entry on this device, rejected ones included, in the order they were made. */
+    @Query("SELECT * FROM outbox ORDER BY id")
+    fun observeAll(): Flow<List<OutboxEntryEntity>>
+
+    /** The entries still to be sent, in the order they were made. */
+    @Query("SELECT * FROM outbox WHERE status = 'PENDING' ORDER BY id")
+    suspend fun pending(): List<OutboxEntryEntity>
+
+    /** Keeps an entry that the server refused, with its reason. It is not sent again. */
+    @Query("UPDATE outbox SET status = 'REJECTED', rejection_reason = :reason WHERE id = :id")
+    suspend fun reject(id: Long, reason: String)
+
+    /** Only for an entry that the server acknowledged (offline-sync.md). */
+    @Query("DELETE FROM outbox WHERE id = :id")
+    suspend fun delete(id: Long)
+}
