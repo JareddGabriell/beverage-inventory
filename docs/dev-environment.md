@@ -57,6 +57,115 @@ Compose reads `infra/.env` for the database service even when it starts only Mai
 
 While no manager exists, the server writes the install code of the sign-up to its log once at startup, at WARN (`Manager sign-up is open. Install code: ...`). Set `MANAGER_INSTALL_CODE` to choose the code instead; it is not logged.
 
+## Run the app end to end
+
+The whole sequence, from nothing running to the app open in the emulator. Docker must be running, and the AVD comes from the Device Manager of Android Studio (the one used so far is `Medium_Phone_API_37.0`; `emulator -list-avds` lists yours). Run each step from the repository root, in its own terminal where the step says so.
+
+1. **Mailpit**, which receives the sign-up and password reset codes:
+
+   ```bash
+   cd infra && docker compose --profile dev up -d mailpit
+   ```
+
+   It needs `infra/.env` (see "Email in dev mode"). When another Mailpit already holds ports 1025 and 8025, run this one on other ports instead; the same command works in PowerShell:
+
+   ```bash
+   docker run -d --name inventory-mailpit-dev -p 127.0.0.1:1026:1025 -p 127.0.0.1:8026:8025 axllent/mailpit:v1.35.1
+   ```
+
+   The next time, `docker start inventory-mailpit-dev` is enough.
+
+2. **Server**, in a terminal that stays open. Set `QUARKUS_MAILER_PORT` only when Mailpit is not on port 1025.
+
+   Linux:
+
+   ```bash
+   cd server
+   QUARKUS_MAILER_PORT=1026 ./gradlew quarkusDev
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   cd server
+   $env:QUARKUS_MAILER_PORT = "1026"
+   .\gradlew.bat quarkusDev
+   ```
+
+   Wait for `Listening on: http://localhost:8080`. The install code of the manager sign-up is in the log, a few lines above.
+
+3. **Emulator**, in another terminal.
+
+   Linux:
+
+   ```bash
+   ~/Android/Sdk/emulator/emulator -avd Medium_Phone_API_37.0
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Medium_Phone_API_37.0
+   ```
+
+4. **App**, once the emulator shows its home screen. The `pm grant` is needed once per installation (see the LANDMINE in "Common setup"); an update keeps it.
+
+   Linux:
+
+   ```bash
+   cd android
+   ./gradlew installDebug
+   adb=~/Android/Sdk/platform-tools/adb
+   $adb shell pm grant app.beverageinventory android.permission.ACCESS_LOCAL_NETWORK
+   $adb shell am start -n app.beverageinventory/.MainActivity
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   cd android
+   .\gradlew.bat installDebug
+   $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+   & $adb shell pm grant app.beverageinventory android.permission.ACCESS_LOCAL_NETWORK
+   & $adb shell am start -n app.beverageinventory/.MainActivity
+   ```
+
+   Android Studio can replace steps 3 and 4: open `android/` and run the `app` configuration. The `pm grant` is still needed after the first installation.
+
+5. **Emails:** read the codes at <http://localhost:8025>, or at <http://localhost:8026> with the ports of the second command in step 1.
+
+LANDMINE: the server generates a new install code every time it starts while no manager exists, live reloads included, and the previous one stops working. Use the last `Install code` line of the log, or set `MANAGER_INSTALL_CODE`.
+
+LANDMINE: the Dev Services database is dropped when the server stops, but the app keeps its cached session. When that session is from an account that no longer exists, clear the app data with `adb shell pm clear app.beverageinventory`, then repeat the `pm grant`. To keep the accounts between runs, use the persistent database below.
+
+## Persistent database in dev mode
+
+`quarkusDev` starts its own throwaway PostgreSQL unless a database URL is configured. Starting the one in `infra/` is not enough: the server also has to be told to use it.
+
+1. Copy `infra/.env.example` to `infra/.env` and set `POSTGRES_PASSWORD`.
+2. Start the database: `cd infra && docker compose up -d db`.
+3. From `server/`, start the server with the three variables below and the password of `infra/.env`.
+
+   Linux:
+
+   ```bash
+   export QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://localhost:5432/inventory
+   export QUARKUS_DATASOURCE_USERNAME=inventory
+   read -rs QUARKUS_DATASOURCE_PASSWORD && export QUARKUS_DATASOURCE_PASSWORD
+   ./gradlew quarkusDev
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:QUARKUS_DATASOURCE_JDBC_URL = "jdbc:postgresql://localhost:5432/inventory"
+   $env:QUARKUS_DATASOURCE_USERNAME = "inventory"
+   $env:QUARKUS_DATASOURCE_PASSWORD = Read-Host "Database password"
+   .\gradlew.bat quarkusDev
+   ```
+
+LANDMINE: run the tests in another terminal. These variables apply to every profile, so the integration tests would run on this database and change its data.
+
 ## Secrets
 
 This repository is public. Never commit the keystore, `.env` files, `local.properties` or any real restaurant data. In CI, the keystore and its passwords live in GitHub Actions secrets.

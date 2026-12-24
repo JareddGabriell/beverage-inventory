@@ -45,15 +45,11 @@ Tests: `./gradlew test` runs the unit, property and architecture tests (no Docke
 
 Open `android/` in Android Studio and run the `app` configuration. From the emulator, the API is reachable at `http://10.0.2.2:8080`.
 
+Two steps are easy to miss: the manager sign-up needs Mailpit running, and the app needs a permission granted once to reach the API. [Run the app end to end](docs/dev-environment.md#run-the-app-end-to-end) has every command in order, for Linux and Windows.
+
 ### Persistent database (optional)
 
-Dev Services drops the database every time the API restarts. To keep data between runs, start the PostgreSQL defined in `infra/`:
-
-1. Copy `infra/.env.example` to `infra/.env` and set the passwords.
-2. Start the database:
-   ```bash
-   docker compose -f infra/docker-compose.yml up -d
-   ```
+Dev Services drops the database when the API stops. To keep data between runs, start the PostgreSQL defined in `infra/` and point the API at it: see [Persistent database in dev mode](docs/dev-environment.md#persistent-database-in-dev-mode).
 
 ## Secrets
 
