@@ -4,7 +4,9 @@ End-to-end flows that drive the installed debug app on an emulator or a phone:
 
 - `smoke.yaml` launches the app from a clean state and checks that the first screen, the login, shows up.
 - `sign-in.yaml` signs in on the dev server, restarts the app in airplane mode and checks that it opens with the cached session. It is the check of the Keystore cipher that encrypts the session, which the JVM tests replace with a fake (#53).
- It runs locally only: a CI job on an emulator never passed on the hosted runners (issue #25). Run it before a release.
+- `count-offline.yaml` creates a supplier with two products, counts one of them in airplane mode, restarts the app and checks that the count is still there and is sent once the connection is back (#65).
+
+They run locally only: a CI job on an emulator never passed on the hosted runners (issue #25). Run them before a release.
 
 ## Install Maestro
 
@@ -47,6 +49,16 @@ maestro test -e USERNAME=<username> -e PASSWORD=<password> maestro/sign-in.yaml
 ```
 
 The flow turns airplane mode on and back off at the end. If it fails in between, turn it off by hand (`adb shell cmd connectivity airplane-mode disable`).
+
+## Run the offline count flow
+
+It needs the same server as the sign-in flow, and the manager's credentials, because it creates its own supplier. Each run leaves one more supplier, named `Maestro` and a number, on the dev server:
+
+```bash
+maestro test -e USERNAME=<username> -e PASSWORD=<password> maestro/count-offline.yaml
+```
+
+It turns airplane mode on and off too, so the same applies if it fails in between.
 
 ## Writing flows
 

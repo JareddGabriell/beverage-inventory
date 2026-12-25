@@ -15,6 +15,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
@@ -47,7 +48,10 @@ class SignedInAppInsetsTest {
                     isManager = true,
                     sync = SyncIndicatorUiState.Synced,
                     onSignOut = {},
-                    dataEntries = { entry<SuppliersKey> { ComingSoon() } },
+                    dataEntries = {
+                        entry<SuppliersKey> { ComingSoon() }
+                        entry<CountKey> { ComingSoon() }
+                    },
                 )
             }
         }

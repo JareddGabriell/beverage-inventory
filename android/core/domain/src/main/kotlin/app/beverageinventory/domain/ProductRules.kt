@@ -31,9 +31,6 @@ sealed interface ProductNumbers {
 /** The rules of a product's fields that the app checks before it saves one. */
 object ProductRules {
 
-    // LANDMINE: [0-9] and not toIntOrNull alone, which also takes a sign and the digits of other scripts.
-    private val WHOLE_NUMBER = Regex("[0-9]+")
-
     /** Reads the fields as typed. [minimum] and [target] are left blank together, or not at all. */
     fun numbersOf(unitsPerPackage: String, minimum: String, target: String): ProductNumbers {
         val units = wholeNumber(unitsPerPackage)?.takeIf { it >= 1 }
@@ -52,7 +49,4 @@ object ProductRules {
         // Without a problem, every number that was typed was read.
         return ProductNumbers.Valid(units!!, if (withoutLevels) null else StockLevels(lowest!!, wanted!!))
     }
-
-    /** Null for anything else, a number too long for an Int included. */
-    private fun wholeNumber(typed: String): Int? = typed.trim().takeIf(WHOLE_NUMBER::matches)?.toIntOrNull()
 }

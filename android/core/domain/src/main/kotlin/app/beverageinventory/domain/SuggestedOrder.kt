@@ -19,6 +19,9 @@ data class StockLevels(val minimum: Int, val target: Int) {
         require(minimum >= 0) { "minimum must not be negative" }
         require(minimum <= target) { "minimum must not exceed target" }
     }
+
+    /** Whether a count of [units] raises the alert and enters the suggested order: at the minimum or below it. */
+    fun isLow(units: Int): Boolean = units <= minimum
 }
 
 /** A product of a supplier. A product without [stockLevels] never enters an order. */
@@ -71,7 +74,7 @@ object SuggestedOrder {
 
     private fun itemOf(product: Product, counted: Int?): OrderItem? {
         val levels = product.stockLevels ?: return null
-        if (counted == null || counted > levels.minimum) return null
+        if (counted == null || !levels.isLow(counted)) return null
         // counted <= minimum <= target, so the shortfall is never negative.
         val packages = PackageMath.wholePackages(levels.target - counted, product.unitsPerPackage)
         // Zero when counted, minimum and target are equal: the stock is already at the target.

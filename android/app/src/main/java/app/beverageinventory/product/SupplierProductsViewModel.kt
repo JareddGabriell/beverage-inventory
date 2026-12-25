@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.beverageinventory.data.local.CatalogRepository
 import app.beverageinventory.data.local.ProductEntity
+import app.beverageinventory.data.local.stockLevels
 import app.beverageinventory.domain.StockLevels
 import app.beverageinventory.supplier.SupplierItem
 import app.beverageinventory.supplier.toItem
@@ -49,10 +50,7 @@ class SupplierProductsViewModel @AssistedInject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SupplierProductsUiState())
 
     private fun ProductEntity.toItem() =
-        ProductItem(id, name, description, unitsPerPackage, stockLevelsOf(minStock, targetStock))
-
-    private fun stockLevelsOf(minimum: Int?, target: Int?): StockLevels? =
-        if (minimum != null && target != null) StockLevels(minimum, target) else null
+        ProductItem(id, name, description, unitsPerPackage, stockLevels())
 
     @AssistedFactory
     interface Factory {

@@ -45,6 +45,7 @@ class ThemeButtonsTest {
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
                     Column {
                         AppButton(onClick = {}, modifier = Modifier.testTag("main")) { Text("Entrar") }
+                        AppOutlinedButton(onClick = {}, modifier = Modifier.testTag("outlined")) { Text("+1") }
                         AppTextButton(onClick = {}, modifier = Modifier.testTag("text")) { Text("Voltar") }
                     }
                 }
@@ -52,6 +53,7 @@ class ThemeButtonsTest {
         }
 
         compose.onNodeWithTag("main").assertHeightIsEqualTo(48.dp)
+        compose.onNodeWithTag("outlined").assertHeightIsEqualTo(48.dp)
         compose.onNodeWithTag("text").assertHeightIsEqualTo(48.dp)
     }
 

@@ -92,6 +92,13 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - An optional note per item.
 - Always in units, with a "+1 conjunto (N)" button that adds one package.
 - Never edited. A correction is a new count.
+- **Count screen** (decided in #65, 2026-12-25):
+  - The Contar tab lists the suppliers, and a tap opens a new count of that supplier. Both roles count.
+  - Each product shows its last count, by any phone, and an alert when that count is at or below the minimum. The last count is the newest by `counted_at`; of two made in the same millisecond, the one the history lists first. The alert is about the last count, not about what is being typed. `StockLevels.isLow` in `:core:domain` is the rule, shared with the suggested order.
+  - Units are read as in the product editor (`CountRules`): "1,5" is refused at the save and never read as 15. Zero is a count, and an empty field is not.
+  - A product without units is left out with its note, and the confirmation says so. A count with nothing typed cannot be saved, because the server refuses a count without items.
+  - A change of the catalog that arrives during a count (a new name, another package) shows at once and keeps what was typed. A product deleted meanwhile leaves the count. A supplier deleted before the save ends it: nothing is saved, and the screen says so.
+  - What is typed survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. Going back before the save discards the count without asking, as in the editors.
 
 ### Suggested order
 - Manager only.
