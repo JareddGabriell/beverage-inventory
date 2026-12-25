@@ -85,6 +85,22 @@
     <string name="theme_title">Tema</string>
     <string name="staff_title">Gerenciar equipe</string>
 
+    <!-- Suppliers (#63) -->
+    <string name="suppliers_empty_manager">Nenhum fornecedor ainda. Toque em “Novo fornecedor” para cadastrar o primeiro.</string>
+    <string name="suppliers_empty_staff">Nenhum fornecedor ainda. O cadastro é feito pelo gerente.</string>
+    <string name="supplier_new">Novo fornecedor</string>
+    <string name="supplier_edit">Editar fornecedor</string>
+    <string name="supplier_name">Nome</string>
+    <string name="supplier_whatsapp">WhatsApp</string>
+    <string name="supplier_whatsapp_hint">Opcional. Com DDD, como (11) 90000-0000.</string>
+    <string name="supplier_whatsapp_refused">Número inválido. Digite o DDD e o número, como (11) 90000-0000.</string>
+    <string name="supplier_notes">Observações</string>
+    <string name="supplier_save">Salvar</string>
+    <string name="supplier_delete">Excluir fornecedor</string>
+    <string name="supplier_delete_title">Excluir este fornecedor?</string>
+    <string name="supplier_delete_message">Os produtos dele também serão excluídos. As contagens já feitas continuam no histórico.</string>
+    <string name="supplier_delete_confirm">Excluir</string>
+
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>

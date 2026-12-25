@@ -25,12 +25,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * The layout of the forms before the login: one centered column, a field per
- * line and the main action below at the same width, no app bar (DESIGN.md).
+ * The layout of the forms: one column, a field per line and the main action
+ * below at the same width (DESIGN.md). It is centered on the screens before
+ * the login, which have no app bar, and starts at the top under one.
  * [content] gives every field and button the modifier it receives.
  */
 @Composable
-fun FormColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.(fieldModifier: Modifier) -> Unit) {
+fun FormColumn(
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Center,
+    content: @Composable ColumnScope.(fieldModifier: Modifier) -> Unit,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -40,7 +45,7 @@ fun FormColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = verticalArrangement,
     ) {
         content(Modifier.widthIn(max = FORM_MAX_WIDTH).fillMaxWidth())
     }

@@ -89,6 +89,30 @@ class TabNavigationTest {
         compose.runOnIdle { assertThat(navigation.current).isEqualTo(FirstTab) }
     }
 
+    /** Its work can end while the screen still moves in, when taps do not count yet. */
+    @Test
+    fun aFinishedScreenClosesEvenBeforeItHasSettled() {
+        show()
+
+        act {
+            open(Detail)
+            finish(Detail)
+        }
+
+        compose.runOnIdle { assertThat(navigation.current).isEqualTo(FirstTab) }
+    }
+
+    /** The user went back meanwhile: what shows now is not the screen that finished. */
+    @Test
+    fun aScreenThatIsNotOnTopClosesNothingWhenItFinishes() {
+        show()
+        act { open(Detail) }
+
+        act { finish(SecondTab) }
+
+        compose.runOnIdle { assertThat(navigation.current).isEqualTo(Detail) }
+    }
+
     /** What is typed in a tab, such as a count, is still there after a look at another one. */
     @Test
     fun eachTabKeepsItsViewModelAndItsStateWhileAnotherShows() {

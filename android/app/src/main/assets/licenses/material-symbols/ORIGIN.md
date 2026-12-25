@@ -30,3 +30,4 @@ color in Compose.
 | `palette` | `ic_palette.xml` |
 | `group` | `ic_group.xml` |
 | `arrow_back` | `ic_arrow_back.xml` |
+| `add` | `ic_add.xml` (copied on 2026-12-24, issue #63) |

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import app.beverageinventory.R
@@ -30,12 +31,18 @@ import app.beverageinventory.navigation.AccountKey
 import app.beverageinventory.navigation.AppNavDisplay
 import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.StaffKey
+import app.beverageinventory.navigation.SupplierEditorKey
+import app.beverageinventory.navigation.SuppliersKey
+import app.beverageinventory.navigation.TabNavigation
 import app.beverageinventory.navigation.ThemeKey
 import app.beverageinventory.navigation.rememberTabNavigation
 import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SignOutDialog
 import app.beverageinventory.session.SignOutViewModel
+import app.beverageinventory.supplier.SupplierEditorRoute
+import app.beverageinventory.supplier.SuppliersRoute
+import java.util.UUID
 
 /** The app of the signed-in [user], with the warning of the sign-out over it. */
 @Composable
@@ -55,9 +62,18 @@ fun SignedInRoute(
 /**
  * The app once signed in: the tabs of the role, under the bar with the sync
  * indicator and the avatar, and the screens opened over them under a bar with their title.
+ *
+ * [dataEntries] are the screens that read the data of the app. They get their
+ * ViewModels from Hilt, so a test of the shell alone gives others.
  */
 @Composable
-fun SignedInApp(name: String, isManager: Boolean, sync: SyncIndicatorUiState, onSignOut: () -> Unit) {
+fun SignedInApp(
+    name: String,
+    isManager: Boolean,
+    sync: SyncIndicatorUiState,
+    onSignOut: () -> Unit,
+    dataEntries: EntryProviderScope<NavKey>.(TabNavigation) -> Unit = { supplierEntries(isManager, it) },
+) {
     val tabs = AppTab.of(isManager)
     val navigation = rememberTabNavigation(tabs.map { it.key })
     val openedTitle = openedTitle(navigation.current)
@@ -83,7 +99,8 @@ fun SignedInApp(name: String, isManager: Boolean, sync: SyncIndicatorUiState, on
         AppNavDisplay(
             entries = navigation.entries(
                 entryProvider {
-                    tabs.forEach { tab -> entry(tab.key) { ComingSoon() } }
+                    dataEntries(navigation)
+                    tabs.filter { it != AppTab.Suppliers }.forEach { tab -> entry(tab.key) { ComingSoon() } }
                     entry<DeviceQueueKey> { ComingSoon() }
                     entry<AccountKey> {
                         AccountScreen(
@@ -103,6 +120,23 @@ fun SignedInApp(name: String, isManager: Boolean, sync: SyncIndicatorUiState, on
     }
 }
 
+/** The supplier list and, for the manager, the editor it opens. */
+private fun EntryProviderScope<NavKey>.supplierEntries(isManager: Boolean, navigation: TabNavigation) {
+    entry<SuppliersKey> {
+        SuppliersRoute(
+            isManager = isManager,
+            onNew = { navigation.open(SupplierEditorKey(supplierId = null)) },
+            onEdit = { navigation.open(SupplierEditorKey(it.toString())) },
+        )
+    }
+    entry<SupplierEditorKey> { key ->
+        SupplierEditorRoute(
+            supplierId = key.supplierId?.let(UUID::fromString),
+            onFinished = { navigation.finish(key) },
+        )
+    }
+}
+
 /** The title of a screen opened over the tabs, or null for a tab. */
 @StringRes
 private fun openedTitle(key: NavKey): Int? = when (key) {
@@ -110,6 +144,7 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
     AccountKey -> R.string.account_title
     ThemeKey -> R.string.theme_title
     StaffKey -> R.string.staff_title
+    is SupplierEditorKey -> if (key.supplierId == null) R.string.supplier_new else R.string.supplier_edit
     else -> null
 }
 

@@ -15,6 +15,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.navigation.SuppliersKey
+import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import assertk.assertThat
 import assertk.assertions.isGreaterThanOrEqualTo
@@ -40,7 +42,13 @@ class SignedInAppInsetsTest {
         compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
         compose.setContent {
             BeverageInventoryTheme {
-                SignedInApp(SessionFakes.NAME, isManager = true, SyncIndicatorUiState.Synced, onSignOut = {})
+                SignedInApp(
+                    name = SessionFakes.NAME,
+                    isManager = true,
+                    sync = SyncIndicatorUiState.Synced,
+                    onSignOut = {},
+                    dataEntries = { entry<SuppliersKey> { ComingSoon() } },
+                )
             }
         }
         compose.runOnUiThread {

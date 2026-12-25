@@ -1,0 +1,65 @@
+package app.beverageinventory.supplier
+
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.ui.theme.BeverageInventoryTheme
+import assertk.assertThat
+import assertk.assertions.isLessThanOrEqualTo
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The keyboard (IME) covers neither action of the supplier editor, as SignUpScreenImeTest checks for the sign-up. */
+@RunWith(AndroidJUnit4::class)
+class SupplierEditorImeTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theKeyboardDoesNotCoverTheActions() {
+        compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
+        compose.setContent {
+            BeverageInventoryTheme {
+                Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
+                    Box(Modifier.padding(padding)) {
+                        SupplierEditorScreen(SupplierEditorUiState(exists = true, name = "Aurora"), SupplierEditorActions())
+                    }
+                }
+            }
+        }
+        val rootHeight = compose.onRoot().getBoundsInRoot().bottom
+        // Half the screen, enough to cover the action of an unpadded screen.
+        val keyboardHeight = rootHeight * 0.5f
+
+        compose.runOnUiThread {
+            val decor = compose.activity.window.decorView
+            val pixels = (keyboardHeight.value * decor.resources.displayMetrics.density).toInt()
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, pixels))
+                .setVisible(WindowInsetsCompat.Type.ime(), true)
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(decor, insets)
+        }
+
+        for (action in listOf("Salvar", "Excluir fornecedor")) {
+            val button = compose.onNodeWithText(action).performScrollTo().getBoundsInRoot()
+            assertThat(button.bottom.value).isLessThanOrEqualTo((rootHeight - keyboardHeight + 1.dp).value)
+        }
+    }
+}

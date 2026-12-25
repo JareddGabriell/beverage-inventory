@@ -56,6 +56,16 @@ class TabNavigation(
         if (takesTaps) opened.removeLastOrNull()
     }
 
+    /**
+     * Closes the opened screen [key], whose work is done, such as an editor
+     * that saved. It is not a tap, so it does not wait for the screen to
+     * settle: the screen would stay open for good. Nothing happens when
+     * another screen shows by now.
+     */
+    fun finish(key: NavKey) {
+        if (opened.lastOrNull() == key) opened.removeAt(opened.lastIndex)
+    }
+
     /** The back of the system: closes the opened screen or, on a tab, returns to the first one. From there, back leaves the app. */
     fun back() {
         if (opened.isNotEmpty()) opened.removeAt(opened.lastIndex) else selected.intValue = 0

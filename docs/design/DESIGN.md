@@ -307,6 +307,8 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | Bar over the tabs: the sync indicator at the start, the avatar at the end, no title (the tab bar names the screen) | `TopAppBar` with an `AppTextButton` (icon and text) in the place of the title | M3 default |
 | Avatar: the first letter of the name on `primaryContainer`; a tap opens a menu with Conta and Sair | 32dp circle in an `IconButton`, `DropdownMenu` | M3 default |
 | Screen opened over the tabs, such as Conta | `TopAppBar` with the title and a back arrow, in the place of both bars | M3 default |
+| List the manager adds to, such as Fornecedores: name in the headline, the rest below it, a divider between items. Staff gets the same list without the button and without taps | `ListItem`, `HorizontalDivider`, `ExtendedFloatingActionButton` with icon and text, 88dp free under the last item | M3 default |
+| Editor opened over the tabs: the form layout from the top, the main action below the fields and, for what exists, the delete below it in `error` | `FormColumn` with `Arrangement.Top`, `AppButton`, `AppTextButton`, then an `AlertDialog` to confirm | M3 default |
 | Tonal highlight in the lighter brand green | `secondaryContainer` (#4BA48C) with `onSecondaryContainer` (#00261A) text; `FilledTonalButton` uses these roles by default | `references/restaurante.md`; decided above |
 
 ## Logo and name

@@ -6,10 +6,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import app.beverageinventory.data.local.EDITED_AT
+import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.local.OutboxStatus
+import app.beverageinventory.data.local.OutboxWriter
 import app.beverageinventory.data.local.SupplierEntity
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
+import app.beverageinventory.data.local.toPayload
+import app.beverageinventory.data.network.NetworkModule
+import app.beverageinventory.data.session.SessionFakes
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
@@ -192,14 +197,18 @@ class RefusedCatalogEditTest {
         assertThat(phone.queue().map { it.status }).containsExactly(OutboxStatus.REJECTED, OutboxStatus.REJECTED)
     }
 
-    /** A phone whose clock is behind: its edit is older than the version it already pulled. */
+    /**
+     * An edit older than the version the phone already pulled. The repository
+     * no longer makes one (#63), so it is written as a build before that did,
+     * with the clock behind.
+     */
     @Test
     fun aStaleEditThatThePhoneStillShowsGivesWayToTheServersVersion() = runTest {
         phone.signIn(manager, role = "manager")
         val onServer = aSupplier(name = "Distribuidora Aurora", updatedAt = EDITED_AT)
         serverHas(onServer.pulled())
         sync()
-        phone.catalog.saveSupplier(onServer.copy(name = "Aurora", updatedAt = EDITED_AT.minusSeconds(60)), manager)
+        saveAsIs(onServer.copy(name = "Aurora", updatedAt = EDITED_AT.minusSeconds(60)))
         phone.resultOf = { it.answered("stale", "OLDER_THAN_STORED") }
 
         sync()
@@ -255,6 +264,16 @@ class RefusedCatalogEditTest {
     }
 
     private fun dropped(): MockResponse = MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+
+    /** Stores and queues the edit with the time it has, even when the stored version is newer. */
+    private suspend fun saveAsIs(supplier: SupplierEntity) = OutboxWriter(phone.database, SessionFakes.clock).write(
+        entityType = OutboxEntityType.SUPPLIER,
+        entityId = supplier.id,
+        payload = NetworkModule.json().encodeToString(supplier.toPayload()),
+        authorId = manager,
+    ) {
+        phone.database.supplierDao().upsert(supplier)
+    }
 
     private suspend fun suppliers(): List<SupplierEntity> = phone.database.supplierDao().observeAll().first()
 

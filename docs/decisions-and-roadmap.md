@@ -150,6 +150,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 
 ### Last-write-wins
 - Catalog edits compare the `updated_at` set by the device.
+- The phone gives every catalog edit and delete the later of its clock and 1 ms after the stored version's `updated_at` (`CatalogRepository`). So an edit made after the clock moved back, or in the same millisecond, is still newer than the version it replaces and is not refused as `stale`. `deleted_at` stays the time of the clock (decided in #63, 2026-12-25).
 - The server rejects an `updated_at` more than 5 minutes in the future.
 
 ### Still open
@@ -173,6 +174,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 
 ## Data model
 - **Supplier:** name, optional WhatsApp number, notes. Deleting a supplier soft-deletes its products.
+  - The WhatsApp number is Brazilian: the area code and 8 or 9 digits, typed with or without `+55`, spaces, parentheses and hyphens. The app stores its digits always with the 55, because a `wa.me` link needs the country code, and shows it as `(11) 90000-0000`. A number of another country is refused. `SupplierRules` in `:core:domain` holds the rule; the server only bounds the length (decided in #63, 2026-12-24).
 - **Product:** name, description, supplier, units per package (at least 1), minimum and target stock. Minimum and target are optional but set together, with minimum <= target. No sku, unit or package name.
 - **Count:** supplier, author (who counted), sender (who sent), counted at.
 - **CountItem:** product, quantity in units, optional note.
