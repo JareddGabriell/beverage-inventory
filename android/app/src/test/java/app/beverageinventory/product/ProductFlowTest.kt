@@ -97,6 +97,21 @@ class ProductFlowTest {
         waitFor("Mínimo 10 · Ideal 24")
     }
 
+    @Test
+    fun theManagerDeletesAProductAndTheSupplierStays() {
+        runTest { database.productDao().upsert(aProduct(supplier.id, name = "Suco de uva")) }
+        openTheSupplier()
+        waitFor("Suco de uva")
+        compose.onNodeWithText("Suco de uva", substring = true).performClick()
+        waitForTheFields()
+
+        compose.onNodeWithText("Excluir produto").performScrollTo().performClick()
+        compose.onNodeWithText("Excluir").performClick()
+
+        waitFor("Nenhum produto ainda.")
+        waitFor("Aurora")
+    }
+
     /** The whole supplier went: back leads to the list of suppliers, not to the products of one that is gone. */
     @Test
     fun aProductIsNotSavedUnderASupplierDeletedOnAnotherPhone() {

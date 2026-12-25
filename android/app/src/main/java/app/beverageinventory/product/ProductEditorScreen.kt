@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,9 +25,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.beverageinventory.R
 import app.beverageinventory.domain.ProductProblem
+import app.beverageinventory.ui.form.DeleteDialog
 import app.beverageinventory.ui.form.FormColumn
 import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.theme.AppButton
+import app.beverageinventory.ui.theme.AppTextButton
 import java.util.UUID
 
 /** What the user does in the product editor. */
@@ -37,6 +40,9 @@ class ProductEditorActions(
     val onMinimumChange: (String) -> Unit = {},
     val onTargetChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
+    val onDelete: () -> Unit = {},
+    val onConfirmDelete: () -> Unit = {},
+    val onDismissDelete: () -> Unit = {},
 )
 
 /** The editor of the product [productId] of a supplier, or of a new one when it is null, connected to its ViewModel. */
@@ -60,11 +66,14 @@ fun ProductEditorRoute(
             onMinimumChange = viewModel::onMinimumChange,
             onTargetChange = viewModel::onTargetChange,
             onSave = viewModel::onSave,
+            onDelete = viewModel::onDelete,
+            onConfirmDelete = viewModel::onConfirmDelete,
+            onDismissDelete = viewModel::onDismissDelete,
         ),
     )
 }
 
-/** The fields of a product. */
+/** The fields of a product, with the delete below for one that exists. */
 @Composable
 fun ProductEditorScreen(state: ProductEditorUiState, actions: ProductEditorActions) {
     FormColumn(verticalArrangement = Arrangement.Top) { fieldModifier ->
@@ -125,7 +134,27 @@ fun ProductEditorScreen(state: ProductEditorUiState, actions: ProductEditorActio
         AppButton(onClick = actions.onSave, modifier = fieldModifier, enabled = state.canSave) {
             Text(stringResource(R.string.product_save))
         }
+        if (state.exists) {
+            Spacer(Modifier.height(16.dp))
+            AppTextButton(onClick = actions.onDelete, modifier = fieldModifier) {
+                Text(stringResource(R.string.product_delete), color = MaterialTheme.colorScheme.error)
+            }
+        }
     }
+    if (state.confirmingDelete) {
+        ProductDeleteDialog(onConfirm = actions.onConfirmDelete, onDismiss = actions.onDismissDelete)
+    }
+}
+
+/** Asks before a product is deleted. */
+@Composable
+internal fun ProductDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    DeleteDialog(
+        title = stringResource(R.string.product_delete_title),
+        message = stringResource(R.string.product_delete_message),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 /** A whole number, with the [hint] below it or, in its place, the [problem] of the last attempt to save. */

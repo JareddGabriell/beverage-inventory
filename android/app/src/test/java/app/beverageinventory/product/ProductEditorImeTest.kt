@@ -24,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The keyboard (IME) does not cover the save of the product editor, the longest form of the app. */
+/** The keyboard (IME) covers neither action of the product editor, the longest form of the app. */
 @RunWith(AndroidJUnit4::class)
 class ProductEditorImeTest {
 
@@ -32,13 +32,13 @@ class ProductEditorImeTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun theKeyboardDoesNotCoverTheSave() {
+    fun theKeyboardDoesNotCoverTheActions() {
         compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
         compose.setContent {
             BeverageInventoryTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
                     Box(Modifier.padding(padding)) {
-                        ProductEditorScreen(ProductEditorUiState(name = "Suco de uva"), ProductEditorActions())
+                        ProductEditorScreen(ProductEditorUiState(exists = true, name = "Suco de uva"), ProductEditorActions())
                     }
                 }
             }
@@ -57,7 +57,9 @@ class ProductEditorImeTest {
             ViewCompat.dispatchApplyWindowInsets(decor, insets)
         }
 
-        val save = compose.onNodeWithText("Salvar").performScrollTo().getBoundsInRoot()
-        assertThat(save.bottom.value).isLessThanOrEqualTo((rootHeight - keyboardHeight + 1.dp).value)
+        for (action in listOf("Salvar", "Excluir produto")) {
+            val button = compose.onNodeWithText(action).performScrollTo().getBoundsInRoot()
+            assertThat(button.bottom.value).isLessThanOrEqualTo((rootHeight - keyboardHeight + 1.dp).value)
+        }
     }
 }

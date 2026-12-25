@@ -2,6 +2,7 @@ package app.beverageinventory.product
 
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,10 +60,16 @@ class ProductScreensScreenshotTest {
     fun editorRefusedDark() = capture(darkTheme = true) { Editor(refused) }
 
     @Test
-    fun editorOfADeletedProduct() = capture(darkTheme = false) { Editor(existing.copy(productDeleted = true)) }
+    fun editorOfADeletedProduct() = capture(darkTheme = false) { Editor(deleted) }
 
     @Test
-    fun editorOfADeletedProductDark() = capture(darkTheme = true) { Editor(existing.copy(productDeleted = true)) }
+    fun editorOfADeletedProductDark() = capture(darkTheme = true) { Editor(deleted) }
+
+    @Test
+    fun deleteWarning() = captureDialog(darkTheme = false)
+
+    @Test
+    fun deleteWarningDark() = captureDialog(darkTheme = true)
 
     @Composable
     private fun Products(isManager: Boolean, products: List<ProductItem> = longNames) {
@@ -77,6 +84,13 @@ class ProductScreensScreenshotTest {
     private fun capture(darkTheme: Boolean, content: @Composable () -> Unit) {
         compose.setContent { BeverageInventoryTheme(darkTheme = darkTheme) { Surface(content = content) } }
         compose.onRoot().captureRoboImage()
+    }
+
+    private fun captureDialog(darkTheme: Boolean) {
+        compose.setContent {
+            BeverageInventoryTheme(darkTheme = darkTheme) { ProductDeleteDialog(onConfirm = {}, onDismiss = {}) }
+        }
+        compose.onNode(isDialog()).captureRoboImage()
     }
 
     /** Invented data (security.md). */
@@ -100,12 +114,14 @@ class ProductScreensScreenshotTest {
             item("Suco de uva", unitsPerPackage = 6, stockLevels = StockLevels(10, 24)),
         )
         val existing = ProductEditorUiState(
+            exists = true,
             name = LONG_NAME,
             description = DESCRIPTION,
             unitsPerPackage = "12",
             minimum = "24",
             target = "120",
         )
+        val deleted = existing.copy(exists = false, productDeleted = true)
         val refused = ProductEditorUiState(
             name = "Suco de uva",
             unitsPerPackage = "0",

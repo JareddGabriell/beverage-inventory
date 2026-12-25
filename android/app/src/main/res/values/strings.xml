@@ -53,6 +53,7 @@
         <item quantity="other">%d itens ainda não foram enviados. Eles continuam guardados neste aparelho e serão enviados depois do próximo login.</item>
     </plurals>
     <string name="cancel">Cancelar</string>
+    <string name="delete_confirm">Excluir</string>
 
     <!-- Tabs (#61) -->
     <string name="tab_suppliers">Fornecedores</string>
@@ -101,7 +102,6 @@
     <string name="supplier_delete">Excluir fornecedor</string>
     <string name="supplier_delete_title">Excluir este fornecedor?</string>
     <string name="supplier_delete_message">Os produtos dele também serão excluídos. As contagens já feitas continuam no histórico.</string>
-    <string name="supplier_delete_confirm">Excluir</string>
 
     <!-- Device queue (#62) -->
     <string name="device_queue_pending">Aguardando envio</string>
@@ -166,6 +166,9 @@
     <string name="product_deleted_elsewhere">Este produto foi excluído em outro aparelho. As alterações não foram salvas.</string>
     <string name="product_supplier_deleted_elsewhere">O fornecedor deste produto foi excluído em outro aparelho. O produto não foi salvo.</string>
     <string name="product_save">Salvar</string>
+    <string name="product_delete">Excluir produto</string>
+    <string name="product_delete_title">Excluir este produto?</string>
+    <string name="product_delete_message">As contagens já feitas continuam no histórico.</string>
 
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>

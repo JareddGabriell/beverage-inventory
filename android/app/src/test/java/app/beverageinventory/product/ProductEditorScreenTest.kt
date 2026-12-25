@@ -134,6 +134,35 @@ class ProductEditorScreenTest {
         compose.onNodeWithText("Salvar").assertIsNotEnabled()
     }
 
+    @Test
+    fun theDeleteOfAnExistingProductIsAskedFor() {
+        show(ProductEditorUiState(exists = true, name = "Suco de uva"))
+        compose.onNodeWithText("Excluir este produto?").assertDoesNotExist()
+
+        compose.onNodeWithText("Excluir produto").performScrollTo().performClick()
+
+        assertThat(events).containsExactly("delete")
+    }
+
+    @Test
+    fun aNewProductHasNoDelete() {
+        show(ProductEditorUiState(name = "Suco de uva"))
+
+        compose.onNodeWithText("Excluir produto").assertDoesNotExist()
+    }
+
+    @Test
+    fun theConfirmationSaysThatTheCountsStay() {
+        show(ProductEditorUiState(exists = true, name = "Suco de uva", confirmingDelete = true))
+
+        compose.onNodeWithText("Excluir este produto?").assertIsDisplayed()
+        compose.onNodeWithText("As contagens já feitas continuam no histórico.").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("Excluir").performClick()
+
+        assertThat(events).containsExactly("dismiss", "confirm")
+    }
+
     private fun refused(vararg problems: ProductProblem) =
         ProductEditorUiState(name = "Suco de uva", problems = problems.toSet())
 
@@ -177,6 +206,9 @@ class ProductEditorScreenTest {
                         state = state.copy(target = it)
                     },
                     onSave = { events += "save" },
+                    onDelete = { events += "delete" },
+                    onConfirmDelete = { events += "confirm" },
+                    onDismissDelete = { events += "dismiss" },
                 ),
             )
         }

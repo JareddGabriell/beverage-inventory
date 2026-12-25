@@ -155,6 +155,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - Catalog edits compare the `updated_at` set by the device.
 - The phone gives every catalog edit and delete the later of its clock and 1 ms after the stored version's `updated_at` (`CatalogRepository`). So an edit made after the clock moved back, or in the same millisecond, is still newer than the version it replaces and is not refused as `stale`. `deleted_at` stays the time of the clock (decided in #63, 2026-12-25).
 - Saving in an editor never brings back what another phone deleted. When the pull stored the delete while the editor was open, `CatalogRepository` saves nothing, and the editor says so and keeps what was typed. A product is not saved under a deleted supplier either, which the server would refuse (decided in #64, 2026-12-25).
+  - The manager can also delete one product, in its editor and after a confirmation. It is a soft delete, and the counts that have the product stay, because they are history (decided in #64, 2026-12-25).
   - LANDMINE: the phone only knows the deletes it has pulled. An edit saved before that pull is newer than the delete, so last-write-wins still undoes the delete on the server.
 - The server rejects an `updated_at` more than 5 minutes in the future.
 

@@ -236,6 +236,24 @@ class ChangePullerTest {
         assertThat(phone.database.supplierDao().observeAll().first()).containsExactly(newer)
     }
 
+    /** The delete has not reached the server yet, so its page still has the product (#64). */
+    @Test
+    fun aProductDeletedHereDoesNotComeBackWithAnOlderPage() = runTest {
+        phone.signIn(manager, role = "manager")
+        val supplier = aSupplier(updatedAt = EDITED_AT)
+        val product = aProduct(supplier.id)
+        phone.database.supplierDao().upsert(supplier)
+        phone.database.productDao().upsert(product)
+        phone.catalog.deleteProduct(product.id, EDITED_AT.plusSeconds(60), manager)
+        phone.losesAnswers = true
+        phone.pullAnswer = { page(listOf(product.pulled()), cursor = "c1") }
+
+        sync()
+
+        assertThat(phone.database.productDao().observeBySupplier(supplier.id).first()).isEmpty()
+        assertThat(phone.pendingIds()).containsExactly(product.id)
+    }
+
     /** The editor was open since before the pull, so it still has the supplier and the product as they were (#64). */
     @Test
     fun anEditSavedAfterThePullOfADeleteIsRefused() = runTest {

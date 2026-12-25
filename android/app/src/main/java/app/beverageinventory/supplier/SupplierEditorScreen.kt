@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.beverageinventory.R
+import app.beverageinventory.ui.form.DeleteDialog
 import app.beverageinventory.ui.form.FormColumn
 import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.theme.AppButton
@@ -136,13 +136,10 @@ private fun WhatsappField(state: SupplierEditorUiState, onChange: (String) -> Un
 /** Asks before a supplier and its products are deleted. */
 @Composable
 internal fun SupplierDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.supplier_delete_title)) },
-        text = { Text(stringResource(R.string.supplier_delete_message)) },
-        confirmButton = {
-            AppTextButton(onClick = onConfirm) { Text(stringResource(R.string.supplier_delete_confirm)) }
-        },
-        dismissButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    DeleteDialog(
+        title = stringResource(R.string.supplier_delete_title),
+        message = stringResource(R.string.supplier_delete_message),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
 }

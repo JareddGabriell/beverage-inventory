@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ProductEditorUiState(
+    /** Whether the product is on this device already: only then can it be deleted. */
+    val exists: Boolean = false,
     /** The product is being read; the fields wait for it. */
     val loading: Boolean = false,
     val name: String = "",
@@ -32,8 +34,10 @@ data class ProductEditorUiState(
     val target: String = "",
     /** What the last attempt to save found in the numbers, until the field changes. */
     val problems: Set<ProductProblem> = emptySet(),
-    /** A save is being written. */
+    /** A save or a delete is being written. */
     val writing: Boolean = false,
+    /** The confirmation of the delete is open. */
+    val confirmingDelete: Boolean = false,
     /** The last attempt to save found that another phone deleted the product. Nothing was saved, and nothing can be. */
     val productDeleted: Boolean = false,
     /** The same, for the supplier of the product. */
@@ -45,7 +49,8 @@ data class ProductEditorUiState(
         get() = name.isNotBlank() && !loading && !writing && !productDeleted && !supplierDeleted && !finished
 
     /** Leaves the typed values out, so a log line cannot carry them (security.md). */
-    override fun toString(): String = "ProductEditorUiState(loading=$loading, problems=$problems, writing=$writing, " +
+    override fun toString(): String = "ProductEditorUiState(exists=$exists, loading=$loading, " +
+        "problems=$problems, writing=$writing, confirmingDelete=$confirmingDelete, " +
         "productDeleted=$productDeleted, supplierDeleted=$supplierDeleted, finished=$finished)"
 }
 
@@ -62,7 +67,7 @@ class ProductEditorViewModel @AssistedInject constructor(
     // saving again cannot make a second one.
     private val id = existingId ?: UUID.randomUUID()
 
-    private val state = MutableStateFlow(ProductEditorUiState(loading = existingId != null))
+    private val state = MutableStateFlow(ProductEditorUiState(exists = existingId != null, loading = existingId != null))
     val uiState: StateFlow<ProductEditorUiState> = state.asStateFlow()
 
     init {
@@ -107,8 +112,8 @@ class ProductEditorViewModel @AssistedInject constructor(
         if (!current.canSave) return
         when (val numbers = ProductRules.numbersOf(current.unitsPerPackage, current.minimum, current.target)) {
             is ProductNumbers.Refused -> state.update { it.copy(problems = numbers.problems) }
-            is ProductNumbers.Valid -> write(
-                ProductEntity(
+            is ProductNumbers.Valid -> {
+                val product = ProductEntity(
                     id = id,
                     supplierId = supplierId,
                     name = current.name.trim(),
@@ -118,19 +123,38 @@ class ProductEditorViewModel @AssistedInject constructor(
                     targetStock = numbers.stockLevels?.target,
                     updatedAt = clock.instant(),
                     deletedAt = null,
-                ),
-            )
+                )
+                write { managerId -> catalog.saveProduct(product, authorId = managerId) }
+            }
         }
     }
 
-    /** Saves as the signed-in user, then finishes, unless the product is gone. Without a user, the app root leaves this screen. */
-    private fun write(product: ProductEntity) {
-        state.update { it.copy(writing = true) }
+    fun onDelete() = state.update { it.copy(confirmingDelete = it.exists && !it.loading && !it.writing) }
+
+    fun onDismissDelete() = state.update { it.copy(confirmingDelete = false) }
+
+    fun onConfirmDelete() {
+        if (!state.value.confirmingDelete) return
+        write { managerId ->
+            // Already deleted by another phone is as good: nothing is left to do.
+            catalog.deleteProduct(id, deletedAt = clock.instant(), authorId = managerId)
+            CatalogSave.Saved
+        }
+    }
+
+    /**
+     * Runs [change] with the id of the signed-in user, then finishes, unless
+     * the product is gone. Without a user, the app root leaves this screen.
+     */
+    private fun write(change: suspend (managerId: UUID) -> CatalogSave) {
+        state.update { it.copy(writing = true, confirmingDelete = false) }
         viewModelScope.launch {
             val session = sessions.session.first()
-            val result = session?.let { catalog.saveProduct(product, authorId = UUID.fromString(it.userId)) }
+            val result = session?.let { change(UUID.fromString(it.userId)) }
             state.update {
+                val gone = result == CatalogSave.ProductDeleted || result == CatalogSave.SupplierDeleted
                 it.copy(
+                    exists = it.exists && !gone,
                     writing = false,
                     finished = result == CatalogSave.Saved,
                     productDeleted = result == CatalogSave.ProductDeleted,

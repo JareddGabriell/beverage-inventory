@@ -194,9 +194,10 @@ class ProductEditorViewModelTest {
         val editor = editor(stored.id)
 
         editor.uiState.test {
-            assertThat(awaitItem()).isEqualTo(ProductEditorUiState(loading = true))
+            assertThat(awaitItem()).isEqualTo(ProductEditorUiState(exists = true, loading = true))
             assertThat(awaitItem()).isEqualTo(
                 ProductEditorUiState(
+                    exists = true,
                     name = "Suco de uva",
                     description = "Garrafa de 1 litro",
                     unitsPerPackage = "6",
@@ -234,6 +235,7 @@ class ProductEditorViewModelTest {
         val state = editor.uiState.first { !it.writing }
 
         assertThat(state.productDeleted).isTrue()
+        assertThat(state.exists).isFalse()
         assertThat(state.canSave).isFalse()
         assertThat(state.finished).isFalse()
         assertThat(products()).isEmpty()
@@ -255,6 +257,54 @@ class ProductEditorViewModelTest {
         assertThat(state.finished).isFalse()
         assertThat(products()).isEmpty()
         assertThat(phone.database.outboxDao().pending()).isEmpty()
+    }
+
+    @Test
+    fun aDeleteAsksFirst() = runTest {
+        phone.database.productDao().upsert(stored)
+        val editor = editor(stored.id)
+        editor.uiState.first { !it.loading }
+
+        editor.onDelete()
+        assertThat(editor.uiState.value.confirmingDelete).isTrue()
+        editor.onDismissDelete()
+        editor.onConfirmDelete()
+
+        assertThat(editor.uiState.value.confirmingDelete).isFalse()
+        assertThat(editor.uiState.value.writing).isFalse()
+        assertThat(products()).containsExactly(stored)
+    }
+
+    @Test
+    fun aConfirmedDeleteTakesTheProductAlone() = runTest {
+        val other = aProduct(supplier.id, name = "Água com gás")
+        phone.database.productDao().upsert(stored)
+        phone.database.productDao().upsert(other)
+        val editor = editor(stored.id)
+        editor.uiState.first { !it.loading }
+        editor.onDelete()
+
+        editor.onConfirmDelete()
+        editor.onConfirmDelete()
+        val state = editor.uiState.first { it.finished || !it.writing }
+
+        assertThat(state.finished).isTrue()
+        assertThat(state.confirmingDelete).isFalse()
+        assertThat(products()).containsExactly(other)
+        assertThat(phone.database.supplierDao().observeAll().first()).containsExactly(supplier)
+        val entry = phone.database.outboxDao().pending().single()
+        assertThat(entry.entityId).isEqualTo(stored.id)
+        assertThat(entry.authorId).isEqualTo(UUID.fromString(session.userId))
+    }
+
+    @Test
+    fun aNewProductCannotBeDeleted() = runTest {
+        val editor = editor()
+
+        editor.onDelete()
+
+        assertThat(editor.uiState.value.exists).isFalse()
+        assertThat(editor.uiState.value.confirmingDelete).isFalse()
     }
 
     /** The session can end with the editor open; the app root then shows the login. */

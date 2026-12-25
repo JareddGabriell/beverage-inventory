@@ -310,7 +310,7 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | List the manager adds to, such as Fornecedores: name in the headline, the rest below it, a divider between items. Staff gets the same list without the button, and a tap only where it opens something staff can read | `ListItem`, `HorizontalDivider`, `AddButton` (`ui/list`: `ExtendedFloatingActionButton` with icon and text), 88dp free under the last item | M3 default |
 | List under its owner, such as the products of a supplier: the owner first, its name in `titleLarge` and the rest in `onSurfaceVariant`, with the edit of the owner below for the manager, then the list | `Text`, `AppTextButton`, then the list above | M3 default |
 | Refusal of a whole form, such as saving what another phone deleted: the reason in `error` above the main action, which is disabled | `FormError` | M3 default |
-| Editor opened over the tabs: the form layout from the top, the main action below the fields and, for what exists, the delete below it in `error` | `FormColumn` with `Arrangement.Top`, `AppButton`, `AppTextButton`, then an `AlertDialog` to confirm | M3 default |
+| Editor opened over the tabs: the form layout from the top, the main action below the fields and, for what exists, the delete below it in `error` | `FormColumn` with `Arrangement.Top`, `AppButton`, `AppTextButton`, then `DeleteDialog` to confirm | M3 default |
 | Tonal highlight in the lighter brand green | `secondaryContainer` (#4BA48C) with `onSecondaryContainer` (#00261A) text; `FilledTonalButton` uses these roles by default | `references/restaurante.md`; decided above |
 
 ## Logo and name

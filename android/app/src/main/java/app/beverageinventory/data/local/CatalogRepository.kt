@@ -66,8 +66,7 @@ class CatalogRepository @Inject constructor(
     }
 
     /**
-     * Creates, edits or, with deletedAt set, deletes a product. [authorId] is
-     * the signed-in user. Its updatedAt is handled as in [saveSupplier], and
+     * Creates or edits a product. [authorId] is the signed-in user. Its updatedAt is handled as in [saveSupplier], and
      * neither a deleted product nor one of a deleted supplier is saved.
      *
      * LANDMINE: a supplier that is not on this device at all does not stop
@@ -103,6 +102,16 @@ class CatalogRepository @Inject constructor(
             saveProduct(product.copy(updatedAt = deletedAt, deletedAt = deletedAt), authorId)
         }
         saveSupplier(supplier.copy(updatedAt = deletedAt, deletedAt = deletedAt), authorId)
+    }
+
+    /**
+     * Soft-deletes a product. Its counts stay, because they are history.
+     * Nothing happens when it is already deleted. [authorId] is the
+     * signed-in user.
+     */
+    suspend fun deleteProduct(id: UUID, deletedAt: Instant, authorId: UUID) = database.withTransaction {
+        val product = database.productDao().find(id) ?: return@withTransaction
+        saveProduct(product.copy(updatedAt = deletedAt, deletedAt = deletedAt), authorId)
     }
 
     /**
