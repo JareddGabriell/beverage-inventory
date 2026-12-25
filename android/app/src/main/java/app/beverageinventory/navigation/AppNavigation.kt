@@ -19,6 +19,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SuppliersKey : NavKey
 
+/** The editor of the supplier [supplierId], or of a new one when it is null; for the manager only. */
+@Serializable
+data class SupplierEditorKey(val supplierId: String?) : NavKey
+
 /** The tab of the stock count (#65). */
 @Serializable
 data object CountKey : NavKey

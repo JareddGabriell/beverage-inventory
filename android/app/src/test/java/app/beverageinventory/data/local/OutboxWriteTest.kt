@@ -197,6 +197,64 @@ class OutboxWriteTest {
         assertThat(database.countDao().observeAll().first()).containsExactly(CountWithItems(count, items))
     }
 
+    /** The products go first, and an entry for each row that changed: the one already deleted is not touched. */
+    @Test
+    fun deletingASupplierDeletesItsProductsAndQueuesEachDelete() = runTest {
+        val deletedAt = Instant.parse("2026-03-14T15:00:00Z")
+        val supplier = aSupplier(id = supplierId)
+        val juice = aProduct(supplierId, name = "Suco de uva")
+        val water = aProduct(supplierId, name = "Água com gás")
+        val alreadyDeleted = aProduct(supplierId, name = "Chá gelado", deletedAt = EDITED_AT)
+        val ofAnother = aProduct(UUID.randomUUID(), name = "Suco de caju")
+        database.supplierDao().upsert(supplier)
+        listOf(juice, water, alreadyDeleted, ofAnother).forEach { database.productDao().upsert(it) }
+
+        catalog.deleteSupplier(supplierId, deletedAt, authorId = userId)
+
+        assertThat(database.supplierDao().observeAll().first()).isEmpty()
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).isEmpty()
+        assertThat(database.productDao().observeBySupplier(ofAnother.supplierId).first()).containsExactly(ofAnother)
+        val queued = database.outboxDao().pending()
+        assertThat(queued.map { it.entityType to it.entityId }).containsExactly(
+            OutboxEntityType.PRODUCT to water.id,
+            OutboxEntityType.PRODUCT to juice.id,
+            OutboxEntityType.SUPPLIER to supplierId,
+        )
+        for (entry in queued) {
+            val payload = Json.parseToJsonElement(entry.payload).jsonObject
+            assertThat(payload.getValue("deletedAt").jsonPrimitive.content).isEqualTo(deletedAt.toString())
+            assertThat(payload.getValue("updatedAt").jsonPrimitive.content).isEqualTo(deletedAt.toString())
+            assertThat(entry.authorId).isEqualTo(userId)
+        }
+    }
+
+    /** The supplier is the last write, so everything before it has to be undone. */
+    @Test
+    fun nothingIsDeletedWhenTheEntryOfTheSupplierFails() = runTest {
+        val supplier = aSupplier(id = supplierId)
+        val product = aProduct(supplierId)
+        database.supplierDao().upsert(supplier)
+        database.productDao().upsert(product)
+        breakTheOutbox(condition = "WHEN NEW.entity_type = 'SUPPLIER'")
+
+        assertFailure { catalog.deleteSupplier(supplierId, deletedAt = savedAt, authorId = userId) }
+            .isInstanceOf<SQLiteException>()
+
+        assertThat(database.supplierDao().observeAll().first()).containsExactly(supplier)
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).containsExactly(product)
+        assertThat(database.outboxDao().pending()).isEmpty()
+    }
+
+    /** A second tap, or a delete that another phone already made. */
+    @Test
+    fun deletingADeletedSupplierQueuesNothing() = runTest {
+        database.supplierDao().upsert(aSupplier(id = supplierId, deletedAt = EDITED_AT))
+
+        catalog.deleteSupplier(supplierId, deletedAt = savedAt, authorId = userId)
+
+        assertThat(database.outboxDao().pending()).isEmpty()
+    }
+
     private suspend fun assertQueued(type: OutboxEntityType, entityId: UUID, payload: String) {
         val entry = database.outboxDao().pending().single()
         assertThat(Json.parseToJsonElement(entry.payload)).isEqualTo(Json.parseToJsonElement(payload))
@@ -219,10 +277,10 @@ class OutboxWriteTest {
         Json.parseToJsonElement(database.outboxDao().pending().single().payload)
             .jsonObject.getValue(name).jsonPrimitive.content
 
-    /** Makes every insert into the real outbox table fail, as a full disk would. */
-    private fun breakTheOutbox() {
+    /** Makes the inserts into the real outbox table fail, as a full disk would: all of them, or those of [condition]. */
+    private fun breakTheOutbox(condition: String = "") {
         database.openHelper.writableDatabase.execSQL(
-            "CREATE TRIGGER broken_outbox BEFORE INSERT ON outbox " +
+            "CREATE TRIGGER broken_outbox BEFORE INSERT ON outbox $condition " +
                 "BEGIN SELECT RAISE(ABORT, 'broken outbox'); END",
         )
     }
