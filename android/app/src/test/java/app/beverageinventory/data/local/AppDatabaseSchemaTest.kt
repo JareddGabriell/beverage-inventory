@@ -1,6 +1,7 @@
 package app.beverageinventory.data.local
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import assertk.assertThat
@@ -57,6 +58,17 @@ class AppDatabaseSchemaTest {
         }
     }
 
+    /** Version 2 (#62), frozen as version 1 is once it is in main. */
+    @Test
+    fun theExportedVersion2IsFrozen() {
+        helper.createDatabase(databasePath, 2).use { db ->
+            db.query("SELECT identity_hash FROM room_master_table").use { cursor ->
+                assertThat(cursor.moveToFirst()).isTrue()
+                assertThat(cursor.getString(0)).isEqualTo("a43d1652bce9a0c40730660cf6751e89")
+            }
+        }
+    }
+
     @Test
     fun theAppOpensADatabaseCreatedFromTheExportedVersion1() = runTest {
         helper.createDatabase(databasePath, 1).use { db ->
@@ -92,5 +104,33 @@ class AppDatabaseSchemaTest {
         } finally {
             database.close()
         }
+    }
+
+    /**
+     * Version 2 adds whether the pull is stuck (#62). The queue and the
+     * cursor stay, and the pull is not stuck until a run finds it so.
+     */
+    @Test
+    fun version1MigratesToVersion2KeepingTheQueueAndTheCursor() {
+        helper.createDatabase(databasePath, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox " +
+                    "(entity_type, entity_id, payload, author_id, created_at, status, rejection_reason) " +
+                    "VALUES ('COUNT', X'6f1c2a4e1d0b4b7e9a352f8e7c1d9b01', '{}', " +
+                    "X'a1b2c3d4e5f64a7b8c9d0e1f2a3b4c05', 1773489600000, 'REJECTED', 'NO_ITEMS')",
+            )
+            db.execSQL("INSERT INTO sync_cursor (cursor, id) VALUES ('c1', 1)")
+        }
+
+        helper.runMigrationsAndValidate(databasePath, 2, true).use { db ->
+            assertThat(db.firstString("SELECT rejection_reason FROM outbox WHERE status = 'REJECTED'"))
+                .isEqualTo("NO_ITEMS")
+            assertThat(db.firstString("SELECT cursor FROM sync_cursor")).isEqualTo("c1")
+            assertThat(db.firstString("SELECT COUNT(*) FROM sync_pull_stuck")).isEqualTo("0")
+        }
+    }
+
+    private fun SupportSQLiteDatabase.firstString(sql: String): String? = query(sql).use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
     }
 }
