@@ -7,6 +7,7 @@ import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionRepository
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
@@ -19,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** What a run of the sender ended with. */
 enum class SendResult {
@@ -120,17 +122,43 @@ class OutboxSender @Inject constructor(
     ): Boolean {
         if (result.type != entry.entityType.name || result.id != entry.entityId.toString()) return false
         when (result.result) {
-            "applied", "duplicate", "stale" -> database.outboxDao().delete(entry.id)
+            "applied", "duplicate" -> database.outboxDao().delete(entry.id)
+            "stale" -> {
+                database.outboxDao().delete(entry.id)
+                if (entry.isStillShown()) database.syncCursorDao().clear()
+            }
             "forbidden", "invalid" -> when {
                 !sameUser -> return false
                 // Stays pending: it goes again on every run, and is accepted
                 // after the manager signs in and sends the catalog edit.
                 result.reason in MISSING_CATALOG && entry.countsAnyOf(hold.catalogIds) -> hold.counts += entry.id
-                else -> database.outboxDao().reject(entry.id, result.reason ?: result.result)
+                else -> {
+                    database.outboxDao().reject(entry.id, result.reason ?: result.result)
+                    if (entry.isStillShown()) database.syncCursorDao().clear()
+                }
             }
             else -> return false
         }
         return true
+    }
+
+    /**
+     * Whether this refused catalog edit is what the phone still shows: the
+     * stored row has its updatedAt. A later edit made here, or a newer version
+     * pulled from the server, changed that. The server's row did not change,
+     * so no pull from the cursor sends it again: the cursor is cleared, and the
+     * pull of the same cycle starts from the beginning (#60). The row stays
+     * until then: the server may have it (offline-sync.md). Counts are
+     * append-only and stay as they are.
+     */
+    private suspend fun OutboxEntryEntity.isStillShown(): Boolean {
+        val stored = when (entityType) {
+            OutboxEntityType.SUPPLIER -> database.supplierDao().updatedAt(entityId)
+            OutboxEntityType.PRODUCT -> database.productDao().updatedAt(entityId)
+            OutboxEntityType.COUNT -> return false
+        }
+        val refused = json.parseToJsonElement(payload).jsonObject["updatedAt"]?.jsonPrimitive?.content?.let(Instant::parse)
+        return stored != null && stored == refused
     }
 
     /** Whether this is a count whose supplier, or one of its products, is in [ids]. */
@@ -144,9 +172,6 @@ class OutboxSender @Inject constructor(
     private class Hold(val catalogIds: Set<String>, val counts: MutableSet<Long> = mutableSetOf())
 
     private companion object {
-        /** The version of the payloads in OutboxPayloads.kt. */
-        const val PAYLOAD_VERSION = "v1"
-
         /** The server refuses a push with more items than this. */
         const val MAX_ITEMS = 200
 

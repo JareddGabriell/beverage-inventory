@@ -27,6 +27,10 @@ interface OutboxDao {
     @Query("SELECT COALESCE(MAX(id), 0) FROM outbox WHERE status = 'PENDING'")
     fun observeNewestPendingId(): Flow<Long>
 
+    /** The supplier and product edits the server rejected, in the order they were made. */
+    @Query("SELECT * FROM outbox WHERE status = 'REJECTED' AND entity_type IN ('SUPPLIER', 'PRODUCT') ORDER BY id")
+    suspend fun rejectedCatalogEdits(): List<OutboxEntryEntity>
+
     /** How many entries are still to be sent. */
     @Query("SELECT COUNT(*) FROM outbox WHERE status = 'PENDING'")
     suspend fun pendingCount(): Int

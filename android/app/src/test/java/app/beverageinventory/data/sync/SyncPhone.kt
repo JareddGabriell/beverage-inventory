@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
@@ -33,8 +34,9 @@ import org.junit.rules.TemporaryFolder
 
 /**
  * A phone and its server, as a JUnit rule. The database, the session file,
- * the HTTP client and the sender are the real ones. The server is a
- * MockWebServer that remembers the ids it applied, so a resend is a duplicate.
+ * the HTTP client, the sender and the puller are the real ones. The server is
+ * a MockWebServer that remembers the ids it applied, so a resend is a
+ * duplicate, and that answers a pull with the page a test gives it.
  */
 class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase) : ExternalResource() {
     private val folder = TemporaryFolder()
@@ -49,6 +51,8 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
     lateinit var sessions: SessionRepository
         private set
     lateinit var sender: OutboxSender
+        private set
+    lateinit var puller: ChangePuller
         private set
     lateinit var counts: CountRepository
         private set
@@ -78,9 +82,20 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
     @Volatile
     var onPush: () -> Unit = {}
 
+    /** The since of every pull the server got with a good token, in order: null for a pull from the start. */
+    val pulls = CopyOnWriteArrayList<String?>()
+
+    /** Answers a pull from its since. By default there is no change, and the cursor stays as it was. */
+    @Volatile
+    var pullAnswer: (since: String?) -> MockResponse = { since -> page(emptyList(), cursor = since ?: "empty") }
+
+    /** Runs on the server's thread when a pull arrives, before it is answered. */
+    @Volatile
+    var onPull: (since: String?) -> Unit = {}
+
     override fun before() {
         folder.create()
-        auth.answer = ::push
+        auth.answer = { request -> if (request.url.encodedPath == "/sync/pull") pull(request) else push(request) }
         server.dispatcher = auth
         server.start()
         val plainClient = NetworkModule.okHttpClient()
@@ -101,6 +116,7 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
         counts = CountRepository(database, outbox, json)
         catalog = CatalogRepository(database, outbox, json)
         sender = OutboxSender(database, sessions, api, json)
+        puller = ChangePuller(database, sessions, api, json)
     }
 
     /** The process dies and starts again: only what is in the database file is left of the queue. */
@@ -143,6 +159,9 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
     /** The ids of each push, in order. */
     fun pushedIds(): List<List<String>> = pushes.map { push -> push.items.map { it.id() } }
 
+    /** The cursor this phone keeps, or null before its first page. */
+    suspend fun cursor(): String? = database.syncCursorDao().current()
+
     fun appliedOnce(item: PushItem): PushResult =
         if (applied.addIfAbsent(item.id())) item.answered("applied") else item.answered("duplicate", "ALREADY_APPLIED")
 
@@ -158,7 +177,29 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
             .body(Json.encodeToString(response))
             .build()
     }
+
+    private fun pull(request: RecordedRequest): MockResponse {
+        val since = request.url.queryParameter("since")
+        pulls += since
+        onPull(since)
+        return pullAnswer(since)
+    }
 }
+
+/** A page of GET /sync/pull, as the server writes it. */
+fun page(changes: List<PulledChange>, cursor: String, hasMore: Boolean = false): MockResponse = MockResponse.Builder()
+    .addHeader("Content-Type", "application/json")
+    .body(Json.encodeToString(PulledPage(version = "v1", changes = changes, cursor = cursor, hasMore = hasMore)))
+    .build()
+
+/** The page as the server sends it, with its version, which the app does not read. */
+@Serializable
+private data class PulledPage(
+    val version: String,
+    val changes: List<PulledChange>,
+    val cursor: String,
+    val hasMore: Boolean,
+)
 
 fun PushItem.id(): String = payload.getValue("id").jsonPrimitive.content
 

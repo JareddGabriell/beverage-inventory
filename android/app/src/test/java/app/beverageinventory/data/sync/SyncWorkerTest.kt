@@ -40,7 +40,7 @@ class SyncWorkerTest {
     val phone = SyncPhone()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val factory = SyncWorkerFactory { phone.sender }
+    private val factory = SyncWorkerFactory({ phone.sender }, { phone.puller })
     private val scheduler = SyncScheduler { WorkManager.getInstance(context) }
 
     /** The clock of WorkManager: a retry waits for it. */

@@ -9,8 +9,8 @@ import javax.inject.Inject
 import javax.inject.Provider
 
 /**
- * Sends the outbox in the background, and tries again when the server did not
- * acknowledge everything. After [MAX_RETRIES], about 10 minutes, it leaves the
+ * Sends the outbox in the background, then pulls the server's changes, and
+ * tries again when either did not finish. After [MAX_RETRIES], about 10 minutes, it leaves the
  * queue to the next periodic run: the wait doubles each time, up to 5 hours.
  *
  * LANDMINE: WorkManager stores the name of this class with the work it keeps.
@@ -21,11 +21,17 @@ class SyncWorker(
     context: Context,
     params: WorkerParameters,
     private val sender: OutboxSender,
+    private val puller: ChangePuller,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = when (sender.send()) {
-        SendResult.Done -> Result.success()
-        SendResult.TryAgain -> if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
+    override suspend fun doWork(): Result {
+        val sent = sender.send()
+        val pulled = puller.pull()
+        return when {
+            sent == SendResult.Done && pulled == PullResult.Done -> Result.success()
+            runAttemptCount < MAX_RETRIES -> Result.retry()
+            else -> Result.failure()
+        }
     }
 
     private companion object {
@@ -34,13 +40,16 @@ class SyncWorker(
 }
 
 /** Builds the app's worker with its Hilt dependencies. */
-class SyncWorkerFactory @Inject constructor(private val sender: Provider<OutboxSender>) : WorkerFactory() {
+class SyncWorkerFactory @Inject constructor(
+    private val sender: Provider<OutboxSender>,
+    private val puller: Provider<ChangePuller>,
+) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? = when (workerClassName) {
-        SyncWorker::class.java.name -> SyncWorker(appContext, workerParameters, sender.get())
+        SyncWorker::class.java.name -> SyncWorker(appContext, workerParameters, sender.get(), puller.get())
         // A worker of a library: WorkManager builds it.
         else -> null
     }
