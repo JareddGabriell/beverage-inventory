@@ -33,6 +33,14 @@ interface AuthApi {
     /** Sets the new password and signs in. */
     @POST("auth/password-reset/confirm")
     suspend fun confirmPasswordReset(@Body request: PasswordResetConfirmRequest): TokenResponse
+
+    /** What a staff invite code is for. A wrong code uses one of the invite's attempts. */
+    @POST("auth/invite/check")
+    suspend fun checkInvite(@Body request: InviteCodeRequest): InviteCheckResponse
+
+    /** Creates the staff account, or sets the new password, and signs in. */
+    @POST("auth/invite/redeem")
+    suspend fun redeemInvite(@Body request: RedeemInviteRequest): TokenResponse
 }
 
 @Serializable
@@ -77,6 +85,40 @@ data class PasswordResetStartRequest(val email: String) {
 data class PasswordResetConfirmRequest(val email: String, val code: String, val newPassword: String) {
     /** Leaves every field out (security.md). */
     override fun toString(): String = "PasswordResetConfirmRequest"
+}
+
+@Serializable
+data class InviteCodeRequest(val code: String) {
+    /** Leaves the code out (security.md). */
+    override fun toString(): String = "InviteCodeRequest"
+}
+
+/**
+ * What an invite code is for: its [kind], `new-staff` or `reset`, and for a
+ * reset the [username] the account keeps. The expiry the server also sends is
+ * not read.
+ */
+@Serializable
+data class InviteCheckResponse(val kind: String, val username: String? = null) {
+    /** Leaves the username out (security.md). */
+    override fun toString(): String = "InviteCheckResponse(kind=$kind)"
+}
+
+/**
+ * The redeem of an invite code. A new-staff invite also needs the [id] the app
+ * generated for the account, the [name] and the [username]; a reset invite
+ * leaves them null, and null fields are not sent.
+ */
+@Serializable
+data class RedeemInviteRequest(
+    val code: String,
+    val password: String,
+    val id: String? = null,
+    val name: String? = null,
+    val username: String? = null,
+) {
+    /** Leaves the code, the password and the personal data out (security.md). */
+    override fun toString(): String = "RedeemInviteRequest(id=$id)"
 }
 
 /** The answer to a login: both tokens, their lifetimes in seconds, and the user. */

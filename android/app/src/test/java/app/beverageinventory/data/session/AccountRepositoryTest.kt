@@ -3,6 +3,7 @@ package app.beverageinventory.data.session
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import java.io.IOException
@@ -168,6 +169,103 @@ class AccountRepositoryTest {
             screen.join()
             assertThat(sessions.session.first()).isNotNull()
         }
+    }
+
+    @Test
+    fun aCheckedInviteSaysWhatItIsFor() = runTest {
+        api.checked = { InviteCheckResponse("new-staff", null) }
+        assertThat(accounts().checkInvite("ABCDEFGHIJKL")).isEqualTo(InviteCheck.Valid(Invite.NewStaff))
+
+        api.checked = { InviteCheckResponse("reset", "ana") }
+        assertThat(accounts().checkInvite("ABCDEFGHIJKL")).isEqualTo(InviteCheck.Valid(Invite.Reset("ana")))
+
+        assertThat(api.inviteChecks).containsExactly(InviteCodeRequest("ABCDEFGHIJKL"), InviteCodeRequest("ABCDEFGHIJKL"))
+    }
+
+    /** The server answers a wrong, expired, used or over-limit code alike, so the app cannot say more. */
+    @Test
+    fun theRefusalsOfAnInviteCheck() = runTest {
+        assertThat(inviteCheckError { throw SessionFakes.httpError(400) }).isEqualTo(AccountError.RefusedInviteCode)
+        assertThat(inviteCheckError { throw SessionFakes.httpError(500) }).isEqualTo(AccountError.Failed)
+        assertThat(inviteCheckError { throw IOException("offline") }).isEqualTo(AccountError.NoConnection)
+        assertThat(inviteCheckError { throw SerializationException("not JSON") }).isEqualTo(AccountError.Failed)
+    }
+
+    /** A kind this build does not know, from a newer server, or a reset without its username. */
+    @Test
+    fun anInviteThisBuildCannotRedeemFails() = runTest {
+        assertThat(inviteCheckError { InviteCheckResponse("manager", null) }).isEqualTo(AccountError.Failed)
+        assertThat(inviteCheckError { InviteCheckResponse("reset", null) }).isEqualTo(AccountError.Failed)
+    }
+
+    @Test
+    fun aNewStaffRedeemSendsTheAccountAndSignsIn() = runTest {
+        val response = SessionFakes.tokenResponse(role = "staff")
+        api.confirm = { response }
+        val sessions = sessions()
+
+        val error = AccountRepository(api, sessions)
+            .redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", " Ana ", " ana "))
+
+        assertThat(error).isNull()
+        assertThat(api.inviteRedeems)
+            .containsExactly(RedeemInviteRequest("ABCDEFGHIJKL", password, "id-1", "Ana", "ana"))
+        assertThat(sessions.session.first()?.accessToken).isEqualTo(response.accessToken)
+    }
+
+    @Test
+    fun aResetRedeemSendsOnlyTheCodeAndTheNewPassword() = runTest {
+        api.confirm = { SessionFakes.tokenResponse() }
+        val sessions = sessions()
+
+        assertThat(AccountRepository(api, sessions).redeemInvite("ABCDEFGHIJKL", password, newStaff = null)).isNull()
+
+        assertThat(api.inviteRedeems).containsExactly(RedeemInviteRequest("ABCDEFGHIJKL", password))
+        assertThat(sessions.session.first()).isNotNull()
+    }
+
+    @Test
+    fun theRefusalsOfAnInviteRedeem() = runTest {
+        assertThat(inviteRedeemError { throw SessionFakes.httpError(400) }).isEqualTo(AccountError.RefusedInviteCode)
+        assertThat(inviteRedeemError { throw SessionFakes.httpError(409) }).isEqualTo(AccountError.UsernameTaken)
+        assertThat(inviteRedeemError { throw SessionFakes.httpError(500) }).isEqualTo(AccountError.Failed)
+        assertThat(inviteRedeemError { throw IOException("offline") }).isEqualTo(AccountError.NoConnection)
+    }
+
+    /** The server used up the invite before the app got the answer, so leaving the screen must not lose the session. */
+    @Test
+    fun aRedeemSurvivesLeavingTheScreen() = runTest {
+        val answered = CompletableDeferred<Unit>()
+        api.confirm = {
+            answered.await()
+            SessionFakes.tokenResponse()
+        }
+        val sessions = sessions()
+        val screen = launch { AccountRepository(api, sessions).redeemInvite("ABCDEFGHIJKL", password, null) }
+        runCurrent()
+
+        screen.cancel()
+        answered.complete(Unit)
+
+        screen.join()
+        assertThat(sessions.session.first()).isNotNull()
+    }
+
+    @Test
+    fun theInviteTypesLeaveTheUsernameAndTheNameOutOfTheirText() {
+        val texts = listOf(Invite.Reset("ana").toString(), NewStaffAccount("id-1", SessionFakes.NAME, "ana").toString())
+
+        texts.forEach { assertThat("ana" in it || SessionFakes.NAME in it).isFalse() }
+    }
+
+    private suspend fun TestScope.inviteCheckError(answer: suspend () -> InviteCheckResponse): AccountError? {
+        api.checked = answer
+        return (accounts().checkInvite("ABCDEFGHIJKL") as? InviteCheck.Refused)?.error
+    }
+
+    private suspend fun TestScope.inviteRedeemError(answer: suspend () -> TokenResponse): AccountError? {
+        api.confirm = answer
+        return accounts().redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", "Ana", "ana"))
     }
 
     private suspend fun TestScope.everyStep(): List<AccountError?> {

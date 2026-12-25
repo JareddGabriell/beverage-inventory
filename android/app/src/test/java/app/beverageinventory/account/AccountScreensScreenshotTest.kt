@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.AccountError
+import app.beverageinventory.data.session.Invite
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -18,7 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The sign-up and password reset screens in light and dark, and with an error
+ * The sign-up, password reset and invite screens in light and dark, and with an error
  * (Roborazzi, approved images in src/test/screenshots). The size is a common
  * phone's, so the image shows what a manager sees before scrolling.
  */
@@ -31,6 +32,11 @@ class AccountScreensScreenshotTest {
     val compose = createComposeRule()
 
     private val signUpCode = SignUpCodeUiState(code = "012345")
+
+    // Invented code and user (security.md).
+    private val inviteCode = InviteUiState(code = "ABCDEFGHIJKL")
+    private val inviteNewStaff = inviteCode.copy(invite = Invite.NewStaff)
+    private val inviteReset = inviteCode.copy(invite = Invite.Reset("ana"))
 
     @Test
     fun signUp() = capture(darkTheme = false) { SignUp(SignUpUiState(), it) }
@@ -71,6 +77,34 @@ class AccountScreensScreenshotTest {
     fun passwordResetCodeRefused() = capture(darkTheme = false) {
         ResetCode(PasswordResetCodeUiState(code = "012345", error = AccountError.RefusedResetCode), it)
     }
+
+    @Test
+    fun inviteCode() = capture(darkTheme = false) { InviteForm(inviteCode, it) }
+
+    @Test
+    fun inviteCodeDark() = capture(darkTheme = true) { InviteForm(inviteCode, it) }
+
+    @Test
+    fun inviteCodeRefused() = capture(darkTheme = false) {
+        InviteForm(inviteCode.copy(error = AccountError.RefusedInviteCode), it)
+    }
+
+    @Test
+    fun inviteNewStaff() = capture(darkTheme = false) { InviteForm(inviteNewStaff, it) }
+
+    @Test
+    fun inviteNewStaffDark() = capture(darkTheme = true) { InviteForm(inviteNewStaff, it) }
+
+    @Test
+    fun inviteNewStaffUsernameTaken() = capture(darkTheme = false) {
+        InviteForm(inviteNewStaff.copy(name = "Ana", username = "ana", error = AccountError.UsernameTaken), it)
+    }
+
+    @Test
+    fun inviteReset() = capture(darkTheme = false) { InviteForm(inviteReset, it) }
+
+    @Test
+    fun inviteResetDark() = capture(darkTheme = true) { InviteForm(inviteReset, it) }
 
     private fun capture(darkTheme: Boolean, screen: @Composable (Modifier) -> Unit) {
         compose.setContent {
@@ -124,6 +158,19 @@ class AccountScreensScreenshotTest {
         onSubmit = {},
         onAnotherCode = {},
         onBackToLogin = {},
+        modifier = modifier,
+    )
+
+    @Composable
+    private fun InviteForm(state: InviteUiState, modifier: Modifier) = InviteScreen(
+        state = state,
+        onCodeChange = {},
+        onNameChange = {},
+        onUsernameChange = {},
+        onPasswordChange = {},
+        onSubmit = {},
+        onBackToCode = {},
+        onBack = {},
         modifier = modifier,
     )
 }

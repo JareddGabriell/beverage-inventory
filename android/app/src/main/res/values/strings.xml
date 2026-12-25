@@ -42,8 +42,17 @@
     <string name="account_error_expired_code">Este código venceu ou foi trocado por outro. Peça outro código.</string>
     <string name="account_error_code_locked">Muitas tentativas com este código. Peça outro código.</string>
     <string name="account_error_refused_reset_code">Código incorreto, vencido ou já usado. Peça outro código ou, se a senha já mudou, entre com ela no login.</string>
+    <string name="account_error_refused_invite_code">Código incorreto, vencido, já usado ou com tentativas esgotadas. Peça um novo convite ao gerente ou, se já usou este código, entre pelo login.</string>
+    <string name="account_error_username_taken">Este usuário já existe. Escolha outro.</string>
     <string name="account_error_no_connection">Sem conexão. Confira a internet e tente de novo.</string>
     <string name="account_error_failed">Algo deu errado. Tente de novo.</string>
+
+    <!-- Staff invite (#55) -->
+    <string name="invite_intro">Digite o código que o gerente compartilhou com você.</string>
+    <string name="invite_code">Código do convite</string>
+    <string name="invite_new_staff_title">Criar sua conta</string>
+    <string name="invite_create_account">Criar conta e entrar</string>
+    <string name="invite_reset_for">Escolha uma nova senha para o usuário %1$s.</string>
 
     <!-- Sign-out (#56) -->
     <string name="sign_out">Sair</string>

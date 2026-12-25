@@ -14,13 +14,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import app.beverageinventory.account.InviteRoute
 import app.beverageinventory.account.PasswordResetCodeRoute
 import app.beverageinventory.account.PasswordResetRoute
 import app.beverageinventory.account.SignUpCodeRoute
@@ -34,7 +34,6 @@ import app.beverageinventory.navigation.ManagerSignUpKey
 import app.beverageinventory.navigation.PasswordResetCodeKey
 import app.beverageinventory.navigation.PasswordResetKey
 import app.beverageinventory.navigation.rememberSignedOutBackStack
-import app.beverageinventory.placeholder.ComingSoonScreen
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SessionViewModel
 import app.beverageinventory.shell.SignedInRoute
@@ -121,9 +120,7 @@ private fun SignedOutApp(modifier: Modifier) {
             entry<PasswordResetCodeKey> { key ->
                 PasswordResetCodeRoute(email = key.email, onAnotherCode = leave(key), onBackToLogin = backToLogin)
             }
-            entry<InviteKey> { key ->
-                ComingSoonScreen(title = stringResource(R.string.login_have_invite), onBack = leave(key))
-            }
+            entry<InviteKey> { key -> InviteRoute(onBack = leave(key)) }
         },
         modifier = modifier,
     )

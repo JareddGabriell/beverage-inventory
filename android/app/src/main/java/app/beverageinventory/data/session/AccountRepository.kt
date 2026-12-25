@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import retrofit2.Response
 
-/** Why a step of the manager sign-up or of the password reset failed. */
+/** Why a step of the manager sign-up, of the password reset or of a staff invite failed. */
 sealed interface AccountError {
     data object WrongInstallCode : AccountError
 
@@ -37,6 +37,15 @@ sealed interface AccountError {
      */
     data object RefusedResetCode : AccountError
 
+    /**
+     * The staff invite code is wrong, expired, used or out of attempts. The
+     * server does not say which, so that it tells nothing about the code.
+     */
+    data object RefusedInviteCode : AccountError
+
+    /** The username of a new staff account is taken; the invite stays usable. */
+    data object UsernameTaken : AccountError
+
     data object NoConnection : AccountError
 
     data object Failed : AccountError
@@ -54,10 +63,37 @@ data class NewManager(
     override fun toString(): String = "NewManager(id=$id)"
 }
 
+/** A new staff member's account, as typed when redeeming a new-staff invite. */
+data class NewStaffAccount(val id: String, val name: String, val username: String) {
+    /** Leaves the personal data out, so a log line cannot carry it (security.md). */
+    override fun toString(): String = "NewStaffAccount(id=$id)"
+}
+
+/** What a valid staff invite code is for. */
+sealed interface Invite {
+    /** Creates a staff account with the name, username and password the redeem gives. */
+    data object NewStaff : Invite
+
+    /** Sets a new password for the staff member whose login is [username], which stays. */
+    data class Reset(val username: String) : Invite {
+        /** Leaves the username out, so a log line cannot carry it (security.md). */
+        override fun toString(): String = "Reset"
+    }
+}
+
+/** The answer to a check of an invite code: what it is for, or why it was refused. */
+sealed interface InviteCheck {
+    data class Valid(val invite: Invite) : InviteCheck
+
+    data class Refused(val error: AccountError) : InviteCheck
+}
+
 /**
- * The manager's account: the one-time sign-up and the password reset, each
- * confirmed with a code sent by email. A confirmation stores the session, as
- * a login does. Every function returns null once done, or why it failed.
+ * The accounts made before a login: the manager's one-time sign-up and
+ * password reset, each confirmed with a code sent by email, and the staff
+ * invites, whose code the manager shares. A confirmation or a redeem stores
+ * the session, as a login does. Every function but [checkInvite] returns null
+ * once done, or why it failed.
  */
 class AccountRepository @Inject constructor(
     private val api: AuthApi,
@@ -118,20 +154,75 @@ class AccountRepository @Inject constructor(
         signedIn { api.confirmPasswordReset(PasswordResetConfirmRequest(email.trim(), code, newPassword)) }
     }
 
-    /** Runs one call. Any failure is an error for the screen, never a crash, as in SessionRepository.signIn. */
+    /** Tells what the invite [code] is for. A wrong code uses one of the invite's attempts. */
+    suspend fun checkInvite(code: String): InviteCheck = outcome(
+        refusal = { if (it.code() == HTTP_BAD_REQUEST) AccountError.RefusedInviteCode else AccountError.Failed },
+        failed = { InviteCheck.Refused(it) },
+    ) {
+        val answer = api.checkInvite(InviteCodeRequest(code))
+        // A kind from a newer server, or a reset without its username, cannot be redeemed here.
+        when {
+            answer.kind == KIND_NEW_STAFF -> InviteCheck.Valid(Invite.NewStaff)
+            answer.kind == KIND_RESET && answer.username != null -> InviteCheck.Valid(Invite.Reset(answer.username))
+            else -> InviteCheck.Refused(AccountError.Failed)
+        }
+    }
+
+    /**
+     * Redeems the invite [code] with the [password] and signs in: [newStaff]
+     * is the account of a new-staff invite, null for a reset invite.
+     *
+     * LANDMINE: the redeem is not idempotent on the server. When it succeeds
+     * and its answer is lost (NoConnection), the account exists or the
+     * password changed, and a retry gets RefusedInviteCode for the used code;
+     * that message points to the login too.
+     */
+    suspend fun redeemInvite(code: String, password: String, newStaff: NewStaffAccount?): AccountError? = attempt(
+        refusal = {
+            when (it.code()) {
+                HTTP_BAD_REQUEST -> AccountError.RefusedInviteCode
+                HTTP_CONFLICT -> AccountError.UsernameTaken
+                else -> AccountError.Failed
+            }
+        },
+    ) {
+        signedIn {
+            api.redeemInvite(
+                RedeemInviteRequest(
+                    code = code,
+                    password = password,
+                    id = newStaff?.id,
+                    name = newStaff?.name?.trim(),
+                    username = newStaff?.username?.trim(),
+                ),
+            )
+        }
+    }
+
+    /** Runs one call that answers with an error or null. */
     private suspend fun attempt(
         refusal: (HttpException) -> AccountError,
         call: suspend () -> AccountError?,
-    ): AccountError? = try {
+    ): AccountError? = outcome(refusal, failed = { it }, call)
+
+    /**
+     * Runs one call. Any failure becomes [failed] of an error for the screen,
+     * never a crash, as in SessionRepository.signIn.
+     */
+    private suspend fun <T> outcome(
+        refusal: (HttpException) -> AccountError,
+        failed: (AccountError) -> T,
+        call: suspend () -> T,
+    ): T = try {
         call()
     } catch (e: HttpException) {
-        refusal(e)
+        failed(refusal(e))
     } catch (_: IOException) {
-        AccountError.NoConnection
+        failed(AccountError.NoConnection)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        AccountError.Failed
+        failed(AccountError.Failed)
     }
 
     /** Only a 204 means the server took the request: a captive portal answers 200 with its own page. */
@@ -156,5 +247,7 @@ class AccountRepository @Inject constructor(
         const val HTTP_CONFLICT = 409
         const val HTTP_GONE = 410
         const val HTTP_TOO_MANY_REQUESTS = 429
+        const val KIND_NEW_STAFF = "new-staff"
+        const val KIND_RESET = "reset"
     }
 }

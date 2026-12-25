@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -24,7 +25,38 @@ import app.beverageinventory.data.session.roundedUpToMinutes
 import app.beverageinventory.ui.form.FormTitle
 import app.beverageinventory.ui.theme.AppTextButton
 
-// What the sign-up and the password reset have in common.
+// What the sign-up, the password reset and the staff invite have in common.
+
+@Composable
+internal fun NameField(name: String, onNameChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = name,
+        onValueChange = onNameChange,
+        modifier = modifier,
+        label = { Text(stringResource(R.string.account_name)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Words,
+            imeAction = ImeAction.Next,
+        ),
+    )
+}
+
+@Composable
+internal fun UsernameField(username: String, onUsernameChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = username,
+        onValueChange = onUsernameChange,
+        modifier = modifier,
+        label = { Text(stringResource(R.string.login_username)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Ascii,
+            imeAction = ImeAction.Next,
+        ),
+    )
+}
 
 @Composable
 internal fun EmailField(
@@ -52,15 +84,24 @@ internal fun EmailField(
 /** The title of a code step and where the code went, with the address standing out. */
 @Composable
 internal fun CodeSentHeader(@StringRes sentTo: Int, email: String, modifier: Modifier = Modifier) {
-    val sentence = stringResource(sentTo, email)
-    val emailStart = sentence.indexOf(email)
-    val emailStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurface)
-    FormTitle(stringResource(R.string.account_code_title))
+    FormHeader(stringResource(R.string.account_code_title), sentTo, email, modifier)
+}
+
+/**
+ * The title of a step and the sentence below it, in which [highlighted], the
+ * argument of [sentence], stands out in onSurface (DESIGN.md).
+ */
+@Composable
+internal fun FormHeader(title: String, @StringRes sentence: Int, highlighted: String, modifier: Modifier = Modifier) {
+    val text = stringResource(sentence, highlighted)
+    val start = text.indexOf(highlighted)
+    val highlightStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurface)
+    FormTitle(title)
     Spacer(Modifier.height(16.dp))
     Text(
         text = buildAnnotatedString {
-            append(sentence)
-            addStyle(emailStyle, emailStart, emailStart + email.length)
+            append(text)
+            addStyle(highlightStyle, start, start + highlighted.length)
         },
         modifier = modifier,
         style = MaterialTheme.typography.bodyMedium,
@@ -115,6 +156,8 @@ internal fun accountErrorText(error: AccountError): String = when (error) {
     AccountError.ExpiredCode -> stringResource(R.string.account_error_expired_code)
     AccountError.CodeLocked -> stringResource(R.string.account_error_code_locked)
     AccountError.RefusedResetCode -> stringResource(R.string.account_error_refused_reset_code)
+    AccountError.RefusedInviteCode -> stringResource(R.string.account_error_refused_invite_code)
+    AccountError.UsernameTaken -> stringResource(R.string.account_error_username_taken)
     AccountError.NoConnection -> stringResource(R.string.account_error_no_connection)
     AccountError.Failed -> stringResource(R.string.account_error_failed)
 }

@@ -150,6 +150,47 @@ class AuthApiTest {
         )
     }
 
+    @Test
+    fun checkingAnInvitePostsTheCodeAndDecodesWhatItIsFor() = runTest {
+        server.enqueue(json("""{"kind":"reset","username":"ana","expiresAt":"2026-03-17T12:00:00Z","addedLater":1}"""))
+        server.enqueue(json("""{"kind":"new-staff","username":null,"expiresAt":"2026-03-17T12:00:00Z"}"""))
+
+        val reset = api().checkInvite(InviteCodeRequest("ABCDEFGHIJKL"))
+        assertPosted("/auth/invite/check", """{"code":"ABCDEFGHIJKL"}""")
+        val newStaff = api().checkInvite(InviteCodeRequest("ABCDEFGHIJKL"))
+
+        assertThat(reset).isEqualTo(InviteCheckResponse("reset", "ana"))
+        assertThat(newStaff).isEqualTo(InviteCheckResponse("new-staff", null))
+    }
+
+    @Test
+    fun redeemingANewStaffInvitePostsTheAccountAndDecodesTheSession() = runTest {
+        val password = SessionFakes.secret()
+        server.enqueue(json(responseBody(SessionFakes.secret(), SessionFakes.secret())))
+
+        val response = api().redeemInvite(
+            RedeemInviteRequest("ABCDEFGHIJKL", password, USER_ID, SessionFakes.NAME, "ana"),
+        )
+
+        assertThat(response.user.id).isEqualTo(USER_ID)
+        assertPosted(
+            "/auth/invite/redeem",
+            """{"code":"ABCDEFGHIJKL","password":"$password","id":"$USER_ID","name":"${SessionFakes.NAME}",""" +
+                """"username":"ana"}""",
+        )
+    }
+
+    /** A reset invite keeps the account: the request carries only the code and the new password. */
+    @Test
+    fun redeemingAResetInvitePostsOnlyTheCodeAndThePassword() = runTest {
+        val password = SessionFakes.secret()
+        server.enqueue(json(responseBody(SessionFakes.secret(), SessionFakes.secret())))
+
+        api().redeemInvite(RedeemInviteRequest("ABCDEFGHIJKL", password))
+
+        assertPosted("/auth/invite/redeem", """{"code":"ABCDEFGHIJKL","password":"$password"}""")
+    }
+
     private fun assertPosted(path: String, body: String) {
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("POST")
