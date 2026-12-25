@@ -3,6 +3,7 @@ package app.beverageinventory.data.local
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
@@ -11,6 +12,14 @@ interface ProductDao {
 
     @Upsert
     suspend fun upsert(product: ProductEntity)
+
+    /** Only for a product that was never synced (see SupplierDao.deleteNeverSynced, and its LANDMINE). */
+    @Query("DELETE FROM product WHERE id = :id")
+    suspend fun deleteNeverSynced(id: UUID)
+
+    /** When the stored version of the product was edited, or null when there is none. */
+    @Query("SELECT updated_at FROM product WHERE id = :id")
+    suspend fun updatedAt(id: UUID): Instant?
 
     /** The products of a supplier that are not deleted, by name. */
     // LANDMINE: COLLATE LOCALIZED needs Android's own SQLite (see SupplierDao).

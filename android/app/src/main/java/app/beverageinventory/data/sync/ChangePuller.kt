@@ -1,0 +1,237 @@
+package app.beverageinventory.data.sync
+
+import androidx.room.withTransaction
+import app.beverageinventory.data.local.AppDatabase
+import app.beverageinventory.data.local.CountItemPayload
+import app.beverageinventory.data.local.CountPayload
+import app.beverageinventory.data.local.OutboxEntityType
+import app.beverageinventory.data.local.OutboxEntryEntity
+import app.beverageinventory.data.local.ProductEntity
+import app.beverageinventory.data.local.ProductPayload
+import app.beverageinventory.data.local.StockCountEntity
+import app.beverageinventory.data.local.StockCountItemEntity
+import app.beverageinventory.data.local.SupplierEntity
+import app.beverageinventory.data.local.SupplierPayload
+import app.beverageinventory.data.local.SyncCursorEntity
+import app.beverageinventory.data.local.UserEntity
+import app.beverageinventory.data.session.SessionRepository
+import java.time.Instant
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import retrofit2.HttpException
+
+/** What a run of the puller ended with. */
+enum class PullResult {
+    /** The server had nothing left after the last page. */
+    Done,
+
+    /** A page did not arrive, or could not be applied. */
+    TryAgain,
+}
+
+/**
+ * Applies the server's changes to Room, page by page (offline-sync.md). Only
+ * the worker calls this, after the outbox was sent.
+ */
+@Singleton
+class ChangePuller @Inject constructor(
+    private val database: AppDatabase,
+    private val sessions: SessionRepository,
+    private val api: SyncApi,
+    private val json: Json,
+) {
+    /** Pulls until the server has nothing left. With nobody signed in there is nothing to do. */
+    suspend fun pull(): PullResult {
+        if (sessions.session.first() == null) return PullResult.Done
+        while (true) {
+            val since = database.syncCursorDao().current()
+            val page = try {
+                api.pull(PAYLOAD_VERSION, since)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                if (since == null || !e.refusesTheCursor()) return PullResult.TryAgain
+                // A cursor the server did not issue (decided in #58): drop it
+                // and pull from the start, unless another run moved it already.
+                if (!guarded { if (database.syncCursorDao().current() == since) database.syncCursorDao().clear() }) {
+                    return PullResult.TryAgain
+                }
+                continue
+            } catch (_: Exception) {
+                return PullResult.TryAgain
+            }
+            var saved = false
+            // A change this build cannot read, or a write that failed: nothing
+            // of the page is kept, and the cursor stays on the page before.
+            val written = guarded {
+                // Another run moved the cursor while this page was on its way,
+                // or the sender cleared it after a refused edit: the page is
+                // dropped, and the next one starts from there.
+                if (database.syncCursorDao().current() == since) {
+                    page.changes.forEach { apply(it) }
+                    database.syncCursorDao().save(SyncCursorEntity(page.cursor))
+                    if (!page.hasMore) removeNeverSynced()
+                    saved = true
+                }
+            }
+            when {
+                !written -> return PullResult.TryAgain
+                !saved -> continue
+                !page.hasMore -> return PullResult.Done
+                // More to come from the same place would be asked for forever.
+                page.cursor == since -> return PullResult.TryAgain
+            }
+        }
+    }
+
+    /** Runs [write] in one transaction. False when it failed, and nothing of it was kept. */
+    private suspend fun guarded(write: suspend () -> Unit): Boolean = try {
+        database.withTransaction { write() }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Whether this refusal is about the cursor: a 400 problem that names no
+     * invalid field. A 400 of Bean Validation lists them (the version of a
+     * build the server no longer takes, for example), and then the cursor is
+     * fine and stays.
+     */
+    private fun HttpException.refusesTheCursor(): Boolean {
+        if (code() != BAD_REQUEST) return false
+        val problem = try {
+            response()?.errorBody()?.string()?.let { json.parseToJsonElement(it).jsonObject }
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        return (problem["errors"] as? JsonArray).isNullOrEmpty()
+    }
+
+    /**
+     * After a pull from the start ends, the stored rows that still show an
+     * edit the server rejected are rows it does not have: that pull would have
+     * replaced them with its version. They were created here and never
+     * synced, so they go (#60).
+     *
+     * It holds because the sender clears the cursor when it rejects an edit
+     * that the phone shows, and a page is saved only on the cursor it was
+     * asked with: the last page of any pull after that rejection belongs to a
+     * pull that started from the beginning after it. On a phone that never
+     * pulled, the first pull starts from the beginning too.
+     */
+    private suspend fun removeNeverSynced() {
+        for (entry in database.outboxDao().rejectedCatalogEdits()) {
+            when (entry.entityType) {
+                OutboxEntityType.SUPPLIER -> if (database.supplierDao().updatedAt(entry.entityId) == entry.updatedAt()) {
+                    database.supplierDao().deleteNeverSynced(entry.entityId)
+                }
+                OutboxEntityType.PRODUCT -> if (database.productDao().updatedAt(entry.entityId) == entry.updatedAt()) {
+                    database.productDao().deleteNeverSynced(entry.entityId)
+                }
+                OutboxEntityType.COUNT -> Unit
+            }
+        }
+    }
+
+    private suspend fun apply(change: PulledChange) {
+        when (change.type) {
+            "USER" -> database.userDao().upsert(json.decodeFromJsonElement<UserPayload>(change.payload).toEntity())
+            "SUPPLIER" -> {
+                val supplier = json.decodeFromJsonElement<SupplierPayload>(change.payload).toEntity()
+                val local = database.supplierDao().updatedAt(supplier.id)
+                if (!keepsLocalEdit(OutboxEntityType.SUPPLIER, supplier.id, local, supplier.updatedAt)) {
+                    database.supplierDao().upsert(supplier)
+                }
+            }
+            "PRODUCT" -> {
+                val product = json.decodeFromJsonElement<ProductPayload>(change.payload).toEntity()
+                val local = database.productDao().updatedAt(product.id)
+                if (!keepsLocalEdit(OutboxEntityType.PRODUCT, product.id, local, product.updatedAt)) {
+                    database.productDao().upsert(product)
+                }
+            }
+            "COUNT" -> {
+                val count = json.decodeFromJsonElement<CountPayload>(change.payload)
+                database.countDao().insertIfAbsent(count.toEntity(), count.items.map { it.toEntity(count.id) })
+            }
+            // A type added to the server later: an installed build leaves it
+            // out, so the rest of the page still applies.
+            else -> Unit
+        }
+    }
+
+    /**
+     * Whether the stored version, edited at [local], stays against the
+     * server's, edited at [pulled]: when it is newer, because it is then an
+     * edit still to be sent, or one the server took after this page was read
+     * (the immediate and the periodic work can overlap), which a later page
+     * brings. Not when it is an edit the server rejected (#60): the server's
+     * version replaces it. An older edit gives way: the server answers it
+     * stale (last-write-wins).
+     */
+    private suspend fun keepsLocalEdit(type: OutboxEntityType, id: UUID, local: Instant?, pulled: Instant): Boolean =
+        local != null && local > pulled &&
+            database.outboxDao().rejectedCatalogEdits().none { it.entityType == type && it.entityId == id && it.updatedAt() == local }
+
+    /** When the edit of this catalog entry was made, from its payload. */
+    private fun OutboxEntryEntity.updatedAt(): Instant? =
+        json.parseToJsonElement(payload).jsonObject["updatedAt"]?.jsonPrimitive?.content?.let(Instant::parse)
+
+    private companion object {
+        const val BAD_REQUEST = 400
+    }
+}
+
+/** A line of the user directory. The app never pushes one. */
+@Serializable
+internal data class UserPayload(val id: String, val name: String, val active: Boolean)
+
+private fun UserPayload.toEntity() = UserEntity(id = UUID.fromString(id), name = name, active = active)
+
+private fun SupplierPayload.toEntity() = SupplierEntity(
+    id = UUID.fromString(id),
+    name = name,
+    whatsapp = whatsapp,
+    notes = notes,
+    updatedAt = Instant.parse(updatedAt),
+    deletedAt = deletedAt?.let(Instant::parse),
+)
+
+private fun CountPayload.toEntity() = StockCountEntity(
+    id = UUID.fromString(id),
+    supplierId = UUID.fromString(supplierId),
+    authorId = UUID.fromString(authorId),
+    countedAt = Instant.parse(countedAt),
+)
+
+private fun CountItemPayload.toEntity(countId: String) = StockCountItemEntity(
+    id = UUID.fromString(id),
+    stockCountId = UUID.fromString(countId),
+    productId = UUID.fromString(productId),
+    quantity = quantity,
+    note = note,
+)
+
+private fun ProductPayload.toEntity() = ProductEntity(
+    id = UUID.fromString(id),
+    supplierId = UUID.fromString(supplierId),
+    name = name,
+    description = description,
+    unitsPerPackage = unitsPerPackage,
+    minStock = minStock,
+    targetStock = targetStock,
+    updatedAt = Instant.parse(updatedAt),
+    deletedAt = deletedAt?.let(Instant::parse),
+)

@@ -7,10 +7,15 @@ import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import app.beverageinventory.data.local.DatabaseModule
 import app.beverageinventory.data.local.OutboxStatus
+import app.beverageinventory.data.local.aProduct
+import app.beverageinventory.data.local.aSupplier
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,8 +50,34 @@ class SyncAfterRestartTest {
         assertThat(phone.queue().map { it.entityId to it.status }).containsExactly(rejected to OutboxStatus.REJECTED)
     }
 
+    @Test
+    fun aPullCutOffBetweenTwoPagesGoesOnAfterTheProcessDiedFromThePageItHad() = runTest {
+        phone.signIn()
+        val supplier = aSupplier()
+        val product = aProduct(supplier.id)
+        phone.pullAnswer = { since ->
+            when (since) {
+                null -> page(listOf(supplier.pulled()), cursor = "c1", hasMore = true)
+                else -> MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+            }
+        }
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.retry())
+
+        phone.restartProcess()
+        phone.pullAnswer = { page(listOf(product.pulled()), cursor = "c2") }
+        // OkHttp retries a GET whose connection dropped: count only the pulls after the restart.
+        val beforeRestart = phone.pulls.size
+
+        assertThat(phone.cursor()).isEqualTo("c1")
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.success())
+        assertThat(phone.pulls.drop(beforeRestart)).containsExactly("c1")
+        assertThat(phone.database.supplierDao().observeAll().first()).containsExactly(supplier)
+        assertThat(phone.database.productDao().observeBySupplier(supplier.id).first()).containsExactly(product)
+        assertThat(phone.cursor()).isEqualTo("c2")
+    }
+
     private suspend fun sync(): ListenableWorker.Result = TestListenableWorkerBuilder<SyncWorker>(context)
-        .setWorkerFactory(SyncWorkerFactory { phone.sender })
+        .setWorkerFactory(SyncWorkerFactory({ phone.sender }, { phone.puller }))
         .build()
         .doWork()
 }

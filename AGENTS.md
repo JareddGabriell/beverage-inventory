@@ -120,7 +120,7 @@ LANDMINE: a red CI check blocks the merge only when the `main` ruleset lists it 
 | No AI attribution in issues | `[backlog]` | Review |
 | Branch naming `<type>/<issue>-<slug>`, `Refs: #N` in commit bodies | `[backlog]` | Review |
 | English everywhere except the pt-BR Android strings and email templates | `[backlog]` | Review |
-| Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. The test layers exist on both sides (server integration tests, Android in-memory Room and `work-testing`); the push of the outbox is covered in `data/sync` (#59), and the pull comes with #60 |
+| Offline sync rules (`offline-sync.md`) | `[backlog]` | Review and `android-reviewer`. The test layers exist on both sides (server integration tests, Android in-memory Room and `work-testing`); the push of the outbox (#59) and the pull of the server's changes (#60) are covered in `data/sync` |
 | Android architecture rules | `[backlog]` | Review and `android-reviewer` (advisory) |
 | Server architecture rules not covered by `ArchitectureTest` (DTOs only in responses, Bean Validation, problem details, transactions on repositories) | `[backlog]` | Review |
 | Flyway owns the schema (`schema-management.strategy=none` in every profile) | `[gate]` | `HibernateSchemaIT`, part of `integrationTest`, so of the CI `server` job: fails when the effective strategy in the test profile is not `none`, or when Hibernate creates the table of a test-only entity that has no migration. Not run by the Stop hook (integration tests need Docker) |
