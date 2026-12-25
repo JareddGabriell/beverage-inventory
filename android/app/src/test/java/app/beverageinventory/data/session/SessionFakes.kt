@@ -204,4 +204,21 @@ class FakeAuthApi(var answer: suspend (LoginRequest) -> TokenResponse = { throw 
         resetConfirms += request
         return confirm()
     }
+
+    val inviteChecks = mutableListOf<InviteCodeRequest>()
+    val inviteRedeems = mutableListOf<RedeemInviteRequest>()
+
+    /** Answers the check of an invite code. */
+    var checked: suspend () -> InviteCheckResponse = { throw IOException("offline") }
+
+    override suspend fun checkInvite(request: InviteCodeRequest): InviteCheckResponse {
+        inviteChecks += request
+        return checked()
+    }
+
+    /** Answers the redeem of an invite code, as [confirm] answers the other confirmations. */
+    override suspend fun redeemInvite(request: RedeemInviteRequest): TokenResponse {
+        inviteRedeems += request
+        return confirm()
+    }
 }

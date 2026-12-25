@@ -85,32 +85,11 @@ fun SignUpScreen(
             ),
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = state.name,
-            onValueChange = onNameChange,
-            modifier = fieldModifier,
-            label = { Text(stringResource(R.string.account_name)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Next,
-            ),
-        )
+        NameField(state.name, onNameChange, fieldModifier)
         Spacer(Modifier.height(16.dp))
         EmailField(state.email, onEmailChange, ImeAction.Next, fieldModifier)
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = state.username,
-            onValueChange = onUsernameChange,
-            modifier = fieldModifier,
-            label = { Text(stringResource(R.string.login_username)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Ascii,
-                imeAction = ImeAction.Next,
-            ),
-        )
+        UsernameField(state.username, onUsernameChange, fieldModifier)
         Spacer(Modifier.height(16.dp))
         PasswordField(
             password = state.password,

@@ -111,7 +111,7 @@ class BeverageInventoryAppTest {
         show(AppUiState.SignedOut)
 
         compose.onNodeWithText("Tenho um convite").performScrollTo().performClick()
-        compose.onNodeWithText("Em breve.").assertIsDisplayed()
+        compose.onNodeWithText("Código do convite").performScrollTo().assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
         compose.onNodeWithText("Entrar").performScrollTo().assertIsDisplayed()
