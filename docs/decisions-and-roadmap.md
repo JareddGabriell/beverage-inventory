@@ -79,6 +79,8 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - A screen opened over a tab, such as Conta or the device queue, hides the tabs. Back returns to the tab, then to the first tab, then leaves the app. Each tab keeps its state while another one shows (decided in #61, 2026-12-24).
 - What waits for the manager is pending, so the indicator counts it and does not say "Sincronizado". It does not say "Offline" for it alone, because the phone may have a connection. What the server rejected does not change the indicator: it shows on the device queue screen (#62) (decided in #61, 2026-12-24).
 
+- A tap on a supplier opens its products, for every role. The manager edits the supplier, adds products and opens each one from there; staff only reads (decided in #64, 2026-12-25).
+
 ### Shared devices
 - Each outbox entry keeps its author.
 - A count is attributed to who counted it (in the payload). The server also records who sent it (from the token).
@@ -152,6 +154,8 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 ### Last-write-wins
 - Catalog edits compare the `updated_at` set by the device.
 - The phone gives every catalog edit and delete the later of its clock and 1 ms after the stored version's `updated_at` (`CatalogRepository`). So an edit made after the clock moved back, or in the same millisecond, is still newer than the version it replaces and is not refused as `stale`. `deleted_at` stays the time of the clock (decided in #63, 2026-12-25).
+- Saving in an editor never brings back what another phone deleted. When the pull stored the delete while the editor was open, `CatalogRepository` saves nothing, and the editor says so and keeps what was typed. A product is not saved under a deleted supplier either, which the server would refuse (decided in #64, 2026-12-25).
+  - LANDMINE: the phone only knows the deletes it has pulled. An edit saved before that pull is newer than the delete, so last-write-wins still undoes the delete on the server.
 - The server rejects an `updated_at` more than 5 minutes in the future.
 
 ### Still open
@@ -177,6 +181,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - **Supplier:** name, optional WhatsApp number, notes. Deleting a supplier soft-deletes its products.
   - The WhatsApp number is Brazilian: the area code and 8 or 9 digits, typed with or without `+55`, spaces, parentheses and hyphens. The app stores its digits always with the 55, because a `wa.me` link needs the country code, and shows it as `(11) 90000-0000`. A number of another country is refused. `SupplierRules` in `:core:domain` holds the rule; the server only bounds the length (decided in #63, 2026-12-24).
 - **Product:** name, description, supplier, units per package (at least 1), minimum and target stock. Minimum and target are optional but set together, with minimum <= target. No sku, unit or package name.
+  - `ProductRules` in `:core:domain` reads the three numbers as typed: whole numbers without a sign or a decimal separator, so "1,5" is refused and not read as 15. In the pt-BR UI the minimum is "Estoque mínimo" and the target "Estoque ideal" (decided in #64, 2026-12-25).
 - **Count:** supplier, author (who counted), sender (who sent), counted at.
 - **CountItem:** product, quantity in units, optional note.
 - **User:** username, optional email (the manager), name, role, active.

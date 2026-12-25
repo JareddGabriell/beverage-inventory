@@ -19,6 +19,9 @@ data class SupplierItem(val id: UUID, val name: String, val whatsapp: String?, v
     override fun toString(): String = "SupplierItem(id=$id)"
 }
 
+internal fun SupplierEntity.toItem() =
+    SupplierItem(id, name, whatsapp?.let { SupplierRules.formattedWhatsapp(it) }, notes)
+
 /** [suppliers] is null while the list is being read. */
 data class SuppliersUiState(val suppliers: List<SupplierItem>? = null)
 
@@ -28,9 +31,6 @@ class SuppliersViewModel @Inject constructor(catalog: CatalogRepository) : ViewM
     val uiState: StateFlow<SuppliersUiState> = catalog.observeSuppliers()
         .map { suppliers -> SuppliersUiState(suppliers.map { it.toItem() }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SuppliersUiState())
-
-    private fun SupplierEntity.toItem() =
-        SupplierItem(id, name, whatsapp?.let { SupplierRules.formattedWhatsapp(it) }, notes)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

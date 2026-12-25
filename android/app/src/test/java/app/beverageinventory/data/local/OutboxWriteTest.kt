@@ -302,6 +302,55 @@ class OutboxWriteTest {
         assertThat(queuedTimes("deletedAt")).containsExactly("2026-03-14T11:59:00Z", "2026-03-14T11:59:00Z")
     }
 
+    /** The delete of another phone arrived by the pull while the editor was open here (#64). */
+    @Test
+    fun savingASupplierDeletedMeanwhileDoesNotBringItBack() = runTest {
+        val deleted = aSupplier(id = supplierId, deletedAt = EDITED_AT)
+        database.supplierDao().upsert(deleted)
+
+        val result = catalog.saveSupplier(deleted.copy(name = "Boreal", updatedAt = savedAt, deletedAt = null), userId)
+
+        assertThat(database.supplierDao().observeAll().first()).isEmpty()
+        assertThat(database.outboxDao().pending()).isEmpty()
+        assertThat(result).isEqualTo(CatalogSave.SupplierDeleted)
+    }
+
+    @Test
+    fun savingAProductDeletedMeanwhileDoesNotBringItBack() = runTest {
+        val deleted = aProduct(supplierId, id = productId, deletedAt = EDITED_AT)
+        database.supplierDao().upsert(aSupplier(id = supplierId))
+        database.productDao().upsert(deleted)
+
+        val result = catalog.saveProduct(deleted.copy(minStock = 12, updatedAt = savedAt, deletedAt = null), userId)
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).isEmpty()
+        assertThat(database.outboxDao().pending()).isEmpty()
+        assertThat(result).isEqualTo(CatalogSave.ProductDeleted)
+    }
+
+    /** The server refuses a product under a deleted supplier, so it would stay in the queue. */
+    @Test
+    fun aNewProductOfADeletedSupplierIsNotSaved() = runTest {
+        database.supplierDao().upsert(aSupplier(id = supplierId, deletedAt = EDITED_AT))
+
+        val result = catalog.saveProduct(aProduct(supplierId), userId)
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).isEmpty()
+        assertThat(database.outboxDao().pending()).isEmpty()
+        assertThat(result).isEqualTo(CatalogSave.SupplierDeleted)
+    }
+
+    /** Deleting a supplier deletes its products too: the supplier is the one to tell about. */
+    @Test
+    fun aProductDeletedWithItsSupplierIsRefusedForTheSupplier() = runTest {
+        val deleted = aProduct(supplierId, id = productId, deletedAt = EDITED_AT)
+        database.supplierDao().upsert(aSupplier(id = supplierId, deletedAt = EDITED_AT))
+        database.productDao().upsert(deleted)
+
+        assertThat(catalog.saveProduct(deleted.copy(updatedAt = savedAt, deletedAt = null), userId))
+            .isEqualTo(CatalogSave.SupplierDeleted)
+    }
+
     private suspend fun assertQueued(type: OutboxEntityType, entityId: UUID, payload: String) {
         val entry = database.outboxDao().pending().single()
         assertThat(Json.parseToJsonElement(entry.payload)).isEqualTo(Json.parseToJsonElement(payload))

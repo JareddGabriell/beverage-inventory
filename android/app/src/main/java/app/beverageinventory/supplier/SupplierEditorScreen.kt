@@ -25,6 +25,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.beverageinventory.R
 import app.beverageinventory.ui.form.FormColumn
+import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.theme.AppButton
 import app.beverageinventory.ui.theme.AppTextButton
 import java.util.UUID
@@ -92,6 +93,10 @@ fun SupplierEditorScreen(state: SupplierEditorUiState, actions: SupplierEditorAc
             label = { Text(stringResource(R.string.supplier_notes)) },
             minLines = 3,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        FormError(
+            text = if (state.deletedElsewhere) stringResource(R.string.supplier_deleted_elsewhere) else null,
+            modifier = fieldModifier,
         )
         Spacer(Modifier.height(24.dp))
         AppButton(onClick = actions.onSave, modifier = fieldModifier, enabled = state.canSave) {

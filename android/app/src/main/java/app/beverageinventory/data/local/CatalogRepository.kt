@@ -7,6 +7,17 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 
+/** What a save of the catalog ended with. Only [Saved] wrote something. */
+enum class CatalogSave {
+    Saved,
+
+    /** The supplier, or the one of the product, was deleted meanwhile, on another phone. */
+    SupplierDeleted,
+
+    /** The product was deleted meanwhile, on another phone. */
+    ProductDeleted,
+}
+
 /** The catalog on this device. Each change is queued for the server as it is written. */
 class CatalogRepository @Inject constructor(
     private val database: AppDatabase,
@@ -16,6 +27,15 @@ class CatalogRepository @Inject constructor(
     /** The suppliers that are not deleted, by name. */
     fun observeSuppliers(): Flow<List<SupplierEntity>> = database.supplierDao().observeAll()
 
+    /** The supplier, or null while it is deleted or not on this device. */
+    fun observeSupplier(id: UUID): Flow<SupplierEntity?> = database.supplierDao().observe(id)
+
+    /** The products of a supplier that are not deleted, by name. */
+    fun observeProducts(supplierId: UUID): Flow<List<ProductEntity>> = database.productDao().observeBySupplier(supplierId)
+
+    /** The product, or null when it is deleted or not on this device. */
+    suspend fun product(id: UUID): ProductEntity? = database.productDao().find(id)
+
     /** The supplier, or null when it is deleted or not on this device. */
     suspend fun supplier(id: UUID): SupplierEntity? = database.supplierDao().find(id)
 
@@ -24,10 +44,14 @@ class CatalogRepository @Inject constructor(
      * edit is stored and sent with an updatedAt newer than the version it
      * replaces (see [newerThan]).
      *
+     * A supplier that is deleted here by now is not saved: the edit would be
+     * newer than the delete, and would undo it on every phone.
+     *
      * LANDMINE: saving a supplier with deletedAt set does not delete its
      * products. Delete one with [deleteSupplier].
      */
-    suspend fun saveSupplier(supplier: SupplierEntity, authorId: UUID) = database.withTransaction {
+    suspend fun saveSupplier(supplier: SupplierEntity, authorId: UUID): CatalogSave = database.withTransaction {
+        if (database.supplierDao().isDeleted(supplier.id)) return@withTransaction CatalogSave.SupplierDeleted
         val stored = database.supplierDao().updatedAt(supplier.id)
         val edit = supplier.copy(updatedAt = supplier.updatedAt.newerThan(stored))
         outbox.write(
@@ -38,13 +62,21 @@ class CatalogRepository @Inject constructor(
         ) {
             database.supplierDao().upsert(edit)
         }
+        CatalogSave.Saved
     }
 
     /**
      * Creates, edits or, with deletedAt set, deletes a product. [authorId] is
-     * the signed-in user. Its updatedAt is handled as in [saveSupplier].
+     * the signed-in user. Its updatedAt is handled as in [saveSupplier], and
+     * neither a deleted product nor one of a deleted supplier is saved.
+     *
+     * LANDMINE: a supplier that is not on this device at all does not stop
+     * the save, since a pull can bring a product before its supplier. The
+     * server then refuses the product, and its entry stays in the queue.
      */
-    suspend fun saveProduct(product: ProductEntity, authorId: UUID) = database.withTransaction {
+    suspend fun saveProduct(product: ProductEntity, authorId: UUID): CatalogSave = database.withTransaction {
+        if (database.supplierDao().isDeleted(product.supplierId)) return@withTransaction CatalogSave.SupplierDeleted
+        if (database.productDao().isDeleted(product.id)) return@withTransaction CatalogSave.ProductDeleted
         val stored = database.productDao().updatedAt(product.id)
         val edit = product.copy(updatedAt = product.updatedAt.newerThan(stored))
         outbox.write(
@@ -55,6 +87,7 @@ class CatalogRepository @Inject constructor(
         ) {
             database.productDao().upsert(edit)
         }
+        CatalogSave.Saved
     }
 
     /**

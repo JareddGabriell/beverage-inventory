@@ -35,4 +35,12 @@ interface ProductDao {
             "ORDER BY name COLLATE LOCALIZED, id",
     )
     suspend fun ofSupplier(supplierId: UUID): List<ProductEntity>
+
+    /** The product, or null when it is deleted or not on this device. */
+    @Query("SELECT * FROM product WHERE id = :id AND deleted_at IS NULL")
+    suspend fun find(id: UUID): ProductEntity?
+
+    /** Whether the product is on this device as deleted. */
+    @Query("SELECT EXISTS(SELECT 1 FROM product WHERE id = :id AND deleted_at IS NOT NULL)")
+    suspend fun isDeleted(id: UUID): Boolean
 }

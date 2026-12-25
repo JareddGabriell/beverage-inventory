@@ -170,7 +170,9 @@ class SupplierEditorViewModelTest {
     /** Another phone deleted it after the list was drawn. */
     @Test
     fun theEditorOfASupplierThatIsGoneCloses() = runTest {
-        editor(UUID.randomUUID()).uiState.first { it.finished }
+        phone.database.supplierDao().upsert(stored.copy(deletedAt = SessionFakes.NOW))
+
+        editor(stored.id).uiState.first { it.finished }
 
         assertThat(phone.database.outboxDao().pending()).isEmpty()
     }
@@ -207,6 +209,27 @@ class SupplierEditorViewModelTest {
         val queued = phone.database.outboxDao().pending()
         assertThat(queued.map { it.entityType }).containsExactly(OutboxEntityType.PRODUCT, OutboxEntityType.SUPPLIER)
         assertThat(queued.map { it.authorId }.distinct()).containsExactly(UUID.fromString(session.userId))
+    }
+
+    /** Regression test for #64: the save was newer than the delete, so it brought the supplier back without its products. */
+    @Test
+    fun aSupplierDeletedOnAnotherPhoneMeanwhileIsNotBroughtBack() = runTest {
+        phone.database.supplierDao().upsert(stored)
+        val editor = editor(stored.id)
+        editor.uiState.first { !it.loading }
+        editor.onNameChange("Boreal")
+        phone.database.supplierDao().upsert(stored.copy(deletedAt = SessionFakes.NOW))
+
+        editor.onSave()
+        val state = editor.uiState.first { it.writing.not() }
+
+        assertThat(state.deletedElsewhere).isTrue()
+        assertThat(state.finished).isFalse()
+        assertThat(state.canSave).isFalse()
+        assertThat(state.exists).isFalse()
+        assertThat(state.name).isEqualTo("Boreal")
+        assertThat(suppliers()).isEmpty()
+        assertThat(phone.database.outboxDao().pending()).isEmpty()
     }
 
     /** The session can end with the editor open; the app root then shows the login. */

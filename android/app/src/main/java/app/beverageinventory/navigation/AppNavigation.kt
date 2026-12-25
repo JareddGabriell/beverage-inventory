@@ -23,6 +23,14 @@ data object SuppliersKey : NavKey
 @Serializable
 data class SupplierEditorKey(val supplierId: String?) : NavKey
 
+/** The products of the supplier [supplierId], opened from the supplier list. */
+@Serializable
+data class SupplierProductsKey(val supplierId: String) : NavKey
+
+/** The editor of the product [productId] of a supplier, or of a new one when it is null; for the manager only. */
+@Serializable
+data class ProductEditorKey(val supplierId: String, val productId: String?) : NavKey
+
 /** The tab of the stock count (#65). */
 @Serializable
 data object CountKey : NavKey
