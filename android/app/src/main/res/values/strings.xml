@@ -201,6 +201,9 @@
         <item quantity="other">%d produtos estão sem quantidade. Eles ficam de fora desta contagem, com as observações deles.</item>
     </plurals>
     <string name="count_incomplete_confirm">Salvar</string>
+    <string name="count_discard_title">Descartar esta contagem?</string>
+    <string name="count_discard_message">Ela ainda não foi salva. O que você digitou será perdido.</string>
+    <string name="count_discard_confirm">Descartar</string>
 
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>

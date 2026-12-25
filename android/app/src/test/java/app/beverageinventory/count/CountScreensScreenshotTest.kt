@@ -53,10 +53,19 @@ class CountScreensScreenshotTest {
     fun countNarrowWithLargeText() = capture(darkTheme = false) { Count(typed) }
 
     @Test
-    fun incompleteWarning() = captureDialog(darkTheme = false)
+    fun incompleteWarning() = captureDialog(darkTheme = false) { Incomplete() }
 
     @Test
-    fun incompleteWarningDark() = captureDialog(darkTheme = true)
+    fun incompleteWarningDark() = captureDialog(darkTheme = true) { Incomplete() }
+
+    @Test
+    fun discardWarning() = captureDialog(darkTheme = false) { DiscardCountDialog(onConfirm = {}, onDismiss = {}) }
+
+    @Test
+    fun discardWarningDark() = captureDialog(darkTheme = true) { DiscardCountDialog(onConfirm = {}, onDismiss = {}) }
+
+    @Composable
+    private fun Incomplete() = IncompleteCountDialog(leftOut = 2, onConfirm = {}, onDismiss = {})
 
     @Composable
     private fun Count(items: List<CountItem>) {
@@ -75,10 +84,8 @@ class CountScreensScreenshotTest {
         compose.onRoot().captureRoboImage()
     }
 
-    private fun captureDialog(darkTheme: Boolean) {
-        compose.setContent {
-            BeverageInventoryTheme(darkTheme = darkTheme) { IncompleteCountDialog(leftOut = 2, onConfirm = {}, onDismiss = {}) }
-        }
+    private fun captureDialog(darkTheme: Boolean, dialog: @Composable () -> Unit) {
+        compose.setContent { BeverageInventoryTheme(darkTheme = darkTheme, content = dialog) }
         compose.onNode(isDialog()).captureRoboImage()
     }
 

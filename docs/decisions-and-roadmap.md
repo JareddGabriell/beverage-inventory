@@ -98,7 +98,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
   - Units are read as in the product editor (`CountRules`): "1,5" is refused at the save and never read as 15. Zero is a count, and an empty field is not.
   - A product without units is left out with its note, and the confirmation says so. A count with nothing typed cannot be saved, because the server refuses a count without items.
   - A change of the catalog that arrives during a count (a new name, another package) shows at once and keeps what was typed. A product deleted meanwhile leaves the count. A supplier deleted before the save ends it: nothing is saved, and the screen says so.
-  - What is typed survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. Going back before the save discards the count without asking, as in the editors.
+  - What is typed survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. Going back with units or a note typed asks "Descartar esta contagem?", with the arrow of the bar and with the back of the system.
 
 ### Suggested order
 - Manager only.

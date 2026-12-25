@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -29,6 +30,7 @@ import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.di.ClockModule
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -112,6 +114,40 @@ class CountFlowTest {
         // A new count starts empty: the one that was saved is not edited.
         compose.onNode(hasText("Salvar contagem") and !isEnabled()).performScrollTo().assertExists()
     }
+
+    /** Both ways back ask, and the count stays until the user discards it. */
+    @Test
+    fun goingBackWithUnitsTypedAsksBeforeTheCountIsLost() {
+        openTheCount()
+        compose.onAllNodes(hasSetTextAction() and hasText("Unidades")).onFirst().performTextInput("3")
+
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        waitFor("Descartar esta contagem?")
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
+
+        systemBack()
+        waitFor("Descartar esta contagem?")
+        compose.onNodeWithText("Descartar").performClick()
+
+        waitFor("Escolha o fornecedor que você vai contar.")
+        openTheCount()
+        compose.onNode(hasSetTextAction() and hasText("3")).assertDoesNotExist()
+        runTest { assertThat(database.countDao().observeAll().first()).isEmpty() }
+    }
+
+    @Test
+    fun goingBackFromAnUntouchedCountDoesNotAsk() {
+        openTheCount()
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        waitFor("Escolha o fornecedor que você vai contar.")
+
+        openTheCount()
+        systemBack()
+        waitFor("Escolha o fornecedor que você vai contar.")
+    }
+
+    private fun systemBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     private fun openTheCount() {
         val tab = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("Contar")

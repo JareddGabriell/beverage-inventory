@@ -1,5 +1,6 @@
 package app.beverageinventory.shell
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,6 +92,7 @@ fun SignedInApp(
     val tabs = AppTab.of(isManager)
     val navigation = rememberTabNavigation(tabs.map { it.key })
     val openedTitle = openedTitle(navigation.current)
+    val systemBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -103,7 +105,7 @@ fun SignedInApp(
                     onSignOut = onSignOut,
                 )
             } else {
-                OpenedTopBar(openedTitle, onBack = navigation::close)
+                OpenedTopBar(openedTitle, onBack = { navigation.close { systemBack?.onBackPressed() } })
             }
         },
         bottomBar = {

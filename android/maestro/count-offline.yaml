@@ -60,6 +60,10 @@ appId: app.beverageinventory
     index: 0
 - inputText: "3"
 - hideKeyboard
+# Going back with units typed asks first, and the count stays.
+- tapOn: "Voltar"
+- assertVisible: "Descartar esta contagem\\?"
+- tapOn: "Cancelar"
 - tapOn:
     text: "\\+1 conjunto \\(6\\)"
     index: 0

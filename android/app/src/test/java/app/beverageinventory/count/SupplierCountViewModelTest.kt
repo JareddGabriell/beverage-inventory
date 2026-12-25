@@ -315,6 +315,80 @@ class SupplierCountViewModelTest {
         assertThat(after.item(water.id).units to after.item(water.id).note).isEqualTo("" to "1 trincada")
     }
 
+    @Test
+    fun leavingWithSomethingTypedAsksFirst() = runTest {
+        val count = count()
+        count.loaded()
+        assertThat(count.uiState.value.unsaved).isFalse()
+
+        count.onUnitsChange(juice.id, "7")
+        assertThat(count.uiState.value.unsaved).isTrue()
+        count.onLeave()
+        assertThat(count.uiState.value.leaving).isTrue()
+
+        count.onStay()
+        assertThat(count.uiState.value.leaving to count.item(juice.id).units).isEqualTo(false to "7")
+        assertThat(count.uiState.value.finished).isFalse()
+    }
+
+    /** A note is typed too, and an empty one is nothing to lose. */
+    @Test
+    fun aNoteAloneIsUnsavedToo() = runTest {
+        val count = count()
+        count.loaded()
+        count.onAddNote(juice.id)
+        assertThat(count.uiState.value.unsaved).isFalse()
+
+        count.onNoteChange(juice.id, "1 trincada")
+
+        assertThat(count.uiState.value.unsaved).isTrue()
+    }
+
+    @Test
+    fun discardingClosesTheScreenAndSavesNothing() = runTest {
+        val count = count()
+        count.loaded()
+        count.onUnitsChange(juice.id, "7")
+        count.onLeave()
+
+        count.onDiscard()
+
+        assertThat(count.uiState.value.finished).isTrue()
+        assertThat(count.uiState.value.leaving to count.uiState.value.unsaved).isEqualTo(false to false)
+        assertThat(storedCounts()).isEmpty()
+    }
+
+    /** The save goes on without the screen, so there is nothing to lose. */
+    @Test
+    fun leavingDuringTheSaveDoesNotAsk() = runTest {
+        val sessionRead = CompletableDeferred<Unit>()
+        val count = count(sessionRead = sessionRead)
+        count.loaded()
+        count.onUnitsChange(juice.id, "7")
+        count.onUnitsChange(water.id, "7")
+        assertThat(count.uiState.value.unsaved).isTrue()
+
+        count.onSave()
+
+        assertThat(count.uiState.value.saving to count.uiState.value.unsaved).isEqualTo(true to false)
+        sessionRead.complete(Unit)
+        count.uiState.first { it.finished }
+    }
+
+    /** With the supplier, what was typed is gone: the question makes no sense any more. */
+    @Test
+    fun theQuestionClosesWhenTheSupplierIsDeleted() = runTest {
+        val count = count()
+        count.loaded()
+        count.onUnitsChange(juice.id, "7")
+        count.onLeave()
+        assertThat(count.uiState.value.leaving).isTrue()
+
+        phone.database.supplierDao().upsert(supplier.copy(deletedAt = SessionFakes.NOW))
+
+        assertThat(count.uiState.first { it.gone }.leaving).isFalse()
+    }
+
     /** The confirmation is about the products of now, not of when it opened. */
     @Test
     fun theConfirmationFollowsAChangeOfTheCatalog() = runTest {

@@ -62,16 +62,22 @@ data class SupplierCountUiState(
     val gone: Boolean = false,
     /** How many products have no units, while the confirmation of an incomplete count is open. */
     val leftOut: Int? = null,
+    /** The confirmation of leaving with a count that is not saved is open. */
+    val leaving: Boolean = false,
     val saving: Boolean = false,
-    /** The count is saved: the screen closes. */
+    /** The count is saved or discarded: the screen closes. */
     val finished: Boolean = false,
 ) {
+    /** Something was typed that leaving would lose. */
+    val unsaved: Boolean
+        get() = !gone && !saving && !finished && items.any { it.units.isNotBlank() || !it.note.isNullOrBlank() }
+
     /** A count needs at least one product with something typed: the server refuses an empty one. */
     val canSave: Boolean get() = items.any { it.units.isNotBlank() } && !gone && !saving && !finished
 
     /** Leaves the typed values out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "SupplierCountUiState(items=${items.size}, gone=$gone, leftOut=$leftOut, " +
-        "saving=$saving, finished=$finished)"
+        "leaving=$leaving, saving=$saving, finished=$finished)"
 }
 
 /** A new count of one supplier's products (#65). It is saved once and never edited. */
@@ -108,7 +114,7 @@ class SupplierCountViewModel @AssistedInject constructor(
     private fun show(supplier: SupplierEntity?, products: List<ProductEntity>, lastCounts: List<LastCount>) = state.update {
         if (supplier == null) {
             // A count being saved goes on: the server takes it, as history.
-            return@update if (it.saving || it.finished) it else it.copy(items = emptyList(), gone = true, leftOut = null)
+            return@update if (it.saving || it.finished) it else it.copy(items = emptyList(), gone = true, leftOut = null, leaving = false)
         }
         val shown = it.items.associateBy(CountItem::productId)
         val last = lastCounts.associateBy(LastCount::productId)
@@ -123,7 +129,7 @@ class SupplierCountViewModel @AssistedInject constructor(
             items = items,
             // An open confirmation is about the products of now, and closes when there is nothing left to confirm.
             leftOut = it.leftOut?.let { items.leftOut() }?.takeIf { left -> left in 1..<items.size },
-        )
+        ).let { now -> now.copy(leaving = now.leaving && now.unsaved) }
     }
 
     private fun List<CountItem>.leftOut(): Int = count { CountRules.unitsOf(it.units) == TypedUnits.Empty }
@@ -174,6 +180,13 @@ class SupplierCountViewModel @AssistedInject constructor(
             else -> save(current.items)
         }
     }
+
+    /** The user goes back: asks first when that would lose something typed. */
+    fun onLeave() = state.update { it.copy(leaving = it.unsaved) }
+
+    fun onStay() = state.update { it.copy(leaving = false) }
+
+    fun onDiscard() = state.update { if (it.leaving) it.copy(leaving = false, finished = true) else it }
 
     fun onDismissIncomplete() = state.update { it.copy(leftOut = null) }
 

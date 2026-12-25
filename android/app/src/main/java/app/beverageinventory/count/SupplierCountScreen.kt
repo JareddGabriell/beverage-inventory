@@ -1,5 +1,6 @@
 package app.beverageinventory.count
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -57,6 +58,8 @@ class SupplierCountActions(
     val onSave: () -> Unit = {},
     val onConfirmIncomplete: () -> Unit = {},
     val onDismissIncomplete: () -> Unit = {},
+    val onDiscard: () -> Unit = {},
+    val onStay: () -> Unit = {},
 )
 
 /** A new count of the supplier [supplierId], connected to its ViewModel. */
@@ -70,6 +73,8 @@ fun SupplierCountRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnFinished by rememberUpdatedState(onFinished)
     LaunchedEffect(state.finished) { if (state.finished) currentOnFinished() }
+    // The back arrow of the bar comes here too (TabNavigation.close).
+    BackHandler(enabled = state.unsaved, onBack = viewModel::onLeave)
     SupplierCountScreen(
         state = state,
         actions = SupplierCountActions(
@@ -80,6 +85,8 @@ fun SupplierCountRoute(
             onSave = viewModel::onSave,
             onConfirmIncomplete = viewModel::onConfirmIncomplete,
             onDismissIncomplete = viewModel::onDismissIncomplete,
+            onDiscard = viewModel::onDiscard,
+            onStay = viewModel::onStay,
         ),
     )
 }
@@ -120,6 +127,7 @@ fun SupplierCountScreen(state: SupplierCountUiState, actions: SupplierCountActio
     state.leftOut?.let {
         IncompleteCountDialog(it, onConfirm = actions.onConfirmIncomplete, onDismiss = actions.onDismissIncomplete)
     }
+    if (state.leaving) DiscardCountDialog(onConfirm = actions.onDiscard, onDismiss = actions.onStay)
 }
 
 @Composable
@@ -250,6 +258,18 @@ internal fun IncompleteCountDialog(leftOut: Int, onConfirm: () -> Unit, onDismis
         title = { Text(stringResource(R.string.count_incomplete_title)) },
         text = { Text(pluralStringResource(R.plurals.count_incomplete_message, leftOut, leftOut)) },
         confirmButton = { AppTextButton(onClick = onConfirm) { Text(stringResource(R.string.count_incomplete_confirm)) } },
+        dismissButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Asks before going back loses a count that is not saved. */
+@Composable
+internal fun DiscardCountDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.count_discard_title)) },
+        text = { Text(stringResource(R.string.count_discard_message)) },
+        confirmButton = { AppTextButton(onClick = onConfirm) { Text(stringResource(R.string.count_discard_confirm)) } },
         dismissButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
