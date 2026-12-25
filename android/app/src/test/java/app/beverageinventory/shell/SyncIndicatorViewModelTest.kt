@@ -6,6 +6,7 @@ import app.beverageinventory.data.sync.SyncPhone
 import app.beverageinventory.data.sync.SyncStateRepository
 import app.beverageinventory.data.sync.answered
 import app.beverageinventory.testing.MainDispatcherRule
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -33,6 +34,13 @@ class SyncIndicatorViewModelTest {
     }
 
     @Test
+    fun itIsLoadingUntilTheQueueIsRead() = runTest {
+        phone.signIn()
+
+        assertThat(viewModel.uiState.value).isEqualTo(SyncIndicatorUiState.Loading)
+    }
+
+    @Test
     fun itFollowsTheQueueFromOfflineToSendingToSynced() = runTest {
         phone.signIn()
         phone.count()
@@ -41,8 +49,7 @@ class SyncIndicatorViewModelTest {
         phone.onPush = { answer.await(10, TimeUnit.SECONDS) }
 
         viewModel.uiState.test {
-            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.Offline(queued = 2))
+            assertThat(awaitLoaded()).isEqualTo(SyncIndicatorUiState.Offline(queued = 2))
 
             val run = launch { phone.sender.send() }
 
@@ -60,8 +67,7 @@ class SyncIndicatorViewModelTest {
         phone.signIn()
 
         viewModel.uiState.test {
-            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.WaitingForManager(items = 1))
+            assertThat(awaitLoaded()).isEqualTo(SyncIndicatorUiState.WaitingForManager(items = 1))
         }
     }
 
@@ -74,8 +80,17 @@ class SyncIndicatorViewModelTest {
         phone.sender.send()
 
         viewModel.uiState.test {
-            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(SyncIndicatorUiState.Synced)
+            assertThat(awaitLoaded()).isEqualTo(SyncIndicatorUiState.Synced)
         }
+    }
+
+    /**
+     * The first state after Loading. A StateFlow keeps only its latest value:
+     * Room answers on its own thread as soon as the collection starts, and may
+     * replace Loading before Turbine reads it, so Loading may or may not come.
+     */
+    private suspend fun ReceiveTurbine<SyncIndicatorUiState>.awaitLoaded(): SyncIndicatorUiState {
+        val first = awaitItem()
+        return if (first == SyncIndicatorUiState.Loading) awaitItem() else first
     }
 }
