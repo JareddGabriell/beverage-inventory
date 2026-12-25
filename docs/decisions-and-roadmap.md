@@ -94,6 +94,12 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
   - last line: "Obrigado!"
 - The text is editable before sending and has a copy button.
 - When the supplier has no WhatsApp number, `wa.me` opens without a number.
+- **In `:core:domain`** (decided in #46, 2026-12-24):
+  - `SuggestedOrder.of` takes the suppliers, the products and the units of each product in its latest count; the app picks that latest count. It keeps the order of the suppliers and products it is given.
+  - A product whose shortfall needs no package (count, minimum and target equal) is left out of the order: its stock is already at the target.
+  - An adjustment replaces the suggested packages of a product. An item adjusted to zero packages is left out of the text.
+  - `OrderMessage` takes the three texts as format strings from `strings.xml` (`%1$s` the date; `%1$s` the product and `%2$d` the units) and formats them with `Locale.ROOT`. The date is the day of the injected clock in its zone.
+  - `WhatsAppLink` keeps only the digits of the number and percent-encodes the UTF-8 text, leaving only the RFC 3986 unreserved characters, so a space is `%20`. It is not `java.net.URLEncoder`, which writes a space as `+`.
 
 ### History
 - A read-only list of counts: supplier, author, date, items and notes.
