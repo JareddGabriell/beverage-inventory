@@ -255,6 +255,53 @@ class OutboxWriteTest {
         assertThat(database.outboxDao().pending()).isEmpty()
     }
 
+    /**
+     * The server ignores an edit that is not newer than its version
+     * (last-write-wins), and the clock of the phone can move back between two
+     * edits, or not move at all.
+     */
+    @Test
+    fun eachEditOfASupplierIsNewerThanTheOneBeforeWhateverTheClockSays() = runTest {
+        val stored = aSupplier(id = supplierId, updatedAt = EDITED_AT)
+        database.supplierDao().upsert(stored)
+
+        catalog.saveSupplier(stored.copy(name = "Boreal", updatedAt = EDITED_AT.minusSeconds(60)), authorId = userId)
+        catalog.saveSupplier(stored.copy(name = "Aurora", updatedAt = EDITED_AT), authorId = userId)
+
+        assertThat(database.supplierDao().observeAll().first())
+            .containsExactly(stored.copy(name = "Aurora", updatedAt = EDITED_AT.plusMillis(2)))
+        assertThat(queuedTimes("updatedAt"))
+            .containsExactly("2026-03-14T12:00:00.001Z", "2026-03-14T12:00:00.002Z")
+    }
+
+    @Test
+    fun anEditOfAProductIsNewerThanTheStoredOneWhateverTheClockSays() = runTest {
+        val stored = aProduct(supplierId, id = productId)
+        database.productDao().upsert(stored)
+
+        catalog.saveProduct(stored.copy(minStock = 12, updatedAt = stored.updatedAt.minusSeconds(60)), authorId = userId)
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first())
+            .containsExactly(stored.copy(minStock = 12, updatedAt = stored.updatedAt.plusMillis(1)))
+        assertThat(queuedTimes("updatedAt")).containsExactly(stored.updatedAt.plusMillis(1).toString())
+    }
+
+    /** Each row against its own version. The time of the delete itself is the one of the clock. */
+    @Test
+    fun aDeleteIsNewerThanTheStoredVersionsWhateverTheClockSays() = runTest {
+        val deletedAt = EDITED_AT.minusSeconds(60)
+        database.supplierDao().upsert(aSupplier(id = supplierId, updatedAt = EDITED_AT))
+        database.productDao().upsert(aProduct(supplierId).copy(updatedAt = EDITED_AT.plusSeconds(1)))
+
+        catalog.deleteSupplier(supplierId, deletedAt, authorId = userId)
+
+        assertThat(database.outboxDao().pending().map { it.entityType })
+            .containsExactly(OutboxEntityType.PRODUCT, OutboxEntityType.SUPPLIER)
+        assertThat(queuedTimes("updatedAt"))
+            .containsExactly("2026-03-14T12:00:01.001Z", "2026-03-14T12:00:00.001Z")
+        assertThat(queuedTimes("deletedAt")).containsExactly("2026-03-14T11:59:00Z", "2026-03-14T11:59:00Z")
+    }
+
     private suspend fun assertQueued(type: OutboxEntityType, entityId: UUID, payload: String) {
         val entry = database.outboxDao().pending().single()
         assertThat(Json.parseToJsonElement(entry.payload)).isEqualTo(Json.parseToJsonElement(payload))
@@ -276,6 +323,11 @@ class OutboxWriteTest {
     private suspend fun queuedField(name: String): String =
         Json.parseToJsonElement(database.outboxDao().pending().single().payload)
             .jsonObject.getValue(name).jsonPrimitive.content
+
+    /** A time in the payload of each entry in the queue, in order. */
+    private suspend fun queuedTimes(name: String): List<String> = database.outboxDao().pending().map {
+        Json.parseToJsonElement(it.payload).jsonObject.getValue(name).jsonPrimitive.content
+    }
 
     /** Makes the inserts into the real outbox table fail, as a full disk would: all of them, or those of [condition]. */
     private fun breakTheOutbox(condition: String = "") {

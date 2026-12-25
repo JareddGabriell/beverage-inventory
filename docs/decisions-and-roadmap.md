@@ -150,6 +150,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 
 ### Last-write-wins
 - Catalog edits compare the `updated_at` set by the device.
+- The phone gives every catalog edit and delete the later of its clock and 1 ms after the stored version's `updated_at` (`CatalogRepository`). So an edit made after the clock moved back, or in the same millisecond, is still newer than the version it replaces and is not refused as `stale`. `deleted_at` stays the time of the clock (decided in #63, 2026-12-25).
 - The server rejects an `updated_at` more than 5 minutes in the future.
 
 ### Still open

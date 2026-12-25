@@ -42,7 +42,8 @@ class SupplierEditorViewModelTest {
 
     private val session = SessionFakes.session(role = "manager")
     private val store = InMemoryStore(session)
-    private val stored = aSupplier(name = "Aurora").copy(whatsapp = "5511900000000", notes = "Entrega às terças")
+    private val stored = aSupplier(name = "Aurora", updatedAt = SessionFakes.NOW.minusSeconds(60))
+        .copy(whatsapp = "5511900000000", notes = "Entrega às terças")
 
     @Test
     fun aNewSupplierIsStoredAndQueuedByTheManager() = runTest {
