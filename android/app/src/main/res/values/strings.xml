@@ -179,6 +179,32 @@
     <string name="product_delete_title">Excluir este produto?</string>
     <string name="product_delete_message">As contagens já feitas continuam no histórico.</string>
 
+    <!-- Stock count (#65) -->
+    <string name="count_pick_supplier">Escolha o fornecedor que você vai contar.</string>
+    <string name="count_no_suppliers">Nenhum fornecedor ainda. O gerente cadastra na aba “Fornecedores”.</string>
+    <string name="count_title">Contagem</string>
+    <string name="count_no_products">Nenhum produto ainda. O gerente cadastra na aba “Fornecedores”.</string>
+    <string name="count_last">Última contagem: %1$d un em %2$s</string>
+    <string name="count_never">Nunca contado</string>
+    <string name="count_low_stock">Estoque baixo: o mínimo é %1$d un</string>
+    <string name="count_units">Unidades</string>
+    <string name="count_units_refused">Digite um número inteiro a partir de 0.</string>
+    <string name="count_add_package">+1 conjunto (%1$d)</string>
+    <string name="count_add_note">Adicionar observação</string>
+    <string name="count_note">Observação</string>
+    <string name="count_refused">Confira as unidades: há um produto com um número inválido.</string>
+    <string name="count_supplier_deleted">Este fornecedor foi excluído em outro aparelho. Não há o que contar, e nada foi salvo.</string>
+    <string name="count_save">Salvar contagem</string>
+    <string name="count_incomplete_title">Salvar contagem incompleta?</string>
+    <plurals name="count_incomplete_message">
+        <item quantity="one">%d produto está sem quantidade. Ele fica de fora desta contagem, com a observação dele.</item>
+        <item quantity="other">%d produtos estão sem quantidade. Eles ficam de fora desta contagem, com as observações deles.</item>
+    </plurals>
+    <string name="count_incomplete_confirm">Salvar</string>
+    <string name="count_discard_title">Descartar esta contagem?</string>
+    <string name="count_discard_message">Ela ainda não foi salva. O que você digitou será perdido.</string>
+    <string name="count_discard_confirm">Descartar</string>
+
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>

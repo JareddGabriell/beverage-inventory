@@ -51,9 +51,12 @@ class TabNavigation(
         if (takesTaps) opened.add(key)
     }
 
-    /** The back arrow of an opened screen. */
-    fun close() {
-        if (takesTaps) opened.removeLastOrNull()
+    /**
+     * The back arrow of an opened screen. It goes through [systemBack], so a
+     * screen that asks before it closes (a BackHandler) asks for both.
+     */
+    fun close(systemBack: () -> Unit) {
+        if (takesTaps) systemBack()
     }
 
     /**

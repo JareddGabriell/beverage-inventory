@@ -44,6 +44,13 @@ data class StockCountItemEntity(
     val note: String?,
 )
 
+/** The units of a product in its latest count, and when that count was made. */
+data class LastCount(
+    @ColumnInfo(name = "product_id") val productId: UUID,
+    val quantity: Int,
+    @ColumnInfo(name = "counted_at") val countedAt: Instant,
+)
+
 /** A count with its items, in no particular order. */
 data class CountWithItems(
     @Embedded val count: StockCountEntity,

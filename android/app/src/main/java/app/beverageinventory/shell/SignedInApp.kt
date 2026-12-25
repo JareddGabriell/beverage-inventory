@@ -1,5 +1,6 @@
 package app.beverageinventory.shell
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,11 +28,15 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import app.beverageinventory.R
+import app.beverageinventory.count.CountSuppliersRoute
+import app.beverageinventory.count.SupplierCountRoute
 import app.beverageinventory.navigation.AccountKey
 import app.beverageinventory.navigation.AppNavDisplay
+import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.ProductEditorKey
 import app.beverageinventory.navigation.StaffKey
+import app.beverageinventory.navigation.SupplierCountKey
 import app.beverageinventory.navigation.SupplierEditorKey
 import app.beverageinventory.navigation.SupplierProductsKey
 import app.beverageinventory.navigation.SuppliersKey
@@ -80,12 +85,14 @@ fun SignedInApp(
     onSignOut: () -> Unit,
     dataEntries: EntryProviderScope<NavKey>.(TabNavigation) -> Unit = {
         catalogEntries(isManager, it)
+        countEntries(it)
         entry<DeviceQueueKey> { DeviceQueueRoute() }
     },
 ) {
     val tabs = AppTab.of(isManager)
     val navigation = rememberTabNavigation(tabs.map { it.key })
     val openedTitle = openedTitle(navigation.current)
+    val systemBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -98,7 +105,7 @@ fun SignedInApp(
                     onSignOut = onSignOut,
                 )
             } else {
-                OpenedTopBar(openedTitle, onBack = navigation::close)
+                OpenedTopBar(openedTitle, onBack = { navigation.close { systemBack?.onBackPressed() } })
             }
         },
         bottomBar = {
@@ -109,7 +116,7 @@ fun SignedInApp(
             entries = navigation.entries(
                 entryProvider {
                     dataEntries(navigation)
-                    tabs.filter { it != AppTab.Suppliers }.forEach { tab -> entry(tab.key) { ComingSoon() } }
+                    tabs.filter { it != AppTab.Suppliers && it != AppTab.Count }.forEach { tab -> entry(tab.key) { ComingSoon() } }
                     entry<AccountKey> {
                         AccountScreen(
                             name = name,
@@ -164,6 +171,19 @@ private fun EntryProviderScope<NavKey>.catalogEntries(isManager: Boolean, naviga
     }
 }
 
+/** The supplier to count and its count, the same for both roles. */
+private fun EntryProviderScope<NavKey>.countEntries(navigation: TabNavigation) {
+    entry<CountKey> {
+        CountSuppliersRoute(onOpen = { navigation.open(SupplierCountKey(it.toString())) })
+    }
+    entry<SupplierCountKey> { key ->
+        SupplierCountRoute(
+            supplierId = UUID.fromString(key.supplierId),
+            onFinished = { navigation.finish(key) },
+        )
+    }
+}
+
 /** The title of a screen opened over the tabs, or null for a tab. */
 @StringRes
 private fun openedTitle(key: NavKey): Int? = when (key) {
@@ -173,6 +193,7 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
     StaffKey -> R.string.staff_title
     is SupplierEditorKey -> if (key.supplierId == null) R.string.supplier_new else R.string.supplier_edit
     is SupplierProductsKey -> R.string.products_title
+    is SupplierCountKey -> R.string.count_title
     is ProductEditorKey -> if (key.productId == null) R.string.product_new else R.string.product_edit
     else -> null
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.placeholder.ComingSoon
@@ -250,6 +251,7 @@ class SignedInAppTest {
                 onSignOut = { events += "sign out" },
                 dataEntries = {
                     entry<SuppliersKey> { ComingSoon() }
+                    entry<CountKey> { ComingSoon() }
                     entry<DeviceQueueKey> { ComingSoon() }
                 },
             )

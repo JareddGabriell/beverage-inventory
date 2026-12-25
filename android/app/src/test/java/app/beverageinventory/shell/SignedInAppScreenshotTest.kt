@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
@@ -128,7 +129,16 @@ class SignedInAppScreenshotTest {
 
     private fun show(isManager: Boolean, darkTheme: Boolean, sync: SyncIndicatorUiState) = compose.setContent {
         BeverageInventoryTheme(darkTheme = darkTheme) {
-            SignedInApp(SessionFakes.NAME, isManager, sync, onSignOut = {}, dataEntries = { entry<SuppliersKey> { ComingSoon() } })
+            SignedInApp(
+                SessionFakes.NAME,
+                isManager,
+                sync,
+                onSignOut = {},
+                dataEntries = {
+                    entry<SuppliersKey> { ComingSoon() }
+                    entry<CountKey> { ComingSoon() }
+                },
+            )
         }
     }
 

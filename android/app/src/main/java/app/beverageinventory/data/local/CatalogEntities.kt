@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.beverageinventory.domain.StockLevels
 import java.time.Instant
 import java.util.UUID
 
@@ -33,3 +34,7 @@ data class ProductEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Instant,
     @ColumnInfo(name = "deleted_at") val deletedAt: Instant?,
 )
+
+/** The stock levels of the product, or null when it has none. */
+fun ProductEntity.stockLevels(): StockLevels? =
+    if (minStock != null && targetStock != null) StockLevels(minStock, targetStock) else null

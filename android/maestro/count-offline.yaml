@@ -1,0 +1,90 @@
+# Offline count flow (#65): the manager creates a supplier with two products,
+# counts one of them in airplane mode and confirms the incomplete count. The
+# count survives a restart of the app and is sent once the connection is back.
+# How to run it: android/maestro/README.md.
+# LANDMINE: the texts below are string resources (login_*, supplier_*,
+# product_*, tab_count, count_*, sync_offline, sync_synced, back). Update both
+# together.
+appId: app.beverageinventory
+---
+- launchApp:
+    clearState: true
+- tapOn: "Usuário"
+- inputText: ${USERNAME}
+- tapOn: "Senha"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Entrar"
+
+# A name of its own, so a run does not find the supplier of another one.
+- evalScript: ${output.supplier = 'Maestro ' + Date.now()}
+- tapOn: "Novo fornecedor"
+- tapOn: "Nome"
+- inputText: ${output.supplier}
+- hideKeyboard
+- tapOn: "Salvar"
+- scrollUntilVisible:
+    element: ${output.supplier}
+- tapOn: ${output.supplier}
+- repeat:
+    times: 2
+    commands:
+      - tapOn: "Novo produto"
+      - tapOn: "Nome"
+      - inputText: "Suco Maestro"
+      - tapOn: "Conjunto"
+      - inputText: "6"
+      - hideKeyboard
+      - tapOn: "Estoque mínimo"
+      - inputText: "10"
+      - hideKeyboard
+      - tapOn: "Estoque ideal"
+      - inputText: "24"
+      - hideKeyboard
+      - scrollUntilVisible:
+          element: "Salvar"
+      - tapOn: "Salvar"
+      - assertVisible: "Editar fornecedor"
+- tapOn: "Voltar"
+- extendedWaitUntil:
+    visible: "Sincronizado"
+    timeout: 30000
+
+- setAirplaneMode: enabled
+- tapOn: "Contar"
+- scrollUntilVisible:
+    element: ${output.supplier}
+- tapOn: ${output.supplier}
+- tapOn:
+    text: "Unidades"
+    index: 0
+- inputText: "3"
+- hideKeyboard
+# Going back with units typed asks first, and the count stays.
+- tapOn: "Voltar"
+- assertVisible: "Descartar esta contagem\\?"
+- tapOn: "Cancelar"
+- tapOn:
+    text: "\\+1 conjunto \\(6\\)"
+    index: 0
+- scrollUntilVisible:
+    element: "Salvar contagem"
+- tapOn: "Salvar contagem"
+- assertVisible: "Salvar contagem incompleta\\?"
+- tapOn: "Salvar"
+- assertVisible: "Escolha o fornecedor que você vai contar\\."
+- assertVisible: "Offline · 1 na fila"
+
+- stopApp
+- launchApp
+- tapOn: "Contar"
+- scrollUntilVisible:
+    element: ${output.supplier}
+- tapOn: ${output.supplier}
+- assertVisible: "Última contagem: 9 un em .*"
+- assertVisible: "Estoque baixo: o mínimo é 10 un"
+- tapOn: "Voltar"
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Sincronizado"
+    timeout: 60000

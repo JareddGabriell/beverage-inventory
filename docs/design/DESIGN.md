@@ -286,8 +286,8 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 - Spacing: 4dp grid (decided). The restaurant site's spacing (10, 5, 17,
   7.5) is not used.
 - Shape: M3 defaults (`material3-compose`), except buttons: 48dp tall with
-  4dp corners (decided above). Screens use `AppButton` and `AppTextButton`
-  from `ui/theme/Buttons.kt`, never a material3 button directly; another
+  4dp corners (decided above). Screens use `AppButton`, `AppOutlinedButton` and
+  `AppTextButton` from `ui/theme/Buttons.kt`, never a material3 button directly; another
   kind of button gets its wrapper there when a screen first needs it.
 - Density: M3 defaults; touch targets at least 48dp.
 
@@ -311,6 +311,7 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | List under its owner, such as the products of a supplier: the owner first, its name in `titleLarge` and the rest in `onSurfaceVariant`, with the edit of the owner below for the manager, then the list | `Text`, `AppTextButton`, then the list above | M3 default |
 | Refusal of a whole form, such as saving what another phone deleted: the reason in `error` above the main action, which is disabled | `FormError` | M3 default |
 | Editor opened over the tabs: the form layout from the top, the main action below the fields and, for what exists, the delete below it in `error` | `FormColumn` with `Arrangement.Top`, `AppButton`, `AppTextButton`, then `DeleteDialog` to confirm | M3 default |
+| Count of a supplier: each product with its name in `titleMedium`, what is known of it in `onSurfaceVariant` and the low stock alert in `error`, then the units next to the button that adds a package, and the note behind a text button. The save is after the last product | `OutlinedTextField` and `AppOutlinedButton` in a `FlowRow` (the button goes below the field when both do not fit), `AppTextButton`, `AppButton`, then `AlertDialog` to confirm an incomplete count, or going back with one that is not saved | M3 default |
 | Tonal highlight in the lighter brand green | `secondaryContainer` (#4BA48C) with `onSecondaryContainer` (#00261A) text; `FilledTonalButton` uses these roles by default | `references/restaurante.md`; decided above |
 
 ## Logo and name
