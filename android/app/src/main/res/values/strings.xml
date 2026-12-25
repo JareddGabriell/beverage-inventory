@@ -74,6 +74,7 @@
         <item quantity="one">%d na fila</item>
         <item quantity="other">%d na fila</item>
     </plurals>
+    <string name="sync_not_receiving">Sem receber alterações</string>
     <string name="sync_open_queue">Ver a fila deste aparelho</string>
     <string name="device_queue_title">Fila deste aparelho</string>
 
@@ -100,6 +101,42 @@
     <string name="supplier_delete_title">Excluir este fornecedor?</string>
     <string name="supplier_delete_message">Os produtos dele também serão excluídos. As contagens já feitas continuam no histórico.</string>
     <string name="supplier_delete_confirm">Excluir</string>
+
+    <!-- Device queue (#62) -->
+    <string name="device_queue_pending">Aguardando envio</string>
+    <string name="device_queue_rejected">Recusados pelo servidor</string>
+    <string name="device_queue_rejected_hint">O servidor não aceitou estas alterações. Elas ficam aqui só para consulta.</string>
+    <string name="device_queue_empty">Nada na fila. Tudo o que foi feito neste aparelho já está no servidor.</string>
+    <string name="device_queue_not_receiving_title">Este aparelho não está recebendo alterações</string>
+    <string name="device_queue_not_receiving_message">Desde %1$s, o que é feito nos outros aparelhos não chega a este. O que é feito aqui continua sendo enviado. Se continuar assim, atualize o app ou avise o gerente.</string>
+    <string name="device_queue_author_time">%1$s · %2$s</string>
+    <string name="device_queue_unknown_author">Autor desconhecido</string>
+    <string name="device_queue_unknown_name">Nome desconhecido</string>
+    <string name="queue_kind_count">Contagem</string>
+    <string name="queue_kind_supplier">Fornecedor</string>
+    <string name="queue_kind_supplier_deletion">Fornecedor excluído</string>
+    <string name="queue_kind_product">Produto</string>
+    <string name="queue_kind_product_deletion">Produto excluído</string>
+    <!-- Why the server rejected a change: the reason codes of POST /sync/push (PushReason). -->
+    <string name="rejection_staff_cannot_edit_catalog">Só o gerente pode alterar fornecedores e produtos.</string>
+    <string name="rejection_malformed_item">O servidor não conseguiu ler esta alteração.</string>
+    <string name="rejection_time_in_future">A data e a hora deste aparelho estavam adiantadas.</string>
+    <string name="rejection_name_required">Falta o nome.</string>
+    <string name="rejection_text_too_long">Um dos textos passa do tamanho máximo.</string>
+    <string name="rejection_units_per_package_below_one">Cada conjunto precisa ter pelo menos 1 unidade.</string>
+    <string name="rejection_stock_pair_incomplete">O estoque mínimo e o ideal precisam ser preenchidos juntos.</string>
+    <string name="rejection_min_stock_negative">O estoque mínimo não pode ser negativo.</string>
+    <string name="rejection_min_stock_above_target">O estoque mínimo não pode ser maior que o ideal.</string>
+    <string name="rejection_unknown_supplier">O fornecedor não existe no servidor.</string>
+    <string name="rejection_supplier_deleted">O fornecedor deste produto foi excluído.</string>
+    <string name="rejection_no_items">A contagem não tem nenhum item.</string>
+    <string name="rejection_quantity_negative">Uma das quantidades é negativa.</string>
+    <string name="rejection_product_repeated">Um produto aparece duas vezes na contagem.</string>
+    <string name="rejection_unknown_author">Quem fez a contagem não existe no servidor.</string>
+    <string name="rejection_unknown_product">Um dos produtos não existe no servidor.</string>
+    <string name="rejection_product_of_another_supplier">Um dos produtos é de outro fornecedor.</string>
+    <string name="rejection_item_id_in_use">Um item desta contagem já pertence a outra contagem.</string>
+    <string name="rejection_other">O servidor recusou esta alteração.</string>
 
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>

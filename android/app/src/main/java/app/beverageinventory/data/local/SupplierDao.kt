@@ -27,6 +27,10 @@ interface SupplierDao {
     @Query("SELECT updated_at FROM supplier WHERE id = :id")
     suspend fun updatedAt(id: UUID): Instant?
 
+    /** Every supplier on this phone, deleted ones included: a count keeps the name of its supplier. */
+    @Query("SELECT * FROM supplier")
+    fun observeEvery(): Flow<List<SupplierEntity>>
+
     /** The suppliers that are not deleted, by name. */
     // COLLATE LOCALIZED sorts as the language of the phone does: accents and
     // case do not push a name to the end.

@@ -76,6 +76,12 @@ class SignedInAppScreenshotTest {
         capture(isManager = false, darkTheme = true, sync = SyncIndicatorUiState.WaitingForManager(items = 2))
 
     @Test
+    fun notReceiving() = capture(isManager = false, darkTheme = false, sync = SyncIndicatorUiState.NotReceiving)
+
+    @Test
+    fun notReceivingDark() = capture(isManager = false, darkTheme = true, sync = SyncIndicatorUiState.NotReceiving)
+
+    @Test
     fun accountPanel() = capturePanel(darkTheme = false)
 
     @Test

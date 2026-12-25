@@ -15,9 +15,11 @@ import io.mockk.verify
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -59,9 +61,15 @@ class SyncTriggerTest {
         }
     }
 
+    /**
+     * Waits for the trigger to stop before the rule closes the database. A
+     * cancel alone returns while the trigger may still be between two
+     * suspensions on its IO thread, about to open a query: it would then throw
+     * on the closed database, and runTest would fail the next test with it.
+     */
     @After
     fun stopWatching() {
-        watching?.cancel()
+        runBlocking { watching?.cancelAndJoin() }
     }
 
     @Test

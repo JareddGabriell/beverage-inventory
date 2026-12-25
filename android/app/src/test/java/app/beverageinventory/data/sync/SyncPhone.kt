@@ -15,6 +15,8 @@ import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.session.SessionRepository
 import app.beverageinventory.data.session.TokenResponse
+import app.beverageinventory.testing.MovableClock
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +60,9 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
         private set
     lateinit var catalog: CatalogRepository
         private set
+
+    /** The clock of the puller: when the pull got stuck. */
+    val clock = MovableClock(SessionFakes.NOW)
 
     /** Every push the server got with a good token, answered or not. */
     val pushes = CopyOnWriteArrayList<PushRequest>()
@@ -116,7 +121,7 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
         counts = CountRepository(database, outbox, json)
         catalog = CatalogRepository(database, outbox, json)
         sender = OutboxSender(database, sessions, api, json)
-        puller = ChangePuller(database, sessions, api, json)
+        puller = ChangePuller(database, sessions, api, json, clock)
     }
 
     /** The process dies and starts again: only what is in the database file is left of the queue. */
@@ -158,6 +163,9 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
 
     /** The ids of each push, in order. */
     fun pushedIds(): List<List<String>> = pushes.map { push -> push.items.map { it.id() } }
+
+    /** Since when the pull is stuck, or null while it is not. */
+    suspend fun stuckSince(): Instant? = database.syncCursorDao().observeStuckSince().first()
 
     /** The cursor this phone keeps, or null before its first page. */
     suspend fun cursor(): String? = database.syncCursorDao().current()

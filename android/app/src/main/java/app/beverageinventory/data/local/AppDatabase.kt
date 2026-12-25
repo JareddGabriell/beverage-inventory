@@ -1,5 +1,6 @@
 package app.beverageinventory.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -23,9 +24,14 @@ import androidx.room.TypeConverters
         UserEntity::class,
         OutboxEntryEntity::class,
         SyncCursorEntity::class,
+        PullStuckEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [
+        // Adds sync_pull_stuck (#62).
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 @TypeConverters(InstantConverter::class)
 abstract class AppDatabase : RoomDatabase() {

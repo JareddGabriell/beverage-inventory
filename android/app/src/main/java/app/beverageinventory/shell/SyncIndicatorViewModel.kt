@@ -22,6 +22,9 @@ sealed interface SyncIndicatorUiState {
 
     data class Offline(val queued: Int) : SyncIndicatorUiState
 
+    /** All is sent, but the changes of the server do not arrive: the pull is stuck (#62). */
+    data object NotReceiving : SyncIndicatorUiState
+
     /** All that is left, [items], waits for the manager to sign in on this phone. */
     data class WaitingForManager(val items: Int) : SyncIndicatorUiState
 }
@@ -40,6 +43,7 @@ class SyncIndicatorViewModel @Inject constructor(sync: SyncStateRepository) : Vi
             } else {
                 SyncIndicatorUiState.WaitingForManager(waitingForManager)
             }
+        SyncState.NotReceiving -> SyncIndicatorUiState.NotReceiving
         is SyncState.Sending -> SyncIndicatorUiState.Sending(items)
         is SyncState.Offline -> SyncIndicatorUiState.Offline(queued)
     }

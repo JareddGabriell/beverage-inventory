@@ -11,6 +11,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,5 +109,35 @@ class SyncStateRepositoryTest {
             assertThat(awaitItem()).isEqualTo(SyncState.Sending(items = 1))
             assertThat(awaitItem()).isEqualTo(SyncState.Synced(waitingForManager = 2))
         }
+    }
+
+    /** The queue is all sent, but the changes of the other phones do not arrive (#62). */
+    @Test
+    fun aStuckPullWithAnEmptyQueueIsNotSyncedUntilAPullFinishes() = runTest {
+        phone.signIn()
+        val unreadable = PulledChange("SUPPLIER", buildJsonObject { put("id", UUID.randomUUID().toString()) })
+        phone.pullAnswer = { page(listOf(unreadable), cursor = "c1") }
+        phone.puller.pull()
+
+        states.test {
+            assertThat(awaitItem()).isEqualTo(SyncState.NotReceiving)
+
+            phone.pullAnswer = { page(emptyList(), cursor = "c1") }
+            phone.puller.pull()
+
+            assertThat(awaitItem()).isEqualTo(SyncState.Synced())
+        }
+    }
+
+    /** Not receiving says more than "2 na fila": what waits for the manager shows on the queue screen. */
+    @Test
+    fun aStuckPullHidesWhatWaitsForTheManager() = runTest {
+        phone.catalog.saveSupplier(aSupplier(), UUID.randomUUID())
+        phone.signIn()
+        val unreadable = PulledChange("SUPPLIER", buildJsonObject { put("id", UUID.randomUUID().toString()) })
+        phone.pullAnswer = { page(listOf(unreadable), cursor = "c1") }
+        phone.puller.pull()
+
+        states.test { assertThat(awaitItem()).isEqualTo(SyncState.NotReceiving) }
     }
 }

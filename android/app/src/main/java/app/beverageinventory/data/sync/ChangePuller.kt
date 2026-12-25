@@ -8,6 +8,7 @@ import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.ProductEntity
 import app.beverageinventory.data.local.ProductPayload
+import app.beverageinventory.data.local.PullStuckEntity
 import app.beverageinventory.data.local.StockCountEntity
 import app.beverageinventory.data.local.StockCountItemEntity
 import app.beverageinventory.data.local.SupplierEntity
@@ -15,6 +16,7 @@ import app.beverageinventory.data.local.SupplierPayload
 import app.beverageinventory.data.local.SyncCursorEntity
 import app.beverageinventory.data.local.UserEntity
 import app.beverageinventory.data.session.SessionRepository
+import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -34,7 +36,7 @@ enum class PullResult {
     /** The server had nothing left after the last page. */
     Done,
 
-    /** A page did not arrive, or could not be applied. */
+    /** A page did not arrive, or could not be applied. Whether that is stuck is kept in Room (#62). */
     TryAgain,
 }
 
@@ -48,6 +50,7 @@ class ChangePuller @Inject constructor(
     private val sessions: SessionRepository,
     private val api: SyncApi,
     private val json: Json,
+    private val clock: Clock,
 ) {
     /** Pulls until the server has nothing left. With nobody signed in there is nothing to do. */
     suspend fun pull(): PullResult {
@@ -59,7 +62,11 @@ class ChangePuller @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpException) {
-                if (since == null || !e.refusesTheCursor()) return PullResult.TryAgain
+                if (since == null || !e.refusesTheCursor()) {
+                    // Any other 400 (a payload version the server no longer
+                    // takes) is the answer of every run that follows.
+                    return if (e.code() == BAD_REQUEST) stuck(since) else PullResult.TryAgain
+                }
                 // A cursor the server did not issue (decided in #58): drop it
                 // and pull from the start, unless another run moved it already.
                 if (!guarded { if (database.syncCursorDao().current() == since) database.syncCursorDao().clear() }) {
@@ -67,6 +74,9 @@ class ChangePuller @Inject constructor(
                 }
                 continue
             } catch (_: Exception) {
+                // LANDMINE: a body that does not decode lands here too, and is
+                // not stuck: Wi-Fi with a captive portal answers 200 with HTML.
+                // Recording it would tell of a stuck pull on every such network.
                 return PullResult.TryAgain
             }
             var saved = false
@@ -80,17 +90,37 @@ class ChangePuller @Inject constructor(
                     page.changes.forEach { apply(it) }
                     database.syncCursorDao().save(SyncCursorEntity(page.cursor))
                     if (!page.hasMore) removeNeverSynced()
+                    // Past the place it stopped at, or at the end: the changes arrive again.
+                    if (!page.hasMore || page.cursor != since) database.syncCursorDao().clearStuck()
                     saved = true
                 }
             }
             when {
-                !written -> return PullResult.TryAgain
+                !written -> return stuck(since)
                 !saved -> continue
                 !page.hasMore -> return PullResult.Done
                 // More to come from the same place would be asked for forever.
-                page.cursor == since -> return PullResult.TryAgain
+                page.cursor == since -> return stuck(since)
             }
         }
+    }
+
+    /**
+     * Records that the pull cannot get past where it is, for the screens
+     * (#62): every run would stop there again. A lost connection is not
+     * recorded. The run still ends to be tried again, like any other.
+     *
+     * Only on the cursor [since] the run stopped at: another run may have
+     * moved it meanwhile, and then this one says nothing about where the pull
+     * is now.
+     */
+    private suspend fun stuck(since: String?): PullResult {
+        guarded {
+            if (database.syncCursorDao().current() == since) {
+                database.syncCursorDao().markStuck(PullStuckEntity(clock.instant()))
+            }
+        }
+        return PullResult.TryAgain
     }
 
     /** Runs [write] in one transaction. False when it failed, and nothing of it was kept. */
