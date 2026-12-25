@@ -37,6 +37,7 @@ import app.beverageinventory.navigation.TabNavigation
 import app.beverageinventory.navigation.ThemeKey
 import app.beverageinventory.navigation.rememberTabNavigation
 import app.beverageinventory.placeholder.ComingSoon
+import app.beverageinventory.queue.DeviceQueueRoute
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SignOutDialog
 import app.beverageinventory.session.SignOutViewModel
@@ -72,7 +73,10 @@ fun SignedInApp(
     isManager: Boolean,
     sync: SyncIndicatorUiState,
     onSignOut: () -> Unit,
-    dataEntries: EntryProviderScope<NavKey>.(TabNavigation) -> Unit = { supplierEntries(isManager, it) },
+    dataEntries: EntryProviderScope<NavKey>.(TabNavigation) -> Unit = {
+        supplierEntries(isManager, it)
+        entry<DeviceQueueKey> { DeviceQueueRoute() }
+    },
 ) {
     val tabs = AppTab.of(isManager)
     val navigation = rememberTabNavigation(tabs.map { it.key })
@@ -101,7 +105,6 @@ fun SignedInApp(
                 entryProvider {
                     dataEntries(navigation)
                     tabs.filter { it != AppTab.Suppliers }.forEach { tab -> entry(tab.key) { ComingSoon() } }
-                    entry<DeviceQueueKey> { ComingSoon() }
                     entry<AccountKey> {
                         AccountScreen(
                             name = name,

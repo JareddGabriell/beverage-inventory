@@ -76,6 +76,44 @@ class PullStuckTest {
         assertThat(phone.stuckSince()).isNull()
     }
 
+    /** A page saved past the place it was stuck at: changes arrive again, even if the run then loses the connection. */
+    @Test
+    fun aRunThatGetsPastThePageClearsItBeforeItEnds() = runTest {
+        phone.signIn()
+        phone.pullAnswer = { page(listOf(unreadable), cursor = "c1") }
+        phone.puller.pull()
+        phone.pullAnswer = { since ->
+            if (since == null) {
+                page(listOf(aSupplier().pulled()), cursor = "c1", hasMore = true)
+            } else {
+                MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+            }
+        }
+
+        assertThat(phone.puller.pull()).isEqualTo(PullResult.TryAgain)
+
+        assertThat(phone.stuckSince()).isNull()
+    }
+
+    /**
+     * Out of order: while this run waited for its answer, another run moved
+     * the cursor and finished. The refusal of the old place says nothing
+     * about the new one.
+     */
+    @Test
+    fun aRefusalForACursorAnotherRunMovedMeanwhileIsNotStuck() = runTest {
+        phone.signIn()
+        phone.database.syncCursorDao().save(SyncCursorEntity("c1"))
+        phone.onPull = { since ->
+            if (since == "c1") runBlocking { phone.database.syncCursorDao().save(SyncCursorEntity("c2")) }
+        }
+        phone.pullAnswer = { versionRefused() }
+
+        assertThat(phone.puller.pull()).isEqualTo(PullResult.TryAgain)
+
+        assertThat(phone.stuckSince()).isNull()
+    }
+
     /** The runs that follow keep the time it got stuck; a lost connection in between changes nothing. */
     @Test
     fun itStaysStuckSinceTheFirstRunUntilAPullFinishes() = runTest {

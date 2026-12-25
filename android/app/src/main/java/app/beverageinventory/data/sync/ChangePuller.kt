@@ -65,7 +65,7 @@ class ChangePuller @Inject constructor(
                 if (since == null || !e.refusesTheCursor()) {
                     // Any other 400 (a payload version the server no longer
                     // takes) is the answer of every run that follows.
-                    return if (e.code() == BAD_REQUEST) stuck() else PullResult.TryAgain
+                    return if (e.code() == BAD_REQUEST) stuck(since) else PullResult.TryAgain
                 }
                 // A cursor the server did not issue (decided in #58): drop it
                 // and pull from the start, unless another run moved it already.
@@ -74,6 +74,9 @@ class ChangePuller @Inject constructor(
                 }
                 continue
             } catch (_: Exception) {
+                // LANDMINE: a body that does not decode lands here too, and is
+                // not stuck: Wi-Fi with a captive portal answers 200 with HTML.
+                // Recording it would tell of a stuck pull on every such network.
                 return PullResult.TryAgain
             }
             var saved = false
@@ -86,19 +89,18 @@ class ChangePuller @Inject constructor(
                 if (database.syncCursorDao().current() == since) {
                     page.changes.forEach { apply(it) }
                     database.syncCursorDao().save(SyncCursorEntity(page.cursor))
-                    if (!page.hasMore) {
-                        removeNeverSynced()
-                        database.syncCursorDao().clearStuck()
-                    }
+                    if (!page.hasMore) removeNeverSynced()
+                    // Past the place it stopped at, or at the end: the changes arrive again.
+                    if (!page.hasMore || page.cursor != since) database.syncCursorDao().clearStuck()
                     saved = true
                 }
             }
             when {
-                !written -> return stuck()
+                !written -> return stuck(since)
                 !saved -> continue
                 !page.hasMore -> return PullResult.Done
                 // More to come from the same place would be asked for forever.
-                page.cursor == since -> return stuck()
+                page.cursor == since -> return stuck(since)
             }
         }
     }
@@ -107,9 +109,17 @@ class ChangePuller @Inject constructor(
      * Records that the pull cannot get past where it is, for the screens
      * (#62): every run would stop there again. A lost connection is not
      * recorded. The run still ends to be tried again, like any other.
+     *
+     * Only on the cursor [since] the run stopped at: another run may have
+     * moved it meanwhile, and then this one says nothing about where the pull
+     * is now.
      */
-    private suspend fun stuck(): PullResult {
-        guarded { database.syncCursorDao().markStuck(PullStuckEntity(clock.instant())) }
+    private suspend fun stuck(since: String?): PullResult {
+        guarded {
+            if (database.syncCursorDao().current() == since) {
+                database.syncCursorDao().markStuck(PullStuckEntity(clock.instant()))
+            }
+        }
         return PullResult.TryAgain
     }
 

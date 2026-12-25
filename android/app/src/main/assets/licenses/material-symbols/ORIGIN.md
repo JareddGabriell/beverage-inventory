@@ -31,3 +31,4 @@ color in Compose.
 | `group` | `ic_group.xml` |
 | `arrow_back` | `ic_arrow_back.xml` |
 | `add` | `ic_add.xml` (copied on 2026-12-24, issue #63) |
+| `cloud_alert` | `ic_sync_stuck.xml` (copied on 2026-12-25, issue #62) |

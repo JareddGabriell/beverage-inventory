@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
@@ -165,6 +166,16 @@ class SignedInAppTest {
         compose.onNodeWithText("2 na fila").assertIsDisplayed()
     }
 
+    /** The pull is stuck (#62): it does not say "Sincronizado", and still opens the queue. */
+    @Test
+    fun theIndicatorSaysThatThePhoneIsNotReceivingChanges() {
+        show(isManager = false, sync = SyncIndicatorUiState.NotReceiving)
+
+        compose.onNodeWithText("Sem receber alterações").performClick()
+
+        compose.onNodeWithText("Fila deste aparelho").assertIsDisplayed()
+    }
+
     @Test
     fun theIndicatorShowsOnEveryTabAndOpensTheQueue() {
         show(isManager = false, sync = SyncIndicatorUiState.Offline(queued = 1))
@@ -237,7 +248,10 @@ class SignedInAppTest {
                 isManager = isManager,
                 sync = sync,
                 onSignOut = { events += "sign out" },
-                dataEntries = { entry<SuppliersKey> { ComingSoon() } },
+                dataEntries = {
+                    entry<SuppliersKey> { ComingSoon() }
+                    entry<DeviceQueueKey> { ComingSoon() }
+                },
             )
         }
     }

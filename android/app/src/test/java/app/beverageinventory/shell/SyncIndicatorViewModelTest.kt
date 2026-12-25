@@ -2,9 +2,11 @@ package app.beverageinventory.shell
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.local.aSupplier
+import app.beverageinventory.data.sync.PulledChange
 import app.beverageinventory.data.sync.SyncPhone
 import app.beverageinventory.data.sync.SyncStateRepository
 import app.beverageinventory.data.sync.answered
+import app.beverageinventory.data.sync.page
 import app.beverageinventory.testing.MainDispatcherRule
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
@@ -15,6 +17,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +85,19 @@ class SyncIndicatorViewModelTest {
 
         viewModel.uiState.test {
             assertThat(awaitLoaded()).isEqualTo(SyncIndicatorUiState.Synced)
+        }
+    }
+
+    /** Not "Sincronizado": the changes of the other phones do not arrive (#62). */
+    @Test
+    fun aStuckPullIsNotSynced() = runTest {
+        phone.signIn()
+        val unreadable = PulledChange("SUPPLIER", buildJsonObject { put("id", UUID.randomUUID().toString()) })
+        phone.pullAnswer = { page(listOf(unreadable), cursor = "c1") }
+        phone.puller.pull()
+
+        viewModel.uiState.test {
+            assertThat(awaitLoaded()).isEqualTo(SyncIndicatorUiState.NotReceiving)
         }
     }
 
