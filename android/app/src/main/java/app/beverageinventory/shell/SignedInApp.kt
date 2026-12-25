@@ -30,13 +30,18 @@ import app.beverageinventory.R
 import app.beverageinventory.navigation.AccountKey
 import app.beverageinventory.navigation.AppNavDisplay
 import app.beverageinventory.navigation.DeviceQueueKey
+import app.beverageinventory.navigation.ProductEditorKey
 import app.beverageinventory.navigation.StaffKey
 import app.beverageinventory.navigation.SupplierEditorKey
+import app.beverageinventory.navigation.SupplierProductsKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.navigation.TabNavigation
 import app.beverageinventory.navigation.ThemeKey
 import app.beverageinventory.navigation.rememberTabNavigation
 import app.beverageinventory.placeholder.ComingSoon
+import app.beverageinventory.product.ProductEditorRoute
+import app.beverageinventory.product.SupplierProductsActions
+import app.beverageinventory.product.SupplierProductsRoute
 import app.beverageinventory.queue.DeviceQueueRoute
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SignOutDialog
@@ -74,7 +79,7 @@ fun SignedInApp(
     sync: SyncIndicatorUiState,
     onSignOut: () -> Unit,
     dataEntries: EntryProviderScope<NavKey>.(TabNavigation) -> Unit = {
-        supplierEntries(isManager, it)
+        catalogEntries(isManager, it)
         entry<DeviceQueueKey> { DeviceQueueRoute() }
     },
 ) {
@@ -123,18 +128,37 @@ fun SignedInApp(
     }
 }
 
-/** The supplier list and, for the manager, the editor it opens. */
-private fun EntryProviderScope<NavKey>.supplierEntries(isManager: Boolean, navigation: TabNavigation) {
+/** The supplier list, the products of each supplier and, for the manager, the editors of both. */
+private fun EntryProviderScope<NavKey>.catalogEntries(isManager: Boolean, navigation: TabNavigation) {
     entry<SuppliersKey> {
         SuppliersRoute(
             isManager = isManager,
             onNew = { navigation.open(SupplierEditorKey(supplierId = null)) },
-            onEdit = { navigation.open(SupplierEditorKey(it.toString())) },
+            onOpen = { navigation.open(SupplierProductsKey(it.toString())) },
         )
     }
     entry<SupplierEditorKey> { key ->
         SupplierEditorRoute(
             supplierId = key.supplierId?.let(UUID::fromString),
+            onFinished = { navigation.finish(key) },
+        )
+    }
+    entry<SupplierProductsKey> { key ->
+        SupplierProductsRoute(
+            supplierId = UUID.fromString(key.supplierId),
+            isManager = isManager,
+            actions = SupplierProductsActions(
+                onEditSupplier = { navigation.open(SupplierEditorKey(key.supplierId)) },
+                onNew = { navigation.open(ProductEditorKey(key.supplierId, productId = null)) },
+                onEdit = { navigation.open(ProductEditorKey(key.supplierId, it.toString())) },
+            ),
+            onGone = { navigation.finish(key) },
+        )
+    }
+    entry<ProductEditorKey> { key ->
+        ProductEditorRoute(
+            supplierId = UUID.fromString(key.supplierId),
+            productId = key.productId?.let(UUID::fromString),
             onFinished = { navigation.finish(key) },
         )
     }
@@ -148,6 +172,8 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
     ThemeKey -> R.string.theme_title
     StaffKey -> R.string.staff_title
     is SupplierEditorKey -> if (key.supplierId == null) R.string.supplier_new else R.string.supplier_edit
+    is SupplierProductsKey -> R.string.products_title
+    is ProductEditorKey -> if (key.productId == null) R.string.product_new else R.string.product_edit
     else -> null
 }
 

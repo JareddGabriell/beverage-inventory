@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
+import app.beverageinventory.data.local.CatalogSave
 import app.beverageinventory.data.local.EDITED_AT
 import app.beverageinventory.data.local.SyncCursorEntity
 import app.beverageinventory.data.local.UserEntity
@@ -233,6 +234,56 @@ class ChangePullerTest {
         sync()
 
         assertThat(phone.database.supplierDao().observeAll().first()).containsExactly(newer)
+    }
+
+    /** The delete has not reached the server yet, so its page still has the product (#64). */
+    @Test
+    fun aProductDeletedHereDoesNotComeBackWithAnOlderPage() = runTest {
+        phone.signIn(manager, role = "manager")
+        val supplier = aSupplier(updatedAt = EDITED_AT)
+        val product = aProduct(supplier.id)
+        phone.database.supplierDao().upsert(supplier)
+        phone.database.productDao().upsert(product)
+        phone.catalog.deleteProduct(product.id, EDITED_AT.plusSeconds(60), manager)
+        phone.losesAnswers = true
+        phone.pullAnswer = { page(listOf(product.pulled()), cursor = "c1") }
+
+        sync()
+
+        assertThat(phone.database.productDao().observeBySupplier(supplier.id).first()).isEmpty()
+        assertThat(phone.pendingIds()).containsExactly(product.id)
+    }
+
+    /** The editor was open since before the pull, so it still has the supplier and the product as they were (#64). */
+    @Test
+    fun anEditSavedAfterThePullOfADeleteIsRefused() = runTest {
+        phone.signIn(manager, role = "manager")
+        val supplier = aSupplier(updatedAt = EDITED_AT)
+        val product = aProduct(supplier.id)
+        phone.database.supplierDao().upsert(supplier)
+        phone.database.productDao().upsert(product)
+        val deletedAt = EDITED_AT.plusSeconds(60)
+        phone.pullAnswer = {
+            page(
+                listOf(
+                    product.copy(updatedAt = deletedAt, deletedAt = deletedAt).pulled(),
+                    supplier.copy(updatedAt = deletedAt, deletedAt = deletedAt).pulled(),
+                ),
+                cursor = "c1",
+            )
+        }
+        sync()
+
+        val later = deletedAt.plusSeconds(60)
+        val results = listOf(
+            phone.catalog.saveSupplier(supplier.copy(updatedAt = later), manager),
+            phone.catalog.saveProduct(product.copy(updatedAt = later), manager),
+        )
+
+        assertThat(results).containsExactly(CatalogSave.SupplierDeleted, CatalogSave.SupplierDeleted)
+        assertThat(phone.database.supplierDao().observeAll().first()).isEmpty()
+        assertThat(phone.database.productDao().observeBySupplier(supplier.id).first()).isEmpty()
+        assertThat(phone.queue()).isEmpty()
     }
 
     /**

@@ -64,7 +64,7 @@ class SupplierScreensScreenshotTest {
 
     @Composable
     private fun Suppliers(isManager: Boolean, suppliers: List<SupplierItem> = longNames) {
-        SuppliersScreen(SuppliersUiState(suppliers), isManager, onNew = {}, onEdit = {})
+        SuppliersScreen(SuppliersUiState(suppliers), isManager, onNew = {}, onOpen = {})
     }
 
     @Composable

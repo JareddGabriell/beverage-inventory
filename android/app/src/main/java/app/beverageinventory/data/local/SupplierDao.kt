@@ -42,4 +42,12 @@ interface SupplierDao {
     /** The supplier, or null when it is deleted or not on this device. */
     @Query("SELECT * FROM supplier WHERE id = :id AND deleted_at IS NULL")
     suspend fun find(id: UUID): SupplierEntity?
+
+    /** The same supplier, as it changes. */
+    @Query("SELECT * FROM supplier WHERE id = :id AND deleted_at IS NULL")
+    fun observe(id: UUID): Flow<SupplierEntity?>
+
+    /** Whether the supplier is on this device as deleted. */
+    @Query("SELECT EXISTS(SELECT 1 FROM supplier WHERE id = :id AND deleted_at IS NOT NULL)")
+    suspend fun isDeleted(id: UUID): Boolean
 }

@@ -1,7 +1,6 @@
 package app.beverageinventory.supplier
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -36,7 +35,7 @@ class SuppliersScreenTest {
     fun staffReadsTheSuppliersAndCannotChangeThem() {
         show(isManager = false, aurora)
 
-        compose.onNodeWithText("Distribuidora Aurora", substring = true).assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithText("Distribuidora Aurora", substring = true).assertIsDisplayed()
         compose.onNodeWithText("(11) 90000-0000", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Entrega às terças", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Novo fornecedor").assertDoesNotExist()
@@ -45,6 +44,16 @@ class SuppliersScreenTest {
     @Test
     fun aTapOfTheManagerOpensTheSupplier() {
         show(isManager = true, aurora)
+
+        compose.onNodeWithText("Distribuidora Aurora", substring = true).performClick()
+
+        assertThat(events).containsExactly(aurora.id)
+    }
+
+    /** Its products are under it, and staff reads them too (#64). */
+    @Test
+    fun aTapOfStaffOpensTheSupplier() {
+        show(isManager = false, aurora)
 
         compose.onNodeWithText("Distribuidora Aurora", substring = true).performClick()
 
@@ -102,6 +111,6 @@ class SuppliersScreenTest {
 
     @Composable
     private fun Themed(state: SuppliersUiState, isManager: Boolean) = BeverageInventoryTheme {
-        SuppliersScreen(state, isManager, onNew = { events += "new" }, onEdit = { events += it })
+        SuppliersScreen(state, isManager, onNew = { events += "new" }, onOpen = { events += it })
     }
 }

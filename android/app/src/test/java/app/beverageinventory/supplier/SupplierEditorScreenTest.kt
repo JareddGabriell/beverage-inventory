@@ -101,6 +101,18 @@ class SupplierEditorScreenTest {
         assertThat(events).containsExactly("dismiss", "confirm")
     }
 
+    /** Regression test for #64: the save used to bring the supplier back. */
+    @Test
+    fun aSupplierDeletedOnAnotherPhoneIsNotSavedAndSaysSo() {
+        show(SupplierEditorUiState(name = "Aurora", deletedElsewhere = true))
+
+        compose.onNodeWithText("Este fornecedor foi excluído em outro aparelho. As alterações não foram salvas.")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithText("Salvar").assertIsNotEnabled()
+    }
+
     /** Keeps what is typed, as the ViewModel does: a field whose text is not kept reports the old one again. */
     private fun show(initial: SupplierEditorUiState) = compose.setContent {
         var state by remember { mutableStateOf(initial) }

@@ -3,6 +3,7 @@ package app.beverageinventory.supplier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.beverageinventory.data.local.CatalogRepository
+import app.beverageinventory.data.local.CatalogSave
 import app.beverageinventory.data.local.SupplierEntity
 import app.beverageinventory.data.session.SessionRepository
 import app.beverageinventory.domain.SupplierRules
@@ -33,14 +34,17 @@ data class SupplierEditorUiState(
     val writing: Boolean = false,
     /** The confirmation of the delete is open. */
     val confirmingDelete: Boolean = false,
+    /** The last attempt to save found that another phone deleted the supplier. Nothing was saved, and nothing can be. */
+    val deletedElsewhere: Boolean = false,
     /** Nothing is left to do here: the screen closes. */
     val finished: Boolean = false,
 ) {
-    val canSave: Boolean get() = name.isNotBlank() && !loading && !writing && !finished
+    val canSave: Boolean get() = name.isNotBlank() && !loading && !writing && !deletedElsewhere && !finished
 
     /** Leaves the typed values out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "SupplierEditorUiState(exists=$exists, loading=$loading, " +
-        "whatsappRefused=$whatsappRefused, writing=$writing, confirmingDelete=$confirmingDelete, finished=$finished)"
+        "whatsappRefused=$whatsappRefused, writing=$writing, confirmingDelete=$confirmingDelete, " +
+        "deletedElsewhere=$deletedElsewhere, finished=$finished)"
 }
 
 /** Creates a supplier, or edits and deletes the one with the id it gets. For the manager only. */
@@ -110,16 +114,31 @@ class SupplierEditorViewModel @AssistedInject constructor(
 
     fun onConfirmDelete() {
         if (!state.value.confirmingDelete) return
-        write { managerId -> catalog.deleteSupplier(id, deletedAt = clock.instant(), authorId = managerId) }
+        write { managerId ->
+            // Already deleted by another phone is as good: nothing is left to do.
+            catalog.deleteSupplier(id, deletedAt = clock.instant(), authorId = managerId)
+            CatalogSave.Saved
+        }
     }
 
-    /** Runs [change] with the id of the signed-in user, then finishes. Without a user, the app root leaves this screen. */
-    private fun write(change: suspend (managerId: UUID) -> Unit) {
+    /**
+     * Runs [change] with the id of the signed-in user, then finishes, unless
+     * the supplier is gone. Without a user, the app root leaves this screen.
+     */
+    private fun write(change: suspend (managerId: UUID) -> CatalogSave) {
         state.update { it.copy(writing = true, confirmingDelete = false) }
         viewModelScope.launch {
             val session = sessions.session.first()
-            if (session != null) change(UUID.fromString(session.userId))
-            state.update { it.copy(writing = false, finished = session != null) }
+            val result = session?.let { change(UUID.fromString(it.userId)) }
+            state.update {
+                val ended = it.copy(writing = false)
+                when (result) {
+                    null -> ended
+                    CatalogSave.Saved -> ended.copy(finished = true)
+                    CatalogSave.SupplierDeleted, CatalogSave.ProductDeleted ->
+                        ended.copy(exists = false, deletedElsewhere = true)
+                }
+            }
         }
     }
 

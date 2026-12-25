@@ -9,6 +9,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isTrue
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -245,6 +246,41 @@ class OutboxWriteTest {
         assertThat(database.outboxDao().pending()).isEmpty()
     }
 
+    /** A soft delete: the row stays for the other phones, and so do the counts and the supplier. */
+    @Test
+    fun deletingAProductQueuesItsDeleteAndKeepsItsCounts() = runTest {
+        val deletedAt = Instant.parse("2026-03-14T15:00:00Z")
+        val supplier = aSupplier(id = supplierId)
+        val juice = aProduct(supplierId, id = productId, name = "Suco de uva")
+        val water = aProduct(supplierId, name = "Água com gás")
+        val count = StockCountEntity(id = countId, supplierId = supplierId, authorId = userId, countedAt = EDITED_AT)
+        val item = anItem(countId, productId = productId)
+        database.supplierDao().upsert(supplier)
+        listOf(juice, water).forEach { database.productDao().upsert(it) }
+        database.countDao().insert(count, listOf(item))
+
+        catalog.deleteProduct(productId, deletedAt, authorId = userId)
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).containsExactly(water)
+        assertThat(database.productDao().isDeleted(productId)).isTrue()
+        assertThat(database.supplierDao().observeAll().first()).containsExactly(supplier)
+        assertThat(database.countDao().observeAll().first()).containsExactly(CountWithItems(count, listOf(item)))
+        val entry = database.outboxDao().pending().single()
+        assertThat(entry.entityType to entry.entityId).isEqualTo(OutboxEntityType.PRODUCT to productId)
+        assertThat(entry.authorId).isEqualTo(userId)
+        assertThat(queuedField("deletedAt")).isEqualTo(deletedAt.toString())
+        assertThat(queuedField("updatedAt")).isEqualTo(deletedAt.toString())
+    }
+
+    @Test
+    fun deletingADeletedProductQueuesNothing() = runTest {
+        database.productDao().upsert(aProduct(supplierId, id = productId, deletedAt = EDITED_AT))
+
+        catalog.deleteProduct(productId, deletedAt = savedAt, authorId = userId)
+
+        assertThat(database.outboxDao().pending()).isEmpty()
+    }
+
     /** A second tap, or a delete that another phone already made. */
     @Test
     fun deletingADeletedSupplierQueuesNothing() = runTest {
@@ -300,6 +336,55 @@ class OutboxWriteTest {
         assertThat(queuedTimes("updatedAt"))
             .containsExactly("2026-03-14T12:00:01.001Z", "2026-03-14T12:00:00.001Z")
         assertThat(queuedTimes("deletedAt")).containsExactly("2026-03-14T11:59:00Z", "2026-03-14T11:59:00Z")
+    }
+
+    /** The delete of another phone arrived by the pull while the editor was open here (#64). */
+    @Test
+    fun savingASupplierDeletedMeanwhileDoesNotBringItBack() = runTest {
+        val deleted = aSupplier(id = supplierId, deletedAt = EDITED_AT)
+        database.supplierDao().upsert(deleted)
+
+        val result = catalog.saveSupplier(deleted.copy(name = "Boreal", updatedAt = savedAt, deletedAt = null), userId)
+
+        assertThat(database.supplierDao().observeAll().first()).isEmpty()
+        assertThat(database.outboxDao().pending()).isEmpty()
+        assertThat(result).isEqualTo(CatalogSave.SupplierDeleted)
+    }
+
+    @Test
+    fun savingAProductDeletedMeanwhileDoesNotBringItBack() = runTest {
+        val deleted = aProduct(supplierId, id = productId, deletedAt = EDITED_AT)
+        database.supplierDao().upsert(aSupplier(id = supplierId))
+        database.productDao().upsert(deleted)
+
+        val result = catalog.saveProduct(deleted.copy(minStock = 12, updatedAt = savedAt, deletedAt = null), userId)
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).isEmpty()
+        assertThat(database.outboxDao().pending()).isEmpty()
+        assertThat(result).isEqualTo(CatalogSave.ProductDeleted)
+    }
+
+    /** The server refuses a product under a deleted supplier, so it would stay in the queue. */
+    @Test
+    fun aNewProductOfADeletedSupplierIsNotSaved() = runTest {
+        database.supplierDao().upsert(aSupplier(id = supplierId, deletedAt = EDITED_AT))
+
+        val result = catalog.saveProduct(aProduct(supplierId), userId)
+
+        assertThat(database.productDao().observeBySupplier(supplierId).first()).isEmpty()
+        assertThat(database.outboxDao().pending()).isEmpty()
+        assertThat(result).isEqualTo(CatalogSave.SupplierDeleted)
+    }
+
+    /** Deleting a supplier deletes its products too: the supplier is the one to tell about. */
+    @Test
+    fun aProductDeletedWithItsSupplierIsRefusedForTheSupplier() = runTest {
+        val deleted = aProduct(supplierId, id = productId, deletedAt = EDITED_AT)
+        database.supplierDao().upsert(aSupplier(id = supplierId, deletedAt = EDITED_AT))
+        database.productDao().upsert(deleted)
+
+        assertThat(catalog.saveProduct(deleted.copy(updatedAt = savedAt, deletedAt = null), userId))
+            .isEqualTo(CatalogSave.SupplierDeleted)
     }
 
     private suspend fun assertQueued(type: OutboxEntityType, entityId: UUID, payload: String) {
