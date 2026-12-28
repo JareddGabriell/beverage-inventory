@@ -1,5 +1,6 @@
 package app.beverageinventory.data.session
 
+import java.util.UUID
 import kotlinx.serialization.Serializable
 
 /**
@@ -23,6 +24,9 @@ data class Session(
 ) {
     /** The manager edits the catalog; staff only counts. */
     val isManager: Boolean get() = role == "manager"
+
+    /** The signed-in user's own name when [id] is theirs: the user directory of this phone may not have them yet. */
+    fun nameOf(id: UUID): String? = name.takeIf { userId == id.toString() }
 
     /** Leaves the tokens and the name out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "Session(userId=$userId, role=$role)"

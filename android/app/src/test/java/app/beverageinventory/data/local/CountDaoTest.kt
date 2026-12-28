@@ -91,7 +91,7 @@ class CountDaoTest {
         )
     }
 
-    /** Two phones can count in the same millisecond. The history lists them by id (observeAll), so its first one wins. */
+    /** Two phones can count in the same millisecond. The history lists them by id (observeSummaries), so its first one wins. */
     @Test
     fun theLastCountOfTwoMadeAtTheSameTimeIsTheFirstOfTheHistory() = runTest {
         val product = aProduct(aSupplier().id)
@@ -101,7 +101,7 @@ class CountDaoTest {
             counts.insert(count, listOf(anItem(count.id, product.id, quantity = units)))
         }
 
-        val firstOfTheHistory = counts.observeAll().first().first().items.single().quantity
+        val firstOfTheHistory = counts.observeLines(counts.observeSummaries().first().first().id).first().single().quantity
         assertThat(counts.observeLastCounts(product.supplierId).first().map { it.quantity })
             .containsExactly(firstOfTheHistory)
     }
@@ -145,5 +145,81 @@ class CountDaoTest {
         }.isInstanceOf<SQLiteConstraintException>()
 
         assertThat(counts.observeAll().first()).isEmpty()
+    }
+
+    @Test
+    fun theHistorySaysTheSupplierTheAuthorTheItemsAndIfThereAreNotes() = runTest {
+        val aurora = aSupplier(name = "Distribuidora Aurora")
+        val bruno = UserEntity(UUID.randomUUID(), "Bruno Lima", active = true)
+        database.supplierDao().upsert(aurora)
+        database.userDao().upsert(bruno)
+        val plain = aCount(countedAt = EDITED_AT, authorId = bruno.id).copy(supplierId = aurora.id)
+        val withNote = aCount(countedAt = EDITED_AT.plusSeconds(60), authorId = bruno.id).copy(supplierId = aurora.id)
+        counts.insert(plain, listOf(anItem(plain.id)))
+        counts.insert(withNote, listOf(anItem(withNote.id), anItem(withNote.id, note = "2 trincadas"), anItem(withNote.id)))
+
+        assertThat(counts.observeSummaries().first()).containsExactly(
+            CountSummary(withNote.id, aurora.name, bruno.id, bruno.name, withNote.countedAt, itemCount = 3, hasNotes = true),
+            CountSummary(plain.id, aurora.name, bruno.id, bruno.name, plain.countedAt, itemCount = 1, hasNotes = false),
+        )
+    }
+
+    /** The order of [CountDao.observeAll], which the last count of a product follows too. */
+    @Test
+    fun theHistoryIsNewestFirstAndCountsMadeAtTheSameTimeFollowTheirIds() = runTest {
+        val second = aCount(id = UUID(0, 2))
+        val first = aCount(id = UUID(0, 1))
+        val older = aCount(countedAt = EDITED_AT.minusSeconds(60), id = UUID(0, 0))
+        val newest = aCount(countedAt = EDITED_AT.plusSeconds(60), id = UUID(0, 3))
+        listOf(second, older, newest, first).forEach { counts.insert(it, listOf(anItem(it.id))) }
+
+        assertThat(counts.observeSummaries().first().map { it.id })
+            .containsExactly(newest.id, first.id, second.id, older.id)
+    }
+
+    @Test
+    fun theHistoryKeepsTheCountsOfDeletedSuppliersAndInactiveUsersAndOfUnknownOnes() = runTest {
+        val deleted = aSupplier(name = "Bebidas Boreal", deletedAt = EDITED_AT)
+        val inactive = UserEntity(UUID.randomUUID(), "Carla Dias", active = false)
+        database.supplierDao().upsert(deleted)
+        database.userDao().upsert(inactive)
+        val known = aCount(countedAt = EDITED_AT.plusSeconds(60), authorId = inactive.id).copy(supplierId = deleted.id)
+        val unknown = aCount()
+        listOf(known, unknown).forEach { counts.insert(it, listOf(anItem(it.id))) }
+
+        assertThat(counts.observeSummaries().first().map { it.supplierName to it.authorName })
+            .containsExactly("Bebidas Boreal" to "Carla Dias", null to null)
+    }
+
+    @Test
+    fun oneCountOfTheHistoryIsTheSameAsInTheList() = runTest {
+        val count = aCount()
+        val other = aCount()
+        listOf(count, other).forEach { counts.insert(it, listOf(anItem(it.id))) }
+
+        val listed = counts.observeSummaries().first().single { it.id == count.id }
+        assertThat(counts.observeSummary(count.id).first()).isEqualTo(listed)
+    }
+
+    /** By name, as the language of the phone sorts: "Água" comes first. What this phone does not know comes last. */
+    @Test
+    fun theLinesOfACountAreItsOwnByProductNameWithTheDeletedProducts() = runTest {
+        val supplier = aSupplier()
+        val juice = aProduct(supplier.id, name = "Suco de uva")
+        val water = aProduct(supplier.id, name = "Água com gás", deletedAt = EDITED_AT)
+        listOf(juice, water).forEach { database.productDao().upsert(it) }
+        val count = aCount()
+        val other = aCount()
+        val unknown = anItem(count.id, quantity = 1)
+        val ofJuice = anItem(count.id, juice.id, quantity = 12)
+        val ofWater = anItem(count.id, water.id, quantity = 0, note = "2 trincadas")
+        counts.insert(count, listOf(unknown, ofJuice, ofWater))
+        counts.insert(other, listOf(anItem(other.id, juice.id)))
+
+        assertThat(counts.observeLines(count.id).first()).containsExactly(
+            CountLine(ofWater.id, "Água com gás", quantity = 0, note = "2 trincadas"),
+            CountLine(ofJuice.id, "Suco de uva", quantity = 12, note = null),
+            CountLine(unknown.id, productName = null, quantity = 1, note = null),
+        )
     }
 }

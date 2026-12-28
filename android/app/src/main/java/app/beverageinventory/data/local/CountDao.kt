@@ -38,7 +38,7 @@ interface CountDao {
     /**
      * The latest count of each product of a supplier, products deleted or
      * never counted left out. Of two counts made at the same time, it is the
-     * one [observeAll] lists first.
+     * one the history ([observeSummaries]) lists first.
      */
     // LANDMINE: no window function (ROW_NUMBER): the SQLite of Android 8 to 10 has none.
     @Query(
@@ -50,4 +50,31 @@ interface CountDao {
             "WHERE p.supplier_id = :supplierId AND p.deleted_at IS NULL",
     )
     fun observeLastCounts(supplierId: UUID): Flow<List<LastCount>>
+
+    /** Every count as the history lists it, in the order of [observeAll]. */
+    @Query("$COUNT_SUMMARY ORDER BY c.counted_at DESC, c.id")
+    fun observeSummaries(): Flow<List<CountSummary>>
+
+    /** One count as the history lists it, or null when it is not on this device. */
+    @Query("$COUNT_SUMMARY WHERE c.id = :id")
+    fun observeSummary(id: UUID): Flow<CountSummary?>
+
+    /** The items of a count by product name, those of products that are not stored last. */
+    // LANDMINE: COLLATE LOCALIZED needs Android's own SQLite (see SupplierDao).
+    @Query(
+        "SELECT i.id, p.name AS product_name, i.quantity, i.note " +
+            "FROM stock_count_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.stock_count_id = :countId " +
+            "ORDER BY p.name IS NULL, p.name COLLATE LOCALIZED, i.id",
+    )
+    fun observeLines(countId: UUID): Flow<List<CountLine>>
 }
+
+/**
+ * A count with its names, null for a supplier or author that is not stored
+ * (see the LANDMINE in [CountDao.observeAll]).
+ */
+private const val COUNT_SUMMARY =
+    "SELECT c.id, s.name AS supplier_name, c.author_id, u.name AS author_name, c.counted_at, " +
+        "(SELECT COUNT(*) FROM stock_count_item i WHERE i.stock_count_id = c.id) AS item_count, " +
+        "EXISTS(SELECT 1 FROM stock_count_item i WHERE i.stock_count_id = c.id AND i.note IS NOT NULL) AS has_notes " +
+        "FROM stock_count c LEFT JOIN supplier s ON s.id = c.supplier_id LEFT JOIN app_user u ON u.id = c.author_id"

@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.navigation.CountKey
+import app.beverageinventory.navigation.HistoryKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
@@ -51,6 +52,7 @@ class SignedInAppInsetsTest {
                     dataEntries = {
                         entry<SuppliersKey> { ComingSoon() }
                         entry<CountKey> { ComingSoon() }
+                        entry<HistoryKey> { ComingSoon() }
                     },
                 )
             }

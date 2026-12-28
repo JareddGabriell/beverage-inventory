@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.sync.DeviceQueueRepository
 import app.beverageinventory.data.sync.QueuedChange
+import app.beverageinventory.ui.format.dayAndTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
-import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,8 +43,7 @@ data class DeviceQueueUiState(
 /** The queue of this device, read-only (#62). */
 @HiltViewModel
 class DeviceQueueViewModel @Inject constructor(queue: DeviceQueueRepository, clock: Clock) : ViewModel() {
-    /** Day and time on the phone's clock. A pattern of numbers only: the words stay in strings.xml. */
-    private val time = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(clock.zone)
+    private val time = dayAndTime(clock)
 
     val uiState: StateFlow<DeviceQueueUiState> = queue.queue
         .map { queued ->

@@ -51,6 +51,34 @@ data class LastCount(
     @ColumnInfo(name = "counted_at") val countedAt: Instant,
 )
 
+/** A count as the history lists it (#66). */
+data class CountSummary(
+    val id: UUID,
+    /** Null when this phone does not have the supplier (see the LANDMINE in CountDao). A deleted one keeps its name. */
+    @ColumnInfo(name = "supplier_name") val supplierName: String?,
+    @ColumnInfo(name = "author_id") val authorId: UUID,
+    /** Null when the author is not in the user directory of this phone. */
+    @ColumnInfo(name = "author_name") val authorName: String?,
+    @ColumnInfo(name = "counted_at") val countedAt: Instant,
+    @ColumnInfo(name = "item_count") val itemCount: Int,
+    @ColumnInfo(name = "has_notes") val hasNotes: Boolean,
+) {
+    /** Leaves the names out, so a log line cannot carry them (security.md). */
+    override fun toString(): String = "CountSummary(id=$id)"
+}
+
+/** The units of one product in a count, as the detail of the history shows them (#66). */
+data class CountLine(
+    val id: UUID,
+    /** Null when this phone does not have the product. A deleted one keeps its name. */
+    @ColumnInfo(name = "product_name") val productName: String?,
+    val quantity: Int,
+    val note: String?,
+) {
+    /** Leaves the texts out, so a log line cannot carry them (security.md). */
+    override fun toString(): String = "CountLine(id=$id)"
+}
+
 /** A count with its items, in no particular order. */
 data class CountWithItems(
     @Embedded val count: StockCountEntity,

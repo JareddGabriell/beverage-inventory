@@ -47,6 +47,10 @@ data object OrdersKey : NavKey
 @Serializable
 data object HistoryKey : NavKey
 
+/** The count [countId], opened from the history. */
+@Serializable
+data class CountDetailKey(val countId: String) : NavKey
+
 /** What this device still has to send, opened from the sync indicator (#62). */
 @Serializable
 data object DeviceQueueKey : NavKey

@@ -30,10 +30,15 @@ import androidx.navigation3.runtime.entryProvider
 import app.beverageinventory.R
 import app.beverageinventory.count.CountSuppliersRoute
 import app.beverageinventory.count.SupplierCountRoute
+import app.beverageinventory.history.CountDetailRoute
+import app.beverageinventory.history.CountHistoryRoute
 import app.beverageinventory.navigation.AccountKey
 import app.beverageinventory.navigation.AppNavDisplay
+import app.beverageinventory.navigation.CountDetailKey
 import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.DeviceQueueKey
+import app.beverageinventory.navigation.HistoryKey
+import app.beverageinventory.navigation.OrdersKey
 import app.beverageinventory.navigation.ProductEditorKey
 import app.beverageinventory.navigation.StaffKey
 import app.beverageinventory.navigation.SupplierCountKey
@@ -86,6 +91,7 @@ fun SignedInApp(
     dataEntries: EntryProviderScope<NavKey>.(TabNavigation) -> Unit = {
         catalogEntries(isManager, it)
         countEntries(it)
+        historyEntries(it)
         entry<DeviceQueueKey> { DeviceQueueRoute() }
     },
 ) {
@@ -116,7 +122,7 @@ fun SignedInApp(
             entries = navigation.entries(
                 entryProvider {
                     dataEntries(navigation)
-                    tabs.filter { it != AppTab.Suppliers && it != AppTab.Count }.forEach { tab -> entry(tab.key) { ComingSoon() } }
+                    entry<OrdersKey> { ComingSoon() }
                     entry<AccountKey> {
                         AccountScreen(
                             name = name,
@@ -184,6 +190,14 @@ private fun EntryProviderScope<NavKey>.countEntries(navigation: TabNavigation) {
     }
 }
 
+/** The history of the counts and each count of it, the same for both roles. */
+private fun EntryProviderScope<NavKey>.historyEntries(navigation: TabNavigation) {
+    entry<HistoryKey> {
+        CountHistoryRoute(onOpen = { navigation.open(CountDetailKey(it.toString())) })
+    }
+    entry<CountDetailKey> { key -> CountDetailRoute(countId = UUID.fromString(key.countId)) }
+}
+
 /** The title of a screen opened over the tabs, or null for a tab. */
 @StringRes
 private fun openedTitle(key: NavKey): Int? = when (key) {
@@ -194,6 +208,7 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
     is SupplierEditorKey -> if (key.supplierId == null) R.string.supplier_new else R.string.supplier_edit
     is SupplierProductsKey -> R.string.products_title
     is SupplierCountKey -> R.string.count_title
+    is CountDetailKey -> R.string.history_detail_title
     is ProductEditorKey -> if (key.productId == null) R.string.product_new else R.string.product_edit
     else -> null
 }

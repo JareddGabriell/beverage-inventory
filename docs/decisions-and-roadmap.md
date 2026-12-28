@@ -120,6 +120,11 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 ### History
 - A read-only list of counts: supplier, author, date, items and notes.
 - A detail screen: quantities, notes and send status.
+- **History screens** (built in #66):
+  - Every count on this phone, newest first by `counted_at`; counts made in the same millisecond follow their ids, the order the last count of a product uses too. Both roles see the counts of everyone.
+  - The list says how many items a count has and whether any has a note. The detail lists the products by name, with the units and the note of each.
+  - A count keeps the names of a deleted supplier or product and of an inactive author. What this phone does not have shows as unknown, and the signed-in user's name comes from the session until the directory has it.
+  - Send status: "Aguardando envio" or "Recusada pelo servidor", with the reason, while the count is in this phone's outbox; "Enviada ao servidor" otherwise. A push whose answer was lost stays "Aguardando envio" until the resend is acknowledged.
 
 ### Accounts
 - **Manager:** exactly one.
