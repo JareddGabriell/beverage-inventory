@@ -29,7 +29,11 @@ interface ProductDao {
     )
     fun observeBySupplier(supplierId: UUID): Flow<List<ProductEntity>>
 
-    /** The same products, read once. */
+    /** The products of every supplier that are not deleted, by name. */
+    @Query("SELECT * FROM product WHERE deleted_at IS NULL ORDER BY name COLLATE LOCALIZED, id")
+    fun observeAll(): Flow<List<ProductEntity>>
+
+    /** The products of a supplier that are not deleted, by name, read once. */
     @Query(
         "SELECT * FROM product WHERE supplier_id = :supplierId AND deleted_at IS NULL " +
             "ORDER BY name COLLATE LOCALIZED, id",

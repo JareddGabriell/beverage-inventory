@@ -21,6 +21,7 @@ import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.HistoryKey
+import app.beverageinventory.navigation.OrdersKey
 import app.beverageinventory.navigation.StaffKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.navigation.ThemeKey
@@ -255,6 +256,7 @@ class SignedInAppTest {
                 dataEntries = {
                     entry<SuppliersKey> { ComingSoon() }
                     entry<CountKey> { ComingSoon() }
+                    entry<OrdersKey> { ComingSoon() }
                     entry<HistoryKey> { ComingSoon() }
                     entry<DeviceQueueKey> { ComingSoon() }
                     entry<StaffKey> { ComingSoon() }
