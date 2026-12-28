@@ -18,7 +18,7 @@ pitest-junit5 = "1.2.3"
 # warning today. Check for a fixed release before moving to Gradle 11.
 pitest-gradle = "1.19.0"
 pmd = "7.30.0"
-errorprone = "2.53.0"
+errorprone = "2.54.0"
 errorprone-gradle = "5.2.0"
 spotbugs-core = "4.10.5"
 spotbugs-gradle = "6.5.15"
