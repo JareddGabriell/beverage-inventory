@@ -303,6 +303,9 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | Secondary action next to the main one | `OutlinedButton` | `references/linear.md` |
 | Go back or a low-emphasis action below a form | `TextButton` | `references/linear.md` |
 | Confirmation of an action with a consequence (signing out with items to send) | `AlertDialog` with two `AppTextButton`s, the action on the right and "Cancelar" on its left | M3 default |
+| Actions on one item of a list that has nothing to open, such as a staff member: a menu at the end of the item, with the action that takes something away last and in `error` | `IconButton` with `ic_more_vert`, `DropdownMenu` | M3 default |
+| Screen that needs a connection (staff management): a progress indicator while it loads, then the reason and a retry in the center when it fails; a failed action shows its reason in `error` above the list | `CircularProgressIndicator`, `LinearProgressIndicator`, `AppButton` | M3 default |
+| Code to hand over, such as an invite: in `titleLarge`, centered, with its expiry below. Neither back nor a tap outside closes it | `AlertDialog` with two `AppTextButton`s, the share on the right and "Fechar" on its left | M3 default |
 | Tabs of the signed-in app | `NavigationBar` with an outlined Material Symbol per tab. The longest label shrinks down to 10sp instead of being cut, because Montserrat is wide | M3 default |
 | Bar over the tabs: the sync indicator at the start, the avatar at the end, no title (the tab bar names the screen) | `TopAppBar` with an `AppTextButton` (icon and text) in the place of the title | M3 default |
 | Avatar: the first letter of the name on `primaryContainer`; a tap opens a menu with Conta and Sair | 32dp circle in an `IconButton`, `DropdownMenu` | M3 default |

@@ -220,6 +220,29 @@
     <string name="history_unknown_product">Produto desconhecido</string>
     <string name="history_units">%1$d un</string>
 
+    <!-- Staff management (#68) -->
+    <string name="staff_member_active">%1$s · Acesso ativo</string>
+    <string name="staff_member_inactive">%1$s · Acesso desativado</string>
+    <string name="staff_member_options">Opções de %1$s</string>
+    <string name="staff_empty">Ninguém na equipe ainda. Toque em “Novo convite” para chamar a primeira pessoa.</string>
+    <string name="staff_retry">Tentar de novo</string>
+    <string name="staff_error_no_connection">Sem conexão. Para gerenciar a equipe, este aparelho precisa de internet.</string>
+    <string name="staff_error_member_inactive">O acesso desta pessoa já foi desativado em outro aparelho.</string>
+    <string name="staff_deactivate">Desativar acesso</string>
+    <string name="staff_deactivate_title">Desativar o acesso de %1$s?</string>
+    <string name="staff_deactivate_message">A pessoa não consegue mais entrar no app. As contagens dela continuam no histórico. Não dá para reativar: para voltar, ela precisa de um novo convite e de outro usuário.</string>
+    <string name="staff_deactivate_confirm">Desativar</string>
+    <string name="staff_invite_new">Novo convite</string>
+    <string name="staff_invite_new_title">Convite para a equipe</string>
+    <string name="staff_invite_reset">Convite para nova senha</string>
+    <string name="staff_invite_for">Para %1$s (%2$s).</string>
+    <string name="staff_invite_expiry">Vale até %1$s e só pode ser usado uma vez. Depois de fechar, o código não aparece de novo.</string>
+    <string name="staff_invite_share">Compartilhar</string>
+    <string name="staff_invite_close">Fechar</string>
+    <!-- What the manager shares: %1$s is the code and %2$s when it expires. -->
+    <string name="staff_invite_text_new">Convite para entrar no app Estoque Pantanal.\n\nNo app, toque em “Tenho um convite” e digite o código:\n%1$s\n\nO código vale até %2$s e só pode ser usado uma vez.</string>
+    <string name="staff_invite_text_reset">Convite para criar uma nova senha no app Estoque Pantanal.\n\nNo app, toque em “Tenho um convite” e digite o código:\n%1$s\n\nO código vale até %2$s e só pode ser usado uma vez.</string>
+
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>

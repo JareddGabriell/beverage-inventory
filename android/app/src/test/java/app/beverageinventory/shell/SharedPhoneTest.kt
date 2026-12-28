@@ -3,7 +3,6 @@ package app.beverageinventory.shell
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,6 +22,9 @@ import app.beverageinventory.data.session.InMemoryStore
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionModule
+import app.beverageinventory.data.staff.FakeStaffApi
+import app.beverageinventory.data.staff.StaffApi
+import app.beverageinventory.data.staff.StaffModule
 import app.beverageinventory.di.ClockModule
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -39,7 +41,7 @@ import org.robolectric.annotation.Config
 
 /** The phone passes from the manager to staff: the next user starts on the first tab, with nothing of the last one. */
 @HiltAndroidTest
-@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class)
+@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class, StaffModule::class)
 @Config(application = HiltTestApplication::class)
 @RunWith(AndroidJUnit4::class)
 class SharedPhoneTest {
@@ -64,6 +66,12 @@ class SharedPhoneTest {
     @BindValue
     val database: AppDatabase = inMemoryDatabase()
 
+    @BindValue
+    val staffApi: StaffApi = FakeStaffApi().apply {
+        listed = { listOf(FakeStaffApi.bruno) }
+        invited = { FakeStaffApi.invite }
+    }
+
     @After
     fun closeDatabase() = database.close()
 
@@ -77,6 +85,21 @@ class SharedPhoneTest {
 
         waitFor("Fornecedores")
         compose.onNodeWithText("Fornecedores").assertIsSelected()
+    }
+
+    /** The code of an invite is a secret of the manager (#68). */
+    @Test
+    fun anOpenInviteDoesNotReachTheNextUser() {
+        openStaffManagement()
+        compose.onNodeWithText("Novo convite").performClick()
+        waitFor(FakeStaffApi.CODE)
+
+        sessions.data.value = null
+        waitFor("Entrar")
+        sessions.data.value = SessionFakes.session()
+
+        waitFor("Fornecedores")
+        compose.onNodeWithText(FakeStaffApi.CODE).assertDoesNotExist()
     }
 
     /** Android keeps the saved state of the manager's screens, and restores it for whoever signs in first. */
@@ -117,7 +140,7 @@ class SharedPhoneTest {
         compose.onNodeWithContentDescription("Painel da conta").performClick()
         compose.onNodeWithText("Conta").performClick()
         compose.onNodeWithText("Gerenciar equipe").performClick()
-        compose.onNodeWithText("Em breve.").assertIsDisplayed()
+        waitFor("Bruno Lima")
     }
 
     private fun waitFor(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
