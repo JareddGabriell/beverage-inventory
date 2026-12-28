@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.content.IntentCompat
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
@@ -21,6 +22,8 @@ import app.beverageinventory.data.session.InMemoryStore
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionModule
+import app.beverageinventory.data.settings.InMemorySettings
+import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.data.staff.CreateInviteRequest
 import app.beverageinventory.data.staff.FakeStaffApi
 import app.beverageinventory.data.staff.StaffApi
@@ -49,7 +52,13 @@ import org.robolectric.shadows.ShadowDialog
 
 /** The staff management from Conta, in the real MainActivity and Hilt graph. Only the server is replaced (#68). */
 @HiltAndroidTest
-@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class, StaffModule::class)
+@UninstallModules(
+    SessionModule::class,
+    DatabaseModule::class,
+    ClockModule::class,
+    StaffModule::class,
+    SettingsDataStoreModule::class,
+)
 @Config(application = HiltTestApplication::class)
 @RunWith(AndroidJUnit4::class)
 class StaffFlowTest {
@@ -59,6 +68,9 @@ class StaffFlowTest {
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @BindValue
+    val settings: DataStore<Preferences> = InMemorySettings()
 
     @BindValue
     val clock: Clock = SessionFakes.clock

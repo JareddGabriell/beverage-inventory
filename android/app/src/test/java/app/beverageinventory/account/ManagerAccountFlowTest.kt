@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
 import app.beverageinventory.data.session.AuthApi
@@ -17,6 +18,8 @@ import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.session.SignUpConfirmRequest
+import app.beverageinventory.data.settings.InMemorySettings
+import app.beverageinventory.data.settings.SettingsDataStoreModule
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
@@ -37,7 +40,7 @@ import org.robolectric.annotation.Config
  * are replaced.
  */
 @HiltAndroidTest
-@UninstallModules(SessionModule::class)
+@UninstallModules(SessionModule::class, SettingsDataStoreModule::class)
 @Config(application = HiltTestApplication::class)
 @RunWith(AndroidJUnit4::class)
 class ManagerAccountFlowTest {
@@ -58,6 +61,9 @@ class ManagerAccountFlowTest {
 
     @BindValue
     val store: DataStore<Session?> = InMemoryStore()
+
+    @BindValue
+    val settings: DataStore<Preferences> = InMemorySettings()
 
     private val password = SessionFakes.secret()
 
