@@ -137,6 +137,15 @@ tasks.withType<Test>().configureEach {
     ).withPropertyName("networkSecurityConfigSources").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
+// LANDMINE: Robolectric keeps one sandbox, with its own copy of the Android
+// classes, for each API level that @Config(sdk) names, and all the tests run
+// in one JVM. Six levels hold more than 400 MB, and Gradle gives a test JVM
+// 512 MB: the CI job did not fail, it stalled on garbage collection. Measure
+// the heap again before testing on many more levels.
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "1536m"
+}
+
 /**
  * Fails when R8 left the app's own classes out of the optimization: none of
  * them is in the mapping file, as with a packageScope that leaves the app out,
