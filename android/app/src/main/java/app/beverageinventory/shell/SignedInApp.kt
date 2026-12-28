@@ -56,6 +56,7 @@ import app.beverageinventory.queue.DeviceQueueRoute
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SignOutDialog
 import app.beverageinventory.session.SignOutViewModel
+import app.beverageinventory.staff.StaffRoute
 import app.beverageinventory.supplier.SupplierEditorRoute
 import app.beverageinventory.supplier.SuppliersRoute
 import java.util.UUID
@@ -79,7 +80,7 @@ fun SignedInRoute(
  * The app once signed in: the tabs of the role, under the bar with the sync
  * indicator and the avatar, and the screens opened over them under a bar with their title.
  *
- * [dataEntries] are the screens that read the data of the app. They get their
+ * [dataEntries] are the screens that read the data of the app or of the server. They get their
  * ViewModels from Hilt, so a test of the shell alone gives others.
  */
 @Composable
@@ -93,6 +94,7 @@ fun SignedInApp(
         countEntries(it)
         historyEntries(it)
         entry<DeviceQueueKey> { DeviceQueueRoute() }
+        entry<StaffKey> { StaffRoute() }
     },
 ) {
     val tabs = AppTab.of(isManager)
@@ -132,7 +134,6 @@ fun SignedInApp(
                         )
                     }
                     entry<ThemeKey> { ComingSoon() }
-                    entry<StaffKey> { ComingSoon() }
                 },
             ),
             onBack = navigation::back,
