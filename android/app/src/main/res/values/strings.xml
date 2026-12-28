@@ -205,6 +205,21 @@
     <string name="count_discard_message">Ela ainda não foi salva. O que você digitou será perdido.</string>
     <string name="count_discard_confirm">Descartar</string>
 
+    <!-- Count history (#66) -->
+    <string name="history_empty">Nenhuma contagem ainda. Faça a primeira na aba “Contar”.</string>
+    <string name="history_unknown_supplier">Fornecedor desconhecido</string>
+    <plurals name="history_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d itens</item>
+    </plurals>
+    <string name="history_items_with_notes">%1$s · com observações</string>
+    <string name="history_detail_title">Detalhes da contagem</string>
+    <string name="history_sent">Enviada ao servidor</string>
+    <string name="history_pending">Aguardando envio</string>
+    <string name="history_rejected">Recusada pelo servidor</string>
+    <string name="history_unknown_product">Produto desconhecido</string>
+    <string name="history_units">%1$d un</string>
+
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>

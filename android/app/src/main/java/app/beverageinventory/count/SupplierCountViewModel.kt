@@ -14,12 +14,12 @@ import app.beverageinventory.data.local.stockLevels
 import app.beverageinventory.data.session.SessionRepository
 import app.beverageinventory.domain.CountRules
 import app.beverageinventory.domain.TypedUnits
+import app.beverageinventory.ui.format.dayAndTime
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,8 +96,7 @@ class SupplierCountViewModel @AssistedInject constructor(
     private val state = MutableStateFlow(SupplierCountUiState())
     val uiState: StateFlow<SupplierCountUiState> = state.asStateFlow()
 
-    /** Day and time on the phone's clock. A pattern of numbers only: the words stay in strings.xml. */
-    private val time = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(clock.zone)
+    private val time = dayAndTime(clock)
 
     init {
         viewModelScope.launch {

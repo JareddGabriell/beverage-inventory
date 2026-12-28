@@ -3,6 +3,7 @@ package app.beverageinventory.data.local
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -30,6 +31,10 @@ interface OutboxDao {
     /** The supplier and product edits the server rejected, in the order they were made. */
     @Query("SELECT * FROM outbox WHERE status = 'REJECTED' AND entity_type IN ('SUPPLIER', 'PRODUCT') ORDER BY id")
     suspend fun rejectedCatalogEdits(): List<OutboxEntryEntity>
+
+    /** The entry of a count, pending or rejected, or null once the server has it. A count is queued only once. */
+    @Query("SELECT * FROM outbox WHERE entity_type = 'COUNT' AND entity_id = :countId")
+    fun observeCount(countId: UUID): Flow<OutboxEntryEntity?>
 
     /** How many entries are still to be sent. */
     @Query("SELECT COUNT(*) FROM outbox WHERE status = 'PENDING'")

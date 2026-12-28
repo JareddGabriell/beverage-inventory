@@ -6,6 +6,8 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -93,5 +95,23 @@ class OutboxDaoTest {
         outbox.insert(anOutboxEntry())
 
         assertThat(outbox.pending().map { it.id }).containsExactly(deleted.id + 1)
+    }
+
+    @Test
+    fun observersOfACountSeeItsEntryUntilItIsAcknowledged() = runTest {
+        val count = UUID.randomUUID()
+        outbox.insert(anOutboxEntry())
+        outbox.insert(anOutboxEntry(entityId = count).copy(entityType = OutboxEntityType.COUNT))
+        val entry = outbox.pending().last()
+
+        outbox.observeCount(count).test {
+            assertThat(awaitItem()).isEqualTo(entry)
+
+            outbox.reject(entry.id, "NO_ITEMS")
+            assertThat(awaitItem()).isEqualTo(entry.copy(status = OutboxStatus.REJECTED, rejectionReason = "NO_ITEMS"))
+
+            outbox.delete(entry.id)
+            assertThat(awaitItem()).isNull()
+        }
     }
 }

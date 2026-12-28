@@ -102,6 +102,6 @@ class DeviceQueueRepository @Inject constructor(
 
     /** The names this phone knows. The signed-in user may not be in the directory yet: the session has their name. */
     private class Names(val authors: Map<UUID, String>, val suppliers: Map<UUID, String>, val session: Session?) {
-        fun authorOf(id: UUID): String? = authors[id] ?: session?.takeIf { it.userId == id.toString() }?.name
+        fun authorOf(id: UUID): String? = authors[id] ?: session?.nameOf(id)
     }
 }

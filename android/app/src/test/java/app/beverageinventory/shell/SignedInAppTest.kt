@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.DeviceQueueKey
+import app.beverageinventory.navigation.HistoryKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
@@ -252,6 +253,7 @@ class SignedInAppTest {
                 dataEntries = {
                     entry<SuppliersKey> { ComingSoon() }
                     entry<CountKey> { ComingSoon() }
+                    entry<HistoryKey> { ComingSoon() }
                     entry<DeviceQueueKey> { ComingSoon() }
                 },
             )
