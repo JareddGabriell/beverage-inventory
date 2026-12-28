@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
 import app.beverageinventory.data.local.AppDatabase
@@ -22,6 +23,8 @@ import app.beverageinventory.data.session.InMemoryStore
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionModule
+import app.beverageinventory.data.settings.InMemorySettings
+import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.data.staff.FakeStaffApi
 import app.beverageinventory.data.staff.StaffApi
 import app.beverageinventory.data.staff.StaffModule
@@ -41,7 +44,13 @@ import org.robolectric.annotation.Config
 
 /** The phone passes from the manager to staff: the next user starts on the first tab, with nothing of the last one. */
 @HiltAndroidTest
-@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class, StaffModule::class)
+@UninstallModules(
+    SessionModule::class,
+    DatabaseModule::class,
+    ClockModule::class,
+    StaffModule::class,
+    SettingsDataStoreModule::class,
+)
 @Config(application = HiltTestApplication::class)
 @RunWith(AndroidJUnit4::class)
 class SharedPhoneTest {
@@ -51,6 +60,9 @@ class SharedPhoneTest {
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @BindValue
+    val settings: DataStore<Preferences> = InMemorySettings()
 
     @BindValue
     val clock: Clock = SessionFakes.clock

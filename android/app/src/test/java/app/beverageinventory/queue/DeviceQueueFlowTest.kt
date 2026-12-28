@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
 import app.beverageinventory.data.local.AppDatabase
@@ -23,6 +24,8 @@ import app.beverageinventory.data.session.InMemoryStore
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionModule
+import app.beverageinventory.data.settings.InMemorySettings
+import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -40,7 +43,7 @@ import org.robolectric.annotation.Config
 
 /** The indicator opens the queue screen, in the real MainActivity and Hilt graph, offline (#62). */
 @HiltAndroidTest
-@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class)
+@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class, SettingsDataStoreModule::class)
 @Config(application = HiltTestApplication::class)
 @RunWith(AndroidJUnit4::class)
 class DeviceQueueFlowTest {
@@ -50,6 +53,9 @@ class DeviceQueueFlowTest {
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @BindValue
+    val settings: DataStore<Preferences> = InMemorySettings()
 
     @BindValue
     val clock: Clock = SessionFakes.clock

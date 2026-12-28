@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 /**
  * The app theme: the brand colors of docs/design/DESIGN.md, never the
  * wallpaper colors (dynamic color is off by decision), and Montserrat.
- * The light or dark scheme follows the system until the theme mode setting
- * (Sistema, Claro, Escuro) arrives.
+ * MainActivity gives the light or dark scheme from the theme setting (Sistema,
+ * Claro, Escuro).
  */
 @Composable
 fun BeverageInventoryTheme(

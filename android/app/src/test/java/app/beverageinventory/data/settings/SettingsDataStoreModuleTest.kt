@@ -1,9 +1,13 @@
 package app.beverageinventory.data.settings
 
+import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.di.DispatchersModule
 import app.beverageinventory.di.IoDispatcher
@@ -78,6 +82,15 @@ class SettingsDataStoreModuleTest {
 
         assertThat(first.data.first()[key]).isEqualTo("written")
         assertThat(countingDispatcher.dispatches.get()).isGreaterThan(0)
+    }
+
+    /** The theme is read at every start (#69): a damaged file must not close the app each time it opens. */
+    @Test
+    fun aDamagedFileStartsAgainWithoutSettings() = runTest(scheduler) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.preferencesDataStoreFile("settings").apply { parentFile?.mkdirs() }.writeText("not a settings file")
+
+        assertThat(runCatching { first.data.first() }.getOrNull()).isEqualTo(emptyPreferences())
     }
 
     private class CountingDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {

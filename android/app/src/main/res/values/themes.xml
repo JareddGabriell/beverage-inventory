@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.BeverageInventory" parent="android:Theme.Material.Light.NoActionBar" />
+    <!--
+        The window before Compose draws. From API 31 on, the splash takes this
+        background too, because it is a single color.
+    -->
+    <style name="Theme.BeverageInventory" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
 import app.beverageinventory.data.local.AppDatabase
@@ -23,6 +24,8 @@ import app.beverageinventory.data.session.InMemoryStore
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionModule
+import app.beverageinventory.data.settings.InMemorySettings
+import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -44,7 +47,7 @@ import org.robolectric.annotation.Config
  * Only the server, the clock, the session file and the database file are replaced.
  */
 @HiltAndroidTest
-@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class)
+@UninstallModules(SessionModule::class, DatabaseModule::class, ClockModule::class, SettingsDataStoreModule::class)
 @Config(application = HiltTestApplication::class)
 @RunWith(AndroidJUnit4::class)
 class SignOutFlowTest {
@@ -56,6 +59,9 @@ class SignOutFlowTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     /** The session of the fakes is good at this time. */
+    @BindValue
+    val settings: DataStore<Preferences> = InMemorySettings()
+
     @BindValue
     val clock: Clock = SessionFakes.clock
 

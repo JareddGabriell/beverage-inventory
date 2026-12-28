@@ -94,6 +94,9 @@
     <string name="account_role_manager">Gerente</string>
     <string name="account_role_staff">Equipe</string>
     <string name="theme_title">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
     <string name="staff_title">Gerenciar equipe</string>
 
     <!-- Suppliers (#63) -->

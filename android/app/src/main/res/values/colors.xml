@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    LANDMINE: the background of the light scheme, copied from Color.kt because
+    Android draws the window and the splash before any Kotlin runs (#40).
+    WindowThemeTest fails when the two differ. The dark one is in values-night.
+-->
+<resources>
+    <color name="window_background">#F7FAF8</color>
+</resources>

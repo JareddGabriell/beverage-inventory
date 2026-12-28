@@ -1,19 +1,25 @@
 package app.beverageinventory
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.toDrawable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -25,6 +31,7 @@ import app.beverageinventory.account.PasswordResetCodeRoute
 import app.beverageinventory.account.PasswordResetRoute
 import app.beverageinventory.account.SignUpCodeRoute
 import app.beverageinventory.account.SignUpRoute
+import app.beverageinventory.data.settings.ThemeMode
 import app.beverageinventory.login.LoginRoute
 import app.beverageinventory.navigation.AppNavDisplay
 import app.beverageinventory.navigation.InviteKey
@@ -36,25 +43,63 @@ import app.beverageinventory.navigation.PasswordResetKey
 import app.beverageinventory.navigation.rememberSignedOutBackStack
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SessionViewModel
+import app.beverageinventory.settings.ThemeViewModel
 import app.beverageinventory.shell.SignedInRoute
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
+import app.beverageinventory.ui.theme.DarkColorScheme
+import app.beverageinventory.ui.theme.LightColorScheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before the window shows; styleWindow() then gives it the theme in use.
         enableEdgeToEdge()
+        setContent {
+            val themeViewModel: ThemeViewModel = hiltViewModel()
+            val theme by themeViewModel.uiState.collectAsStateWithLifecycle()
+            // From API 31 on, "the system" is already the mode of the app (AppNightMode).
+            val darkTheme = when (theme.mode) {
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+                ThemeMode.System, null -> isSystemInDarkTheme()
+            }
+            DisposableEffect(darkTheme) {
+                styleWindow(darkTheme)
+                onDispose {}
+            }
+            BeverageInventoryTheme(darkTheme = darkTheme) {
+                val sessionViewModel: SessionViewModel = hiltViewModel()
+                val state by sessionViewModel.uiState.collectAsStateWithLifecycle()
+                // Before API 31 the app would open in the mode of the system and
+                // change a moment later, so it waits for the setting too.
+                BeverageInventoryApp(if (theme.mode == null) AppUiState.Loading else state)
+            }
+        }
+    }
+
+    /**
+     * Draws the app behind transparent system bars, with the bar icons and the
+     * window background of the theme in use and not of the system. Before API
+     * 31 nothing else gives the chosen mode to the window.
+     */
+    private fun styleWindow(darkTheme: Boolean) {
+        val background = (if (darkTheme) DarkColorScheme else LightColorScheme).background
+        window.setBackgroundDrawable(background.toArgb().toDrawable())
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+            navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { darkTheme },
+        )
         // The tab bar draws behind the navigation bar; enableEdgeToEdge() would
         // put a translucent scrim of the system over it (edge-to-edge skill).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-        setContent {
-            BeverageInventoryTheme {
-                val sessionViewModel: SessionViewModel = hiltViewModel()
-                val state by sessionViewModel.uiState.collectAsStateWithLifecycle()
-                BeverageInventoryApp(state)
-            }
-        }
+    }
+
+    private companion object {
+        /** The defaults of enableEdgeToEdge(), which are private there. Only API 26 to 28 show them. */
+        val LIGHT_SCRIM = Color.argb(0xE6, 0xFF, 0xFF, 0xFF)
+        val DARK_SCRIM = Color.argb(0x80, 0x1B, 0x1B, 0x1B)
     }
 }
 

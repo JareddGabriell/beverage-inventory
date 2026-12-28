@@ -34,6 +34,12 @@ class ApplicationTest {
         assertThat(application.syncWatch.isActive).isTrue()
     }
 
+    /** AppNightModeTest checks what the watch gives to Android. */
+    @Test
+    fun theAppWatchesTheThemeMode() {
+        assertThat(application.nightModeWatch.isActive).isTrue()
+    }
+
     @Test
     fun workManagerBuildsTheSyncWorkerWithTheHiltGraph() {
         val worker = TestListenableWorkerBuilder<SyncWorker>(application)

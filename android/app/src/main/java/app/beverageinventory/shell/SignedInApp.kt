@@ -56,6 +56,7 @@ import app.beverageinventory.queue.DeviceQueueRoute
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SignOutDialog
 import app.beverageinventory.session.SignOutViewModel
+import app.beverageinventory.settings.ThemeRoute
 import app.beverageinventory.staff.StaffRoute
 import app.beverageinventory.supplier.SupplierEditorRoute
 import app.beverageinventory.supplier.SuppliersRoute
@@ -95,6 +96,7 @@ fun SignedInApp(
         historyEntries(it)
         entry<DeviceQueueKey> { DeviceQueueRoute() }
         entry<StaffKey> { StaffRoute() }
+        entry<ThemeKey> { ThemeRoute() }
     },
 ) {
     val tabs = AppTab.of(isManager)
@@ -133,7 +135,6 @@ fun SignedInApp(
                             onStaff = { navigation.open(StaffKey) },
                         )
                     }
-                    entry<ThemeKey> { ComingSoon() }
                 },
             ),
             onBack = navigation::back,

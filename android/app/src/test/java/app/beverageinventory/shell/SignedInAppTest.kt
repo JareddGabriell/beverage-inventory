@@ -23,6 +23,7 @@ import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.HistoryKey
 import app.beverageinventory.navigation.StaffKey
 import app.beverageinventory.navigation.SuppliersKey
+import app.beverageinventory.navigation.ThemeKey
 import app.beverageinventory.placeholder.ComingSoon
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import assertk.assertThat
@@ -257,6 +258,7 @@ class SignedInAppTest {
                     entry<HistoryKey> { ComingSoon() }
                     entry<DeviceQueueKey> { ComingSoon() }
                     entry<StaffKey> { ComingSoon() }
+                    entry<ThemeKey> { ComingSoon() }
                 },
             )
         }
