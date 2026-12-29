@@ -31,13 +31,9 @@ data class SupplierProductsKey(val supplierId: String) : NavKey
 @Serializable
 data class ProductEditorKey(val supplierId: String, val productId: String?) : NavKey
 
-/** The tab of the stock count, where the supplier to count is picked (#65). */
+/** The tab of the stock count, which is of every product (#119). */
 @Serializable
 data object CountKey : NavKey
-
-/** A new count of the supplier [supplierId], opened from the count tab. */
-@Serializable
-data class SupplierCountKey(val supplierId: String) : NavKey
 
 /** The tab of the suggested orders, for the manager only (#67). */
 @Serializable

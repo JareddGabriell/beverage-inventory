@@ -11,8 +11,11 @@ class CountRepository @Inject constructor(
     private val outbox: OutboxWriter,
     private val json: Json,
 ) {
-    /** The latest count of each product of a supplier, by any phone. A product never counted has none. */
-    fun observeLastCounts(supplierId: UUID): Flow<List<LastCount>> = database.countDao().observeLastCounts(supplierId)
+    /** The latest count of each product, by any phone. A product never counted has none. */
+    fun observeLastCounts(): Flow<List<LastCount>> = database.countDao().observeLastCounts()
+
+    /** Whether the count was stored on this device. */
+    suspend fun isStored(countId: UUID): Boolean = database.countDao().isStored(countId)
 
     /** Stores a new count with its [items], and queues them in one outbox entry. */
     suspend fun saveCount(count: StockCountEntity, items: List<StockCountItemEntity>) = outbox.write(

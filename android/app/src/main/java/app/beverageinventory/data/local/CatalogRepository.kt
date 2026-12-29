@@ -33,6 +33,9 @@ class CatalogRepository @Inject constructor(
     /** The products of a supplier that are not deleted, by name. */
     fun observeProducts(supplierId: UUID): Flow<List<ProductEntity>> = database.productDao().observeBySupplier(supplierId)
 
+    /** The products of every supplier that are not deleted, by name. */
+    fun observeEveryProduct(): Flow<List<ProductEntity>> = database.productDao().observeAll()
+
     /** The product, or null when it is deleted or not on this device. */
     suspend fun product(id: UUID): ProductEntity? = database.productDao().find(id)
 

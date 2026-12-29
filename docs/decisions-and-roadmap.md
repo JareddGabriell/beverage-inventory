@@ -102,20 +102,21 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - Signing out with a pending queue shows a warning, and the queue stays on the device.
 
 ### Counts
-Replaced by the whole-stock model where they differ: until #119, the screen still counts one supplier at a time and shows the alert of the minimum.
-
 - One count for the whole stock.
 - Partial counts are allowed: items without a quantity are left out, after a confirmation.
 - An optional note per item.
-- Always in units, with a "+1 conjunto (N)" button that adds one package.
+- Always in units, with a button that adds one package and names its type, such as "+1 caixa (12)". A product sold by Unidade has no such button.
 - Never edited. A correction is a new count.
-- **Count screen** (decided in #65, 2026-12-25):
-  - The Contar tab lists the suppliers, and a tap opens a new count of that supplier. Both roles count.
-  - Each product shows its last count, by any phone, and an alert when that count is at or below the minimum. The last count is the newest by `counted_at`; of two made in the same millisecond, the one the history lists first. The alert is about the last count, not about what is being typed. `StockLevels.isLow` in `:core:domain` is the rule, shared with the suggested order.
+- **Count screen** (decided in #65, 2026-12-25; of the whole stock since #119, 2026-12-29):
+  - The Contar tab is the count: every product that is not deleted, of every supplier, by name. Both roles count.
+  - A search above the list finds the products by name, whatever the case and the accents (`NameSearch` in `:core:domain`). It only hides: what was typed for a hidden product is kept, and the save, its confirmation and the refusal of a number consider every product. A refused number that the search hides clears the search, and the list goes to the first refused product.
+  - Each product shows its last count, by any phone. The last count is the newest by `counted_at`; of two made in the same millisecond, the one the history lists first.
   - Units are read as in the product editor (`CountRules`): "1,5" is refused at the save and never read as 15. Zero is a count, and an empty field is not.
   - A product without units is left out with its note, and the confirmation says so. A count with nothing typed cannot be saved, because the server refuses a count without items.
-  - A change of the catalog that arrives during a count (a new name, another package) shows at once and keeps what was typed. A product deleted meanwhile leaves the count. A supplier deleted before the save ends it: nothing is saved, and the screen says so.
-  - What is typed survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. Going back with units or a note typed asks "Descartar esta contagem?", with the arrow of the bar and with the back of the system.
+  - A change of the catalog that arrives during a count (a new name, another package) shows at once and keeps what was typed. A product deleted meanwhile leaves the count.
+  - After the save, the tab says "Contagem salva." and the next count starts empty.
+  - What is typed, the search included, survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. When the process ends after a save, what was saved does not come back as typed.
+  - Another tab, or a screen opened over the tabs, keeps what is typed and asks nothing. What would lose it asks "Descartar esta contagem?" first: the back of the system on the tab, and signing out. Back on the first tab, which leaves the app, returns to the count that is not saved.
 
 ### Suggested order
 Replaced by the order that starts from a count (#121), which keeps the message, the link and the hand-off below. Until then the app works as described here.

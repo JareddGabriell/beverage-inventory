@@ -18,7 +18,7 @@ class OrderRepository @Inject constructor(private val database: AppDatabase) {
     fun observeOrders(): Flow<List<SupplierOrder>> = combine(
         database.supplierDao().observeAll(),
         database.productDao().observeAll(),
-        database.countDao().observeEveryLastCount(),
+        database.countDao().observeLastCounts(),
     ) { suppliers, products, lastCounts ->
         SuggestedOrder.of(
             suppliers = suppliers.map { it.toDomain() },

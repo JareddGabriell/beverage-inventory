@@ -9,8 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.beverageinventory.supplier.SupplierItem
-import app.beverageinventory.supplier.SuppliersUiState
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.util.UUID
@@ -20,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The supplier to count and its count in light and dark, with long pt-BR names (Roborazzi). */
+/** The count of the whole stock in light and dark, with long pt-BR names (Roborazzi). */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -30,16 +29,25 @@ class CountScreensScreenshotTest {
     val compose = createComposeRule()
 
     @Test
-    fun suppliers() = capture(darkTheme = false) { CountSuppliersScreen(suppliers, onOpen = {}) }
-
-    @Test
-    fun suppliersDark() = capture(darkTheme = true) { CountSuppliersScreen(suppliers, onOpen = {}) }
-
-    @Test
     fun count() = capture(darkTheme = false) { Count(typed) }
 
     @Test
     fun countDark() = capture(darkTheme = true) { Count(typed) }
+
+    @Test
+    fun countSearch() = capture(darkTheme = false) { Search("suco") }
+
+    @Test
+    fun countSearchDark() = capture(darkTheme = true) { Search("suco") }
+
+    @Test
+    fun countSearchEmpty() = capture(darkTheme = false) { Search("vinho") }
+
+    @Test
+    fun countSaved() = capture(darkTheme = false) { Saved() }
+
+    @Test
+    fun countSavedDark() = capture(darkTheme = true) { Saved() }
 
     @Test
     fun countRefused() = captureTheEnd(darkTheme = false)
@@ -69,7 +77,16 @@ class CountScreensScreenshotTest {
 
     @Composable
     private fun Count(items: List<CountItem>) {
-        SupplierCountScreen(SupplierCountUiState(supplierName = LONG_SUPPLIER, items = items), SupplierCountActions())
+        CountScreen(CountUiState(loaded = true, items = items), CountActions())
+    }
+
+    @Composable
+    private fun Search(search: String) = CountScreen(CountUiState(loaded = true, items = typed, search = search), CountActions())
+
+    @Composable
+    private fun Saved() {
+        val items = typed.map { it.copy(units = "", note = null) }
+        CountScreen(CountUiState(loaded = true, items = items, saved = true), CountActions())
     }
 
     private fun capture(darkTheme: Boolean, content: @Composable () -> Unit) {
@@ -91,22 +108,17 @@ class CountScreensScreenshotTest {
 
     /** Invented data (security.md). */
     private companion object {
-        const val LONG_SUPPLIER = "Distribuidora de Bebidas e Refrigerantes Irmãos Conceição"
         const val LONG_NAME = "Refrigerante de guaraná sem açúcar da Chapada, edição de verão"
 
-        val suppliers = SuppliersUiState(
-            listOf("Aurora", LONG_SUPPLIER, "Sucos do Cerrado").map { SupplierItem(idOf(it), it, null, null) },
-        )
-
         val typed = listOf(
-            CountItem(idOf("water"), "Água com gás", null, unitsPerPackage = 1),
+            CountItem(idOf("water"), "Água com gás", null, PackageType.UNIT, unitsPerPackage = 1),
             CountItem(
                 idOf("soda"),
                 LONG_NAME,
                 "Garrafa retornável de 1 litro. Conferir a validade na entrega.",
+                PackageType.CRATE,
                 unitsPerPackage = 12,
                 lastCount = PreviousCount(18, "14/03/2026 12:00"),
-                reachedMinimum = 24,
                 units = "36",
                 note = "2 garrafas trincadas",
             ),
@@ -114,6 +126,7 @@ class CountScreensScreenshotTest {
                 idOf("juice"),
                 "Suco de uva",
                 null,
+                PackageType.BOX,
                 unitsPerPackage = 6,
                 lastCount = PreviousCount(30, "14/03/2026 12:00"),
                 units = "30",

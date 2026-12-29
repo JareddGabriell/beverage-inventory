@@ -85,7 +85,7 @@ class CountDaoTest {
         counts.insert(newer, listOf(anItem(newer.id, juice.id, quantity = 3)))
         counts.insert(older, listOf(anItem(older.id, juice.id, quantity = 20), anItem(older.id, water.id, quantity = 0)))
 
-        assertThat(counts.observeLastCounts(supplier.id).first()).containsExactlyInAnyOrder(
+        assertThat(counts.observeLastCounts().first()).containsExactlyInAnyOrder(
             LastCount(juice.id, quantity = 3, countedAt = newer.countedAt),
             LastCount(water.id, quantity = 0, countedAt = older.countedAt),
         )
@@ -102,12 +102,12 @@ class CountDaoTest {
         }
 
         val firstOfTheHistory = counts.observeLines(counts.observeSummaries().first().first().id).first().single().quantity
-        assertThat(counts.observeLastCounts(product.supplierId).first().map { it.quantity })
+        assertThat(counts.observeLastCounts().first().map { it.quantity })
             .containsExactly(firstOfTheHistory)
     }
 
     @Test
-    fun theLastCountsAreOfTheProductsOfTheSupplierThatAreNotDeleted() = runTest {
+    fun theLastCountsAreOfTheProductsOfEverySupplierThatAreNotDeleted() = runTest {
         val supplier = aSupplier()
         val juice = aProduct(supplier.id)
         val deleted = aProduct(supplier.id, deletedAt = EDITED_AT)
@@ -116,7 +116,8 @@ class CountDaoTest {
         val count = aCount()
         counts.insert(count, listOf(juice, deleted, ofAnother).map { anItem(count.id, it.id) })
 
-        assertThat(counts.observeLastCounts(supplier.id).first().map { it.productId }).containsExactly(juice.id)
+        assertThat(counts.observeLastCounts().first().map { it.productId })
+            .containsExactlyInAnyOrder(juice.id, ofAnother.id)
     }
 
     @Test
@@ -124,7 +125,7 @@ class CountDaoTest {
         val product = aProduct(aSupplier().id)
         database.productDao().upsert(product)
 
-        counts.observeLastCounts(product.supplierId).test {
+        counts.observeLastCounts().test {
             assertThat(awaitItem()).isEmpty()
 
             val count = aCount()
