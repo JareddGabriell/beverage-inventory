@@ -2,6 +2,8 @@ package app.beverageinventory.count
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -75,21 +78,25 @@ class CountFlowTest {
 
     private val session = SessionFakes.session(role = "staff")
 
+    private val sessions = InMemoryStore(session)
+
     @BindValue
-    val store: DataStore<Session?> = InMemoryStore(session)
+    val store: DataStore<Session?> = sessions
 
     @BindValue
     val database: AppDatabase = inMemoryDatabase()
 
     private val supplier = aSupplier(name = "Aurora")
 
-    /** 6 units per package, minimum 10. */
+    private val another = aSupplier(name = "Boreal")
+
+    /** Bundles of 6 units, from one supplier each. */
     private val juice = aProduct(supplier.id, name = "Suco de uva")
-    private val water = aProduct(supplier.id, name = "Água com gás")
+    private val water = aProduct(another.id, name = "Água com gás")
 
     @Before
     fun storeTheCatalog() = runTest {
-        database.supplierDao().upsert(supplier)
+        listOf(supplier, another).forEach { database.supplierDao().upsert(it) }
         listOf(juice, water).forEach { database.productDao().upsert(it) }
     }
 
@@ -100,13 +107,13 @@ class CountFlowTest {
     fun staffSavesAPartialCountAndSeesItAsTheLastOne() {
         openTheCount()
         // By name, water comes first: "Água" sorts as "Agua".
-        compose.onAllNodes(hasSetTextAction() and hasText("Unidades")).onFirst().performTextInput("3")
-        compose.onAllNodesWithText("+1 conjunto (6)").onFirst().performClick()
+        units().onFirst().performTextInput("3")
+        compose.onAllNodesWithText("+1 fardo (6)").onFirst().performClick()
         compose.onNodeWithText("Salvar contagem").performScrollTo().performClick()
         waitFor("Salvar contagem incompleta?")
         compose.onNodeWithText("Salvar").performClick()
 
-        waitFor("Escolha o fornecedor que você vai contar.")
+        waitFor("Contagem salva.")
         runTest {
             val saved = database.countDao().observeAll().first().single()
             assertThat(saved.count.authorId).isEqualTo(UUID.fromString(session.userId))
@@ -114,20 +121,21 @@ class CountFlowTest {
             assertThat(database.outboxDao().pending().map { it.entityId }).containsExactly(saved.count.id)
         }
 
-        openTheCount()
         waitFor("Última contagem: 9 un em 14/03/2026 12:00")
-        waitFor("Estoque baixo: o mínimo é 10 un")
-        // A new count starts empty: the one that was saved is not edited.
-        compose.onNode(hasText("Salvar contagem") and !isEnabled()).performScrollTo().assertExists()
+        // A new count starts empty: the one that was saved is not edited, and there is nothing to lose.
+        // The list went back to its first product, and the button below the last one may not be composed yet.
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
+        compose.onNode(hasText("Salvar contagem") and !isEnabled()).assertExists()
+        systemBack()
+        tab("Fornecedores").assertIsSelected()
     }
 
-    /** Both ways back ask, and the count stays until the user discards it. */
     @Test
     fun goingBackWithUnitsTypedAsksBeforeTheCountIsLost() {
         openTheCount()
-        compose.onAllNodes(hasSetTextAction() and hasText("Unidades")).onFirst().performTextInput("3")
+        units().onFirst().performTextInput("3")
 
-        compose.onNodeWithContentDescription("Voltar").performClick()
+        systemBack()
         waitFor("Descartar esta contagem?")
         compose.onNodeWithText("Cancelar").performClick()
         compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
@@ -136,7 +144,7 @@ class CountFlowTest {
         waitFor("Descartar esta contagem?")
         compose.onNodeWithText("Descartar").performClick()
 
-        waitFor("Escolha o fornecedor que você vai contar.")
+        tab("Fornecedores").assertIsSelected()
         openTheCount()
         compose.onNode(hasSetTextAction() and hasText("3")).assertDoesNotExist()
         runTest { assertThat(database.countDao().observeAll().first()).isEmpty() }
@@ -145,24 +153,116 @@ class CountFlowTest {
     @Test
     fun goingBackFromAnUntouchedCountDoesNotAsk() {
         openTheCount()
-        compose.onNodeWithContentDescription("Voltar").performClick()
-        waitFor("Escolha o fornecedor que você vai contar.")
 
-        openTheCount()
         systemBack()
-        waitFor("Escolha o fornecedor que você vai contar.")
+
+        compose.onNodeWithText("Descartar esta contagem?").assertDoesNotExist()
+        tab("Fornecedores").assertIsSelected()
     }
 
-    private fun systemBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    /** Nothing is lost, so nothing is asked. */
+    @Test
+    fun anotherTabKeepsTheCount() {
+        openTheCount()
+        units().onFirst().performTextInput("3")
 
+        tab("Histórico").performClick()
+        compose.onNodeWithText("Descartar esta contagem?").assertDoesNotExist()
+        tab("Contar").performClick()
+
+        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
+    }
+
+    /** Before Android 12, leaving the app there would end the screen, and the count with it. */
+    @Test
+    fun goingBackFromTheFirstTabReturnsToTheCountThatIsNotSaved() {
+        openTheCount()
+        units().onFirst().performTextInput("3")
+        tab("Fornecedores").performClick()
+
+        systemBack()
+
+        tab("Contar").assertIsSelected()
+        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
+    }
+
+    @Test
+    fun signingOutWithUnitsTypedAsksBeforeTheCountIsLost() {
+        openTheCount()
+        units().onFirst().performTextInput("3")
+        tab("Histórico").performClick()
+
+        chooseSignOut()
+        waitFor("Descartar esta contagem?")
+        compose.onNodeWithText("Cancelar").performClick()
+        tab("Contar").performClick()
+        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
+
+        chooseSignOut()
+        waitFor("Descartar esta contagem?")
+        compose.onNodeWithText("Descartar").performClick()
+
+        waitFor("Entrar")
+        runTest { assertThat(database.countDao().observeAll().first()).isEmpty() }
+    }
+
+    /** Android can end the process with another tab on the screen: the hidden count comes back, and is still asked about. */
+    @Test
+    fun theCountUnderAnotherTabSurvivesTheEndOfTheProcess() {
+        openTheCount()
+        units().onFirst().performTextInput("3")
+        tab("Histórico").performClick()
+
+        // Without its ViewModels, the new activity has only the saved state, as in a new process.
+        compose.activityRule.scenario.onActivity { it.viewModelStore.clear() }
+        compose.activityRule.scenario.recreate()
+
+        waitFor("Histórico")
+        chooseSignOut()
+        waitFor("Descartar esta contagem?")
+        compose.onNodeWithText("Cancelar").performClick()
+        tab("Contar").performClick()
+        waitFor("Suco de uva")
+        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
+    }
+
+    /** The session can also end without a question, when the server refuses it. */
+    @Test
+    fun nothingTypedReachesTheNextUserOfThePhone() {
+        openTheCount()
+        units().onFirst().performTextInput("3")
+
+        sessions.data.value = null
+        waitFor("Entrar")
+        sessions.data.value = SessionFakes.session(role = "staff")
+
+        openTheCount()
+        compose.onNode(hasSetTextAction() and hasText("3")).assertDoesNotExist()
+        systemBack()
+        compose.onNodeWithText("Descartar esta contagem?").assertDoesNotExist()
+    }
+
+    private fun systemBack() {
+        // Unlike a tap of the rule, this does not wait for what was typed to reach the back handlers.
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun chooseSignOut() {
+        compose.onNodeWithContentDescription("Painel da conta").performClick()
+        compose.onNodeWithText("Sair").performClick()
+    }
+
+    private fun units() = compose.onAllNodes(hasSetTextAction() and hasText("Unidades"))
+
+    private fun tab(label: String) =
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText(label))
+
+    /** The tab opens the count at once: no supplier is picked. */
     private fun openTheCount() {
-        val tab = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("Contar")
-        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(tab).performClick()
-        waitFor("Escolha o fornecedor que você vai contar.")
-        waitFor("Aurora")
-        // The tab of the suppliers, under this one, may have an Aurora too.
-        compose.onAllNodesWithText("Aurora", substring = true).onFirst().performClick()
+        waitFor("Contar")
+        tab("Contar").performClick()
         waitFor("Suco de uva")
     }
 

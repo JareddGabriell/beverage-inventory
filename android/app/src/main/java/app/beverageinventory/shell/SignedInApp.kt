@@ -1,5 +1,6 @@
 package app.beverageinventory.shell
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -17,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,8 +32,8 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import app.beverageinventory.R
-import app.beverageinventory.count.CountSuppliersRoute
-import app.beverageinventory.count.SupplierCountRoute
+import app.beverageinventory.count.CountRoute
+import app.beverageinventory.count.DiscardCountDialog
 import app.beverageinventory.history.CountDetailRoute
 import app.beverageinventory.history.CountHistoryRoute
 import app.beverageinventory.navigation.AccountKey
@@ -41,7 +45,6 @@ import app.beverageinventory.navigation.HistoryKey
 import app.beverageinventory.navigation.OrdersKey
 import app.beverageinventory.navigation.ProductEditorKey
 import app.beverageinventory.navigation.StaffKey
-import app.beverageinventory.navigation.SupplierCountKey
 import app.beverageinventory.navigation.SupplierEditorKey
 import app.beverageinventory.navigation.SupplierOrderKey
 import app.beverageinventory.navigation.SupplierProductsKey
@@ -105,6 +108,9 @@ fun SignedInApp(
     val tabs = AppTab.of(isManager)
     val navigation = rememberTabNavigation(tabs.map { it.key })
     val openedTitle = openedTitle(navigation.current)
+    // Android ends the app here, and before Android 12 the typed count with it. Back on the count then asks.
+    BackHandler(enabled = navigation.unsavedCount && navigation.current == tabs.first().key) { navigation.select(CountKey) }
+    var signingOut by rememberSaveable { mutableStateOf(false) }
     val systemBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -115,7 +121,7 @@ fun SignedInApp(
                     sync = sync,
                     onQueue = { navigation.open(DeviceQueueKey) },
                     onAccount = { navigation.open(AccountKey) },
-                    onSignOut = onSignOut,
+                    onSignOut = { if (navigation.unsavedCount) signingOut = true else onSignOut() },
                 )
             } else {
                 OpenedTopBar(openedTitle, onBack = { navigation.close { systemBack?.onBackPressed() } })
@@ -141,6 +147,15 @@ fun SignedInApp(
             ),
             onBack = navigation::back,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+        )
+    }
+    if (signingOut) {
+        DiscardCountDialog(
+            onConfirm = {
+                signingOut = false
+                onSignOut()
+            },
+            onDismiss = { signingOut = false },
         )
     }
 }
@@ -181,16 +196,10 @@ private fun EntryProviderScope<NavKey>.catalogEntries(isManager: Boolean, naviga
     }
 }
 
-/** The supplier to count and its count, the same for both roles. */
+/** The count of the whole stock, the same for both roles. */
 private fun EntryProviderScope<NavKey>.countEntries(navigation: TabNavigation) {
     entry<CountKey> {
-        CountSuppliersRoute(onOpen = { navigation.open(SupplierCountKey(it.toString())) })
-    }
-    entry<SupplierCountKey> { key ->
-        SupplierCountRoute(
-            supplierId = UUID.fromString(key.supplierId),
-            onFinished = { navigation.finish(key) },
-        )
+        CountRoute(onUnsavedChange = { navigation.unsavedCount = it }, onLeave = navigation::back)
     }
 }
 
@@ -219,7 +228,6 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
     StaffKey -> R.string.staff_title
     is SupplierEditorKey -> if (key.supplierId == null) R.string.supplier_new else R.string.supplier_edit
     is SupplierProductsKey -> R.string.products_title
-    is SupplierCountKey -> R.string.count_title
     is SupplierOrderKey -> R.string.order_title
     is CountDetailKey -> R.string.history_detail_title
     is ProductEditorKey -> if (key.productId == null) R.string.product_new else R.string.product_edit

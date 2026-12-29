@@ -20,7 +20,7 @@ data class StockLevels(val minimum: Int, val target: Int) {
         require(minimum <= target) { "minimum must not exceed target" }
     }
 
-    /** Whether a count of [units] raises the alert and enters the suggested order: at the minimum or below it. */
+    /** Whether a count of [units] enters the suggested order: at the minimum or below it. */
     fun isLow(units: Int): Boolean = units <= minimum
 }
 

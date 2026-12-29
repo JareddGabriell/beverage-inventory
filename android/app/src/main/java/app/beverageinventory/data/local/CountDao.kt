@@ -23,6 +23,10 @@ interface CountDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(count: StockCountEntity, items: List<StockCountItemEntity>)
 
+    /** Whether the count is on this device. */
+    @Query("SELECT EXISTS(SELECT 1 FROM stock_count WHERE id = :id)")
+    suspend fun isStored(id: UUID): Boolean
+
     /**
      * Every count with its items, newest first.
      *
@@ -35,16 +39,12 @@ interface CountDao {
     fun observeAll(): Flow<List<CountWithItems>>
 
     /**
-     * The latest count of each product of a supplier, products deleted or
-     * never counted left out. Of two counts made at the same time, it is the
+     * The latest count of each product, products deleted or never counted
+     * left out. Of two counts made at the same time, it is the
      * one the history ([observeSummaries]) lists first.
      */
-    @Query("$LAST_COUNTS AND p.supplier_id = :supplierId")
-    fun observeLastCounts(supplierId: UUID): Flow<List<LastCount>>
-
-    /** The same, for the products of every supplier. */
     @Query(LAST_COUNTS)
-    fun observeEveryLastCount(): Flow<List<LastCount>>
+    fun observeLastCounts(): Flow<List<LastCount>>
 
     /** Every count as the history lists it, in the order of [observeAll]. */
     @Query("$COUNT_SUMMARY ORDER BY c.counted_at DESC, c.id")

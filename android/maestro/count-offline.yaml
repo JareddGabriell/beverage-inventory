@@ -1,6 +1,7 @@
-# Offline count flow (#65): the manager creates a supplier with two products,
-# counts one of them in airplane mode and confirms the incomplete count. The
-# count survives a restart of the app and is sent once the connection is back.
+# Offline count flow (#65, #119): the manager creates a supplier with two
+# products, finds them in the count of the whole stock by the name, counts one
+# in airplane mode and confirms the incomplete count. The count survives a
+# restart of the app and is sent once the connection is back.
 # How to run it: android/maestro/README.md.
 # LANDMINE: the texts below are string resources (login_*, supplier_*,
 # product_*, package_type_*, tab_count, count_*, sync_offline, sync_synced,
@@ -16,8 +17,11 @@ appId: app.beverageinventory
 - hideKeyboard
 - tapOn: "Entrar"
 
-# A name of its own, so a run does not find the supplier of another one.
+# Names of its own, so a run does not find the supplier or the products of another one.
 - evalScript: ${output.supplier = 'Maestro ' + Date.now()}
+- evalScript: ${output.product = 'Suco ' + output.supplier}
+# As typed in the search. Without accents: Maestro does not type them on Android.
+- evalScript: ${output.search = output.product.toLowerCase()}
 - tapOn: "Novo fornecedor"
 - tapOn: "Nome"
 - inputText: ${output.supplier}
@@ -31,7 +35,7 @@ appId: app.beverageinventory
     commands:
       - tapOn: "Novo produto"
       - tapOn: "Nome"
-      - inputText: "Suco Maestro"
+      - inputText: ${output.product}
       - hideKeyboard
       - tapOn: "Tipo"
       - tapOn: "Caixa"
@@ -49,37 +53,36 @@ appId: app.beverageinventory
 
 - setAirplaneMode: enabled
 - tapOn: "Contar"
-- scrollUntilVisible:
-    element: ${output.supplier}
-- tapOn: ${output.supplier}
+- tapOn: "Buscar produto"
+- inputText: ${output.search}
+- hideKeyboard
 - tapOn:
     text: "Unidades"
     index: 0
 - inputText: "3"
 - hideKeyboard
 # Going back with units typed asks first, and the count stays.
-- tapOn: "Voltar"
+- back
 - assertVisible: "Descartar esta contagem\\?"
 - tapOn: "Cancelar"
 - tapOn:
-    text: "\\+1 conjunto \\(6\\)"
+    text: "\\+1 caixa \\(6\\)"
     index: 0
 - scrollUntilVisible:
     element: "Salvar contagem"
 - tapOn: "Salvar contagem"
 - assertVisible: "Salvar contagem incompleta\\?"
 - tapOn: "Salvar"
-- assertVisible: "Escolha o fornecedor que você vai contar\\."
+- assertVisible: "Contagem salva\\."
 - assertVisible: "Offline · 1 na fila"
 
 - stopApp
 - launchApp
 - tapOn: "Contar"
-- scrollUntilVisible:
-    element: ${output.supplier}
-- tapOn: ${output.supplier}
+- tapOn: "Buscar produto"
+- inputText: ${output.search}
+- hideKeyboard
 - assertVisible: "Última contagem: 9 un em .*"
-- tapOn: "Voltar"
 - setAirplaneMode: disabled
 - extendedWaitUntil:
     visible: "Sincronizado"

@@ -4,7 +4,7 @@ End-to-end flows that drive the installed debug app on an emulator or a phone:
 
 - `smoke.yaml` launches the app from a clean state and checks that the first screen, the login, shows up.
 - `sign-in.yaml` signs in on the dev server, restarts the app in airplane mode and checks that it opens with the cached session. It is the check of the Keystore cipher that encrypts the session, which the JVM tests replace with a fake (#53).
-- `count-offline.yaml` creates a supplier with two products, counts one of them in airplane mode, restarts the app and checks that the count is still there and is sent once the connection is back (#65).
+- `count-offline.yaml` creates a supplier with two products, finds them with the search of the count, counts one of them in airplane mode, restarts the app and checks that the count is still there and is sent once the connection is back (#65, #119).
 
 They run locally only: a CI job on an emulator never passed on the hosted runners (issue #25). Run them before a release.
 
