@@ -59,9 +59,8 @@ class ProductEditorViewModelTest {
         val editor = editor()
         editor.onNameChange("  Suco de uva ")
         editor.onDescriptionChange(" Garrafa de 1 litro\n")
+        editor.onPackageTypeChange(PackageType.CRATE)
         editor.onUnitsPerPackageChange("6")
-        editor.onMinimumChange("10")
-        editor.onTargetChange("24")
 
         editor.uiState.test {
             assertThat(awaitItem().canSave).isTrue()
@@ -77,10 +76,10 @@ class ProductEditorViewModelTest {
                 supplierId = supplier.id,
                 name = "Suco de uva",
                 description = "Garrafa de 1 litro",
-                packageType = PackageType.BOX,
+                packageType = PackageType.CRATE,
                 unitsPerPackage = 6,
-                minStock = 10,
-                targetStock = 24,
+                minStock = null,
+                targetStock = null,
                 updatedAt = SessionFakes.NOW,
                 deletedAt = null,
             ),
@@ -92,26 +91,81 @@ class ProductEditorViewModelTest {
     }
 
     @Test
-    fun theDescriptionAndTheStockLevelsAreOptional() = runTest {
+    fun eachTypeIsStoredWithItsUnits() = runTest {
+        for (type in PackageType.entries) {
+            val editor = editor()
+            editor.onNameChange(type.name)
+            editor.onPackageTypeChange(type)
+            if (type != PackageType.UNIT) editor.onUnitsPerPackageChange("12")
+            editor.onSave()
+            editor.uiState.first { it.finished || it.problems.isNotEmpty() }
+        }
+
+        assertThat(products().associate { it.name to (it.packageType to it.unitsPerPackage) }).isEqualTo(
+            mapOf(
+                "BOX" to (PackageType.BOX to 12),
+                "BUNDLE" to (PackageType.BUNDLE to 12),
+                "CRATE" to (PackageType.CRATE to 12),
+                "UNIT" to (PackageType.UNIT to 1),
+            ),
+        )
+    }
+
+    /** The 1 comes from the app and not from the manager, so another type asks for its units again. */
+    @Test
+    fun aSingleUnitLocksTheUnitsAtOneAndAnotherTypeUnlocksThem() = runTest {
+        val editor = editor()
+        editor.onUnitsPerPackageChange("12")
+
+        editor.uiState.test {
+            assertThat(awaitItem().unitsLocked).isFalse()
+
+            editor.onPackageTypeChange(PackageType.UNIT)
+            val locked = awaitItem()
+            assertThat(locked.packageType to locked.unitsPerPackage).isEqualTo(PackageType.UNIT to "1")
+            assertThat(locked.unitsLocked).isTrue()
+
+            editor.onUnitsPerPackageChange("6")
+            expectNoEvents()
+
+            editor.onPackageTypeChange(PackageType.BOX)
+            val unlocked = awaitItem()
+            assertThat(unlocked.packageType to unlocked.unitsPerPackage).isEqualTo(PackageType.BOX to "")
+            assertThat(unlocked.unitsLocked).isFalse()
+        }
+    }
+
+    @Test
+    fun aChangeBetweenTheOtherTypesKeepsTheUnits() = runTest {
+        val editor = editor()
+        editor.onPackageTypeChange(PackageType.BOX)
+        editor.onUnitsPerPackageChange("12")
+
+        editor.onPackageTypeChange(PackageType.BUNDLE)
+
+        val state = editor.uiState.value
+        assertThat(state.packageType to state.unitsPerPackage).isEqualTo(PackageType.BUNDLE to "12")
+    }
+
+    @Test
+    fun theDescriptionIsOptional() = runTest {
         val editor = editor()
         editor.onNameChange("Suco de uva")
         editor.onDescriptionChange("  ")
-        editor.onUnitsPerPackageChange("1")
+        editor.onPackageTypeChange(PackageType.BOX)
+        editor.onUnitsPerPackageChange("6")
 
         editor.onSave()
         editor.uiState.first { it.finished }
 
-        val saved = products().single()
-        assertThat(saved.packageType).isEqualTo(PackageType.UNIT)
-        assertThat(saved.description).isNull()
-        assertThat(saved.minStock).isNull()
-        assertThat(saved.targetStock).isNull()
+        assertThat(products().single().description).isNull()
     }
 
     @Test
     fun theNameIsRequired() = runTest {
         val editor = editor()
         editor.onNameChange("   ")
+        editor.onPackageTypeChange(PackageType.BOX)
         editor.onUnitsPerPackageChange("6")
 
         assertThat(editor.uiState.value.canSave).isFalse()
@@ -122,44 +176,35 @@ class ProductEditorViewModelTest {
     }
 
     @Test
-    fun numbersThatAreNotValidAreRefusedAndNothingIsSaved() = runTest {
+    fun aPackageWithoutATypeOrItsUnitsIsRefusedAndNothingIsSaved() = runTest {
         val editor = editor()
         editor.onNameChange("Suco de uva")
-        editor.onMinimumChange("30")
-        editor.onTargetChange("24")
         assertThat(editor.uiState.value.problems).isEmpty()
 
         editor.onSave()
 
         assertThat(editor.uiState.value.problems)
-            .containsOnly(ProductProblem.UnitsPerPackageInvalid, ProductProblem.MinimumAboveTarget)
+            .containsOnly(ProductProblem.PackageTypeMissing, ProductProblem.UnitsPerPackageInvalid)
         assertThat(editor.uiState.value.writing).isFalse()
         assertThat(products()).isEmpty()
     }
 
-    /** What is said about a pair goes when either of its fields changes. */
     @Test
     fun aProblemGoesWhenItsFieldChanges() = runTest {
         val editor = editor()
         editor.onNameChange("Suco de uva")
-        editor.onMinimumChange("30")
-        editor.onTargetChange("24")
         editor.onSave()
 
-        editor.onTargetChange("36")
+        editor.onPackageTypeChange(PackageType.BOX)
         assertThat(editor.uiState.value.problems).containsOnly(ProductProblem.UnitsPerPackageInvalid)
         editor.onUnitsPerPackageChange("6")
         assertThat(editor.uiState.value.problems).isEmpty()
 
-        editor.onMinimumChange("x")
-        editor.onTargetChange("y")
+        editor.onUnitsPerPackageChange("1,5")
         editor.onSave()
-        editor.onMinimumChange("1")
-        assertThat(editor.uiState.value.problems).containsOnly(ProductProblem.TargetInvalid)
-        editor.onTargetChange("")
-        editor.onSave()
-        assertThat(editor.uiState.value.problems).containsOnly(ProductProblem.TargetMissing)
-        editor.onMinimumChange("")
+        assertThat(editor.uiState.value.problems).containsOnly(ProductProblem.UnitsPerPackageInvalid)
+        // The single unit sets the units, so what was said about them is old too.
+        editor.onPackageTypeChange(PackageType.UNIT)
         assertThat(editor.uiState.value.problems).isEmpty()
     }
 
@@ -179,6 +224,7 @@ class ProductEditorViewModelTest {
     fun aDoubleTapSavesOnce() = runTest {
         val editor = editor()
         editor.onNameChange("Suco de uva")
+        editor.onPackageTypeChange(PackageType.BOX)
         editor.onUnitsPerPackageChange("6")
 
         editor.onSave()
@@ -203,19 +249,17 @@ class ProductEditorViewModelTest {
                     exists = true,
                     name = "Suco de uva",
                     description = "Garrafa de 1 litro",
+                    packageType = PackageType.BUNDLE,
                     unitsPerPackage = "6",
-                    minimum = "10",
-                    target = "24",
                 ),
             )
         }
-        editor.onMinimumChange("")
-        editor.onTargetChange("")
+        editor.onNameChange("Suco de uva integral")
         editor.onSave()
         editor.uiState.first { it.finished }
 
-        assertThat(products())
-            .containsExactly(stored.copy(minStock = null, targetStock = null, updatedAt = SessionFakes.NOW))
+        // The stock levels stay: the alert of the count (until #119) and the suggested order (until #121) read them.
+        assertThat(products()).containsExactly(stored.copy(name = "Suco de uva integral", updatedAt = SessionFakes.NOW))
     }
 
     @Test
@@ -249,6 +293,7 @@ class ProductEditorViewModelTest {
     fun aProductOfASupplierDeletedMeanwhileIsNotSaved() = runTest {
         val editor = editor()
         editor.onNameChange("Suco de uva")
+        editor.onPackageTypeChange(PackageType.BOX)
         editor.onUnitsPerPackageChange("6")
         phone.database.supplierDao().upsert(supplier.copy(deletedAt = SessionFakes.NOW))
 
@@ -315,6 +360,7 @@ class ProductEditorViewModelTest {
     fun nothingIsSavedOnceNobodyIsSignedIn() = runTest {
         val editor = editor()
         editor.onNameChange("Suco de uva")
+        editor.onPackageTypeChange(PackageType.BOX)
         editor.onUnitsPerPackageChange("6")
         store.data.value = null
 
@@ -326,26 +372,15 @@ class ProductEditorViewModelTest {
         assertThat(products()).isEmpty()
     }
 
-    /** The type is picked in the editor from #120 on. Until then an edit must not lose the one another build set. */
     @Test
-    fun anEditKeepsThePackageTypeWhileItCanHoldTheUnits() = runTest {
-        phone.database.productDao().upsert(stored.copy(packageType = PackageType.CRATE))
-        val editor = editor(stored.id)
-        editor.uiState.first { !it.loading }
-
-        editor.onUnitsPerPackageChange("24")
-        editor.onSave()
-        editor.uiState.first { it.finished }
-
-        assertThat(products().single().packageType).isEqualTo(PackageType.CRATE)
-    }
-
-    @Test
-    fun aSingleUnitThatNowHoldsMoreBecomesABox() = runTest {
+    fun aStoredSingleUnitOpensLockedAndCanBecomeABox() = runTest {
         phone.database.productDao().upsert(stored.copy(packageType = PackageType.UNIT, unitsPerPackage = 1))
         val editor = editor(stored.id)
-        editor.uiState.first { !it.loading }
+        val opened = editor.uiState.first { !it.loading }
+        assertThat(opened.packageType to opened.unitsPerPackage).isEqualTo(PackageType.UNIT to "1")
+        assertThat(opened.unitsLocked).isTrue()
 
+        editor.onPackageTypeChange(PackageType.BOX)
         editor.onUnitsPerPackageChange("6")
         editor.onSave()
         editor.uiState.first { it.finished }

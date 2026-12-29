@@ -4,7 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
 import app.beverageinventory.data.session.SessionFakes
-import app.beverageinventory.domain.StockLevels
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.supplier.CatalogOnThisPhone
 import app.beverageinventory.supplier.SupplierItem
 import app.beverageinventory.testing.MainDispatcherRule
@@ -41,7 +41,7 @@ class SupplierProductsViewModelTest {
         phone.catalog.saveProduct(aProduct(UUID.randomUUID(), name = "De outro fornecedor"), manager)
         val juice = aProduct(supplier.id, name = "Suco de uva")
         val water = aProduct(supplier.id, name = "Água com gás")
-            .copy(description = null, unitsPerPackage = 1, minStock = null, targetStock = null)
+            .copy(description = null, packageType = PackageType.UNIT, unitsPerPackage = 1)
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(SupplierProductsUiState(supplier = null))
@@ -53,8 +53,8 @@ class SupplierProductsViewModelTest {
             phone.catalog.saveProduct(water, manager)
 
             assertThat(awaitUntil { it.products.size == 2 }.products).containsExactly(
-                ProductItem(water.id, "Água com gás", null, 1, null),
-                ProductItem(juice.id, "Suco de uva", "Garrafa de 1 litro", 6, StockLevels(10, 24)),
+                ProductItem(water.id, "Água com gás", null, PackageType.UNIT, 1),
+                ProductItem(juice.id, "Suco de uva", "Garrafa de 1 litro", PackageType.BUNDLE, 6),
             )
             cancelAndIgnoreRemainingEvents()
         }
@@ -86,7 +86,7 @@ class SupplierProductsViewModelTest {
 
     @Test
     fun anItemLeavesItsTextsOutOfItsText() {
-        val text = ProductItem(UUID.randomUUID(), "Suco de uva", "Garrafa", 6, null).toString()
+        val text = ProductItem(UUID.randomUUID(), "Suco de uva", "Garrafa", PackageType.BOX, 6).toString()
 
         assertThat(listOf("Suco", "Garrafa").any { it in text }).isFalse()
     }

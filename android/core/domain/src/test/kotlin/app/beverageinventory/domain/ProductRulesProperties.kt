@@ -2,49 +2,30 @@ package app.beverageinventory.domain
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
-import assertk.assertions.isGreaterThanOrEqualTo
 import assertk.assertions.isNotEmpty
+import assertk.assertions.isTrue
 import net.jqwik.api.Arbitraries
 import net.jqwik.api.Arbitrary
 import net.jqwik.api.ForAll
 import net.jqwik.api.Property
 import net.jqwik.api.Provide
 import net.jqwik.api.Tuple
-import net.jqwik.api.constraints.IntRange
-import net.jqwik.api.constraints.Positive
+import net.jqwik.api.constraints.WithNull
 
 /** Properties of [ProductRules], checked by jqwik on random inputs. */
 class ProductRulesProperties {
 
-    @Property
-    fun `two stock levels are accepted exactly when the minimum is not above the target`(
-        @ForAll @Positive unitsPerPackage: Int,
-        @ForAll @IntRange(min = 0, max = Int.MAX_VALUE) minimum: Int,
-        @ForAll @IntRange(min = 0, max = Int.MAX_VALUE) target: Int,
-    ) {
-        val expected = if (minimum <= target) {
-            ProductNumbers.Valid(unitsPerPackage, StockLevels(minimum, target))
-        } else {
-            ProductNumbers.Refused(setOf(ProductProblem.MinimumAboveTarget))
-        }
-
-        assertThat(ProductRules.numbersOf("$unitsPerPackage", "$minimum", "$target")).isEqualTo(expected)
-    }
-
     /** A refusal without a reason would leave the manager in front of a button that does nothing. */
     @Property
-    fun `whatever is typed, the numbers are read as typed or a problem is told`(
-        @ForAll("typedTexts") unitsPerPackage: String,
-        @ForAll("typedTexts") minimum: String,
-        @ForAll("typedTexts") target: String,
+    fun `whatever is picked and typed, the package is read as typed or a problem is told`(
+        @ForAll @WithNull type: PackageType?,
+        @ForAll("typedTexts") units: String,
     ) {
-        when (val numbers = ProductRules.numbersOf(unitsPerPackage, minimum, target)) {
-            is ProductNumbers.Refused -> assertThat(numbers.problems).isNotEmpty()
-            is ProductNumbers.Valid -> {
-                assertThat(numbers.unitsPerPackage).isGreaterThanOrEqualTo(1)
-                assertThat(numbers.unitsPerPackage).isEqualTo(unitsPerPackage.trim().toInt())
-                assertThat(numbers.stockLevels?.minimum).isEqualTo(minimum.trim().ifEmpty { null }?.toInt())
-                assertThat(numbers.stockLevels?.target).isEqualTo(target.trim().ifEmpty { null }?.toInt())
+        when (val read = ProductRules.packageOf(type, units)) {
+            is ProductPackage.Refused -> assertThat(read.problems).isNotEmpty()
+            is ProductPackage.Valid -> {
+                assertThat(read).isEqualTo(ProductPackage.Valid(type!!, units.trim().toInt()))
+                assertThat(type.holds(read.units)).isTrue()
             }
         }
     }

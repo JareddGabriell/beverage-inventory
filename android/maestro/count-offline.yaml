@@ -3,8 +3,8 @@
 # count survives a restart of the app and is sent once the connection is back.
 # How to run it: android/maestro/README.md.
 # LANDMINE: the texts below are string resources (login_*, supplier_*,
-# product_*, tab_count, count_*, sync_offline, sync_synced, back). Update both
-# together.
+# product_*, package_type_*, tab_count, count_*, sync_offline, sync_synced,
+# back). Update both together.
 appId: app.beverageinventory
 ---
 - launchApp:
@@ -32,14 +32,11 @@ appId: app.beverageinventory
       - tapOn: "Novo produto"
       - tapOn: "Nome"
       - inputText: "Suco Maestro"
-      - tapOn: "Conjunto"
+      - hideKeyboard
+      - tapOn: "Tipo"
+      - tapOn: "Caixa"
+      - tapOn: "Unidades por conjunto"
       - inputText: "6"
-      - hideKeyboard
-      - tapOn: "Estoque mínimo"
-      - inputText: "10"
-      - hideKeyboard
-      - tapOn: "Estoque ideal"
-      - inputText: "24"
       - hideKeyboard
       - scrollUntilVisible:
           element: "Salvar"
@@ -82,7 +79,6 @@ appId: app.beverageinventory
     element: ${output.supplier}
 - tapOn: ${output.supplier}
 - assertVisible: "Última contagem: 9 un em .*"
-- assertVisible: "Estoque baixo: o mínimo é 10 un"
 - tapOn: "Voltar"
 - setAirplaneMode: disabled
 - extendedWaitUntil:
