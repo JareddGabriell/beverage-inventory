@@ -35,7 +35,7 @@ class PasswordResetServiceTest {
     void theStartReturnsWhileTheEmailIsStillBeingSent() throws InterruptedException {
         PasswordResetRepository repository = mock(PasswordResetRepository.class);
         when(repository.findActiveManager(ADDRESS))
-                .thenReturn(Optional.of(new ManagerContact(UUID.randomUUID(), "Gerente Teste", ADDRESS)));
+                .thenReturn(Optional.of(new ManagerContact(UUID.randomUUID(), ADDRESS)));
         CountDownLatch smtpAnswers = new CountDownLatch(1);
         CountDownLatch sent = new CountDownLatch(1);
         EmailSender slowSmtp = (recipient, email) -> {

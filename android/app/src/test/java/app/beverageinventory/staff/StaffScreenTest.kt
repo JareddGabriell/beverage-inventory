@@ -32,10 +32,10 @@ class StaffScreenTest {
     fun eachMemberShowsTheUsernameAndWhetherTheAccessIsActive() {
         show(loaded)
 
-        compose.onNodeWithText("Bruno Lima").assertIsDisplayed()
-        compose.onNodeWithText("bruno.lima · Acesso ativo").assertIsDisplayed()
-        compose.onNodeWithText("Carla Dias").assertIsDisplayed()
-        compose.onNodeWithText("carla.dias · Acesso desativado").assertIsDisplayed()
+        compose.onNodeWithText("bruno.lima").assertIsDisplayed()
+        compose.onNodeWithText("Acesso ativo").assertIsDisplayed()
+        compose.onNodeWithText("carla.dias").assertIsDisplayed()
+        compose.onNodeWithText("Acesso desativado").assertIsDisplayed()
     }
 
     @Test
@@ -70,7 +70,7 @@ class StaffScreenTest {
         show(loaded.copy(busy = true))
 
         compose.onNode(isProgress).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Opções de Bruno Lima").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Opções de bruno.lima").assertIsNotEnabled()
     }
 
     @Test
@@ -78,7 +78,7 @@ class StaffScreenTest {
         show(loaded.copy(error = StaffError.MemberInactive))
 
         compose.onNodeWithText("O acesso desta pessoa já foi desativado em outro aparelho.").assertIsDisplayed()
-        compose.onNodeWithText("Bruno Lima").assertIsDisplayed()
+        compose.onNodeWithText("bruno.lima").assertIsDisplayed()
     }
 
     @Test
@@ -91,22 +91,22 @@ class StaffScreenTest {
         openMenu()
         compose.onNodeWithText("Desativar acesso").performClick()
 
-        assertThat(events).containsExactly("invite Bruno Lima", "deactivate Bruno Lima")
+        assertThat(events).containsExactly("invite bruno.lima", "deactivate bruno.lima")
     }
 
     @Test
     fun anInactiveMemberHasNoMenu() {
         show(loaded)
 
-        compose.onNodeWithText("Carla Dias").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Opções de Carla Dias").assertDoesNotExist()
+        compose.onNodeWithText("carla.dias").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Opções de carla.dias").assertDoesNotExist()
     }
 
     @Test
     fun aDeactivationIsConfirmedOrCancelled() {
         show(loaded.copy(toDeactivate = bruno))
 
-        compose.onNodeWithText("Desativar o acesso de Bruno Lima?").assertIsDisplayed()
+        compose.onNodeWithText("Desativar o acesso de bruno.lima?").assertIsDisplayed()
         compose.onNodeWithText("Não dá para reativar", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Cancelar").performClick()
         compose.onNodeWithText("Desativar").performClick()
@@ -141,10 +141,10 @@ class StaffScreenTest {
         show(loaded.copy(invite = InviteToShare(FakeStaffApi.CODE, "17/03/2026 09:00", bruno)))
 
         compose.onNodeWithText("Convite para nova senha").assertIsDisplayed()
-        compose.onNodeWithText("Para Bruno Lima (bruno.lima).", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Para bruno.lima.").assertIsDisplayed()
     }
 
-    private fun openMenu() = compose.onNodeWithContentDescription("Opções de Bruno Lima").performClick()
+    private fun openMenu() = compose.onNodeWithContentDescription("Opções de bruno.lima").performClick()
 
     private fun show(state: StaffUiState) = compose.setContent {
         BeverageInventoryTheme {
@@ -152,10 +152,10 @@ class StaffScreenTest {
                 state,
                 StaffActions(
                     onRetry = { events += "retry" },
-                    onDeactivate = { events += "deactivate ${it.name}" },
+                    onDeactivate = { events += "deactivate ${it.username}" },
                     onConfirmDeactivation = { events += "confirm" },
                     onDismissDeactivation = { events += "dismiss" },
-                    onInvite = { events += "invite ${it?.name}" },
+                    onInvite = { events += "invite ${it?.username}" },
                     onShareInvite = { events += "share ${it.code}" },
                     onCloseInvite = { events += "close" },
                 ),
@@ -165,8 +165,8 @@ class StaffScreenTest {
 
     private companion object {
         val isProgress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-        val bruno = with(FakeStaffApi.bruno) { StaffMember(id, name, username, active) }
-        val carla = with(FakeStaffApi.carla) { StaffMember(id, name, username, active) }
+        val bruno = with(FakeStaffApi.bruno) { StaffMember(id, username, active) }
+        val carla = with(FakeStaffApi.carla) { StaffMember(id, username, active) }
         val loaded = StaffUiState(members = listOf(bruno, carla))
     }
 }

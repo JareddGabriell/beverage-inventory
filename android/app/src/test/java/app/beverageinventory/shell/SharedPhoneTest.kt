@@ -152,7 +152,7 @@ class SharedPhoneTest {
         compose.onNodeWithContentDescription("Painel da conta").performClick()
         compose.onNodeWithText("Conta").performClick()
         compose.onNodeWithText("Gerenciar equipe").performClick()
-        waitFor("Bruno Lima")
+        waitFor("bruno.lima")
     }
 
     private fun waitFor(text: String) = compose.waitUntil(timeoutMillis = 5_000) {

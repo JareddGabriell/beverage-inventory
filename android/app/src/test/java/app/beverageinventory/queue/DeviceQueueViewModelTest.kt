@@ -73,11 +73,11 @@ class DeviceQueueViewModelTest {
         viewModel.uiState.test {
             assertThat(awaitLoaded().pending).isEqualTo(
                 listOf(
-                    QueueItem(1, QueueItemKind.Supplier, "Distribuidora Aurora", SessionFakes.NAME, madeAt),
+                    QueueItem(1, QueueItemKind.Supplier, "Distribuidora Aurora", SessionFakes.USERNAME, madeAt),
                     QueueItem(2, QueueItemKind.Product, "Suco de uva", "bruno", madeAt),
                     QueueItem(3, QueueItemKind.Count, name = null, "bruno", madeAt),
-                    QueueItem(4, QueueItemKind.Supplier, "Bebidas Boreal", SessionFakes.NAME, madeAt),
-                    QueueItem(5, QueueItemKind.SupplierDeletion, "Bebidas Boreal", SessionFakes.NAME, madeAt),
+                    QueueItem(4, QueueItemKind.Supplier, "Bebidas Boreal", SessionFakes.USERNAME, madeAt),
+                    QueueItem(5, QueueItemKind.SupplierDeletion, "Bebidas Boreal", SessionFakes.USERNAME, madeAt),
                 ),
             )
         }
@@ -114,8 +114,8 @@ class DeviceQueueViewModelTest {
         viewModel.uiState.test {
             assertThat(awaitLoaded().pending).isEqualTo(
                 listOf(
-                    QueueItem(1, QueueItemKind.Supplier, name = null, author = SessionFakes.NAME, time = madeAt),
-                    QueueItem(2, QueueItemKind.Count, name = null, author = SessionFakes.NAME, time = madeAt),
+                    QueueItem(1, QueueItemKind.Supplier, name = null, author = SessionFakes.USERNAME, time = madeAt),
+                    QueueItem(2, QueueItemKind.Count, name = null, author = SessionFakes.USERNAME, time = madeAt),
                 ),
             )
         }
@@ -138,8 +138,8 @@ class DeviceQueueViewModelTest {
         viewModel.uiState.test {
             assertThat(awaitLoaded().pending).isEqualTo(
                 listOf(
-                    QueueItem(1, QueueItemKind.Product, "Suco de uva", SessionFakes.NAME, madeAt),
-                    QueueItem(2, QueueItemKind.Count, name = null, author = SessionFakes.NAME, time = madeAt),
+                    QueueItem(1, QueueItemKind.Product, "Suco de uva", SessionFakes.USERNAME, madeAt),
+                    QueueItem(2, QueueItemKind.Count, name = null, author = SessionFakes.USERNAME, time = madeAt),
                 ),
             )
         }
@@ -155,9 +155,9 @@ class DeviceQueueViewModelTest {
         viewModel.uiState.test {
             val state = awaitLoaded()
             assertThat(state.rejected).containsExactly(
-                QueueItem(1, QueueItemKind.Count, null, SessionFakes.NAME, madeAt, rejectionReason = "NO_ITEMS"),
+                QueueItem(1, QueueItemKind.Count, null, SessionFakes.USERNAME, madeAt, rejectionReason = "NO_ITEMS"),
             )
-            assertThat(state.pending).isEqualTo(listOf(QueueItem(2, QueueItemKind.Count, null, SessionFakes.NAME, madeAt)))
+            assertThat(state.pending).isEqualTo(listOf(QueueItem(2, QueueItemKind.Count, null, SessionFakes.USERNAME, madeAt)))
         }
     }
 

@@ -23,12 +23,11 @@ class SignUpViewModelTest : AccountTestBase() {
 
     @Test
     fun theMainActionNeedsEveryFieldAndAValidPassword() {
-        val full = SignUpUiState("ABCD", "Ana", "ana@example.com", "ana", password)
+        val full = SignUpUiState(installCode = "ABCD", email = "ana@example.com", username = "ana", password = password)
 
         assertThat(full.canSubmit).isTrue()
         listOf(
             full.copy(installCode = " "),
-            full.copy(name = " "),
             full.copy(email = " "),
             full.copy(username = " "),
             full.copy(password = password.take(7)),
@@ -60,7 +59,7 @@ class SignUpViewModelTest : AccountTestBase() {
 
             val request = api.signUpStarts.single()
             assertThat(request)
-                .isEqualTo(SignUpStartRequest(request.id, "ABCD", "Ana", "ana@example.com", "ana", password))
+                .isEqualTo(SignUpStartRequest(request.id, "ABCD", "ana@example.com", "ana", password))
             assertThat(UUID.fromString(request.id)).isNotNull()
             // The typed values stay: the manager can come back and ask for another code.
             assertThat(awaitItem()).isEqualTo(typed.copy(sentCode = SentSignUpCode(request.id, "ana@example.com")))
@@ -117,10 +116,10 @@ class SignUpViewModelTest : AccountTestBase() {
 
     @Test
     fun theStateLeavesTheTypedValuesOutOfItsText() {
-        val text = SignUpUiState("ABCD", "Ana", "ana@example.com", "anas", password, sentCode = SentSignUpCode("1", "ana@example.com"))
+        val text = SignUpUiState("ABCD", "ana@example.com", "anas", password, sentCode = SentSignUpCode("1", "ana@example.com"))
             .toString()
 
-        assertThat(listOf("ABCD", "Ana", "ana@example.com", "anas", password).filter { it in text }).isEmpty()
+        assertThat(listOf("ABCD", "ana@example.com", "anas", password).filter { it in text }).isEmpty()
     }
 
     private suspend fun TestScope.errorAfter(start: suspend () -> retrofit2.Response<Unit>): AccountError? {
@@ -135,7 +134,6 @@ class SignUpViewModelTest : AccountTestBase() {
 
     private fun TestScope.filledViewModel() = SignUpViewModel(accounts()).apply {
         onInstallCodeChange("ABCD")
-        onNameChange("Ana")
         onEmailChange(" ana@example.com ")
         onUsernameChange("ana")
         onPasswordChange(password)

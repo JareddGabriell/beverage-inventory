@@ -118,6 +118,6 @@ public class PasswordResetService {
         }
         LOG.infof("Password reset for user %s: password changed, every refresh token family revoked",
                 reset.userId());
-        return sessions.start(new SignedInUser(reset.userId(), reset.name(), "manager"));
+        return sessions.start(new SignedInUser(reset.userId(), reset.username(), "manager"));
     }
 }

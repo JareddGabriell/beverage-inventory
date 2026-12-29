@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 class InviteSharingTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val bruno = with(FakeStaffApi.bruno) { StaffMember(id, name, username, active) }
+    private val bruno = with(FakeStaffApi.bruno) { StaffMember(id, username, active) }
 
     @Test
     fun aNewStaffInviteIsSharedAsTextThroughTheChooser() {
@@ -42,7 +42,7 @@ class InviteSharingTest {
         )
     }
 
-    /** It goes through other apps, so it does not carry the name or the username of the member. */
+    /** It goes through other apps, so it does not carry the username of the member. */
     @Test
     fun aResetInviteSaysThatItIsForANewPassword() {
         val chooser = shareInviteIntent(context, InviteToShare(FakeStaffApi.CODE, EXPIRY, bruno))

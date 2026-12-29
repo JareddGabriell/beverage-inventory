@@ -130,7 +130,7 @@ class BeverageInventoryAppTest {
         compose.onNodeWithText("ana").assertDoesNotExist()
     }
 
-    private val signedIn = AppUiState.SignedIn("1c1f8a52-3f0e-4a51-9d3b-0b6f6f1f2a10", SessionFakes.NAME, isManager = false)
+    private val signedIn = AppUiState.SignedIn("1c1f8a52-3f0e-4a51-9d3b-0b6f6f1f2a10", SessionFakes.USERNAME, isManager = false)
 
     private fun show(state: AppUiState) {
         compose.activity.setContent {

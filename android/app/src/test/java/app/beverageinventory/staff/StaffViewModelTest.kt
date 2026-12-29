@@ -267,18 +267,18 @@ class StaffViewModelTest {
     }
 
     @Test
-    fun theStateLeavesTheCodeAndTheNamesOutOfItsText() {
+    fun theStateLeavesTheCodeAndTheUsernamesOutOfItsText() {
         val text = loaded.copy(toDeactivate = bruno, invite = InviteToShare(FakeStaffApi.CODE, "17/03/2026 09:00", bruno)).toString()
 
-        assertThat(listOf(FakeStaffApi.CODE, bruno.name, bruno.username).any { it in text }).isFalse()
+        assertThat(listOf(FakeStaffApi.CODE, bruno.username).any { it in text }).isFalse()
     }
 
     private fun viewModel() =
         StaffViewModel(StaffRepository(api), MovableClock(SessionFakes.NOW, ZoneId.of("America/Sao_Paulo")))
 
     private companion object {
-        val bruno = with(FakeStaffApi.bruno) { StaffMember(id, name, username, active) }
-        val carla = with(FakeStaffApi.carla) { StaffMember(id, name, username, active) }
+        val bruno = with(FakeStaffApi.bruno) { StaffMember(id, username, active) }
+        val carla = with(FakeStaffApi.carla) { StaffMember(id, username, active) }
         val loaded = StaffUiState(members = listOf(bruno, carla))
     }
 }

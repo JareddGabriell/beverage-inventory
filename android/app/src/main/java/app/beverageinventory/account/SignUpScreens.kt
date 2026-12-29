@@ -44,7 +44,6 @@ fun SignUpRoute(
     SignUpScreen(
         state = state,
         onInstallCodeChange = viewModel::onInstallCodeChange,
-        onNameChange = viewModel::onNameChange,
         onEmailChange = viewModel::onEmailChange,
         onUsernameChange = viewModel::onUsernameChange,
         onPasswordChange = viewModel::onPasswordChange,
@@ -59,7 +58,6 @@ fun SignUpRoute(
 fun SignUpScreen(
     state: SignUpUiState,
     onInstallCodeChange: (String) -> Unit,
-    onNameChange: (String) -> Unit,
     onEmailChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
@@ -84,8 +82,6 @@ fun SignUpScreen(
                 imeAction = ImeAction.Next,
             ),
         )
-        Spacer(Modifier.height(16.dp))
-        NameField(state.name, onNameChange, fieldModifier)
         Spacer(Modifier.height(16.dp))
         EmailField(state.email, onEmailChange, ImeAction.Next, fieldModifier)
         Spacer(Modifier.height(16.dp))

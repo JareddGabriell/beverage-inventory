@@ -32,7 +32,7 @@ public class StaffResource {
         this.invites = invites;
     }
 
-    /** Every staff member, active or not, by name. */
+    /** Every staff member, active or not, by username. */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public List<StaffResponse> list() {

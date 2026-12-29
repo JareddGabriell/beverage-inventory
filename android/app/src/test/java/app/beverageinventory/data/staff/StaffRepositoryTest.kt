@@ -33,8 +33,8 @@ class StaffRepositoryTest {
         assertThat(staff.list()).isEqualTo(
             StaffAnswer.Done(
                 listOf(
-                    StaffMember(FakeStaffApi.carla.id, "Carla Dias", "carla.dias", active = false),
-                    StaffMember(bruno.id, "Bruno Lima", "bruno.lima", active = true),
+                    StaffMember(FakeStaffApi.carla.id, "carla.dias", active = false),
+                    StaffMember(bruno.id, "bruno.lima", active = true),
                 ),
             ),
         )
@@ -108,12 +108,12 @@ class StaffRepositoryTest {
     fun theTypesLeaveTheCodeAndThePersonalDataOutOfTheirText() {
         val texts = listOf(
             bruno,
-            StaffMember(bruno.id, bruno.name, bruno.username, active = true),
+            StaffMember(bruno.id, bruno.username, active = true),
             FakeStaffApi.invite,
             StaffInvite(FakeStaffApi.CODE, Instant.EPOCH),
         ).map { it.toString() }
 
-        val leaks = listOf(bruno.name, bruno.username, FakeStaffApi.CODE)
+        val leaks = listOf(bruno.username, FakeStaffApi.CODE)
         assertThat(texts.any { text -> leaks.any { it in text } }).isFalse()
     }
 

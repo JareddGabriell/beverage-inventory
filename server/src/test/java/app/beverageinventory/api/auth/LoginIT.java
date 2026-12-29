@@ -92,9 +92,8 @@ class LoginIT {
 
         JsonPath body = login(username, password).then().statusCode(200).extract().jsonPath();
 
-        assertThat(body.getString("user.id")).isEqualTo(id.toString());
-        assertThat(body.getString("user.name")).isEqualTo(TestUsers.NAME);
-        assertThat(body.getString("user.role")).isEqualTo("staff");
+        assertThat(body.getMap("user")).isEqualTo(
+                Map.of("id", id.toString(), "username", username, "role", "staff"));
     }
 
     @Test
@@ -103,7 +102,10 @@ class LoginIT {
         String password = TestUsers.randomPassword();
         users.create(username, password, "staff", true);
 
-        login(username.toUpperCase(java.util.Locale.ROOT), password).then().statusCode(200);
+        JsonPath body = login(username.toUpperCase(java.util.Locale.ROOT), password).then().statusCode(200).extract()
+                .jsonPath();
+
+        assertThat(body.getString("user.username")).as("the username as it was created").isEqualTo(username);
     }
 
     @Test

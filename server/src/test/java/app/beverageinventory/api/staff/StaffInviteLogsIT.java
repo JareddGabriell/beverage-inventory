@@ -26,8 +26,6 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class StaffInviteLogsIT {
 
-    private static final String NEW_NAME = "Pessoa Convidada";
-
     @Inject
     DataSource dataSource;
 
@@ -60,7 +58,7 @@ class StaffInviteLogsIT {
         UUID newId = UUID.randomUUID();
         users.deleteAfterwards(newId);
         List<String> secrets = new ArrayList<>(List.of(staffUsername, staffPassword, newUsername,
-                newUsername.toUpperCase(Locale.ROOT), newPassword, resetPassword, NEW_NAME, TestUsers.NAME));
+                newUsername.toUpperCase(Locale.ROOT), newPassword, resetPassword, TestUsers.NAME));
 
         List<CapturedLogs.Line> lines;
         try (CapturedLogs logs = CapturedLogs.install()) {
@@ -74,9 +72,9 @@ class StaffInviteLogsIT {
             StaffRequests.check(wrong).then().statusCode(400);
             StaffRequests.check(code).then().statusCode(200);
             StaffRequests.check(reset).then().statusCode(200);
-            StaffRequests.redeemNew(code, UUID.randomUUID(), NEW_NAME, staffUsername.toUpperCase(Locale.ROOT),
+            StaffRequests.redeemNew(code, UUID.randomUUID(), staffUsername.toUpperCase(Locale.ROOT),
                     newPassword).then().statusCode(409);
-            Response created = StaffRequests.redeemNew(code, newId, NEW_NAME, newUsername, newPassword);
+            Response created = StaffRequests.redeemNew(code, newId, newUsername, newPassword);
             created.then().statusCode(200);
             Response resetSession = StaffRequests.redeemReset(reset, resetPassword);
             resetSession.then().statusCode(200);

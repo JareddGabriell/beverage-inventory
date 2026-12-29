@@ -90,7 +90,7 @@ class DeviceQueueFlowTest {
 
         waitFor("A contagem não tem nenhum item.")
         compose.onNodeWithText("Este aparelho não está recebendo alterações").assertIsDisplayed()
-        compose.onNodeWithText("${SessionFakes.NAME} · 14/03/2026 12:00").assertIsDisplayed()
+        compose.onNodeWithText("${SessionFakes.USERNAME} · 14/03/2026 12:00").assertIsDisplayed()
     }
 
     private fun waitFor(text: String) = compose.waitUntil(timeoutMillis = 5_000) {

@@ -19,15 +19,16 @@ data class Session(
     /** When the refresh token expires, in epoch seconds. After that the app asks for a new login. */
     val refreshExpiresAtEpochSecond: Long,
     val userId: String,
-    val name: String,
+    /** Empty in a session stored by a build from before #122, until its next refresh. */
+    val username: String = "",
     val role: String,
 ) {
     /** The manager edits the catalog; staff only counts. */
     val isManager: Boolean get() = role == "manager"
 
-    /** The signed-in user's own name when [id] is theirs: the user directory of this phone may not have them yet. */
-    fun nameOf(id: UUID): String? = name.takeIf { userId == id.toString() }
+    /** The signed-in user's own username when [id] is theirs: the user directory of this phone may not have them yet. */
+    fun usernameOf(id: UUID): String? = username.takeIf { it.isNotEmpty() && userId == id.toString() }
 
-    /** Leaves the tokens and the name out, so a log line cannot carry them (security.md). */
+    /** Leaves the tokens and the username out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "Session(userId=$userId, role=$role)"
 }

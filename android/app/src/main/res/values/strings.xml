@@ -18,7 +18,6 @@
     <string name="login_error_failed">Não foi possível entrar. Tente de novo.</string>
 
     <!-- Manager sign-up and password reset (#54) -->
-    <string name="account_name">Nome</string>
     <string name="account_email">E-mail</string>
     <string name="account_password_hint">De 8 a 128 caracteres.</string>
     <string name="account_continue">Continuar</string>
@@ -223,8 +222,8 @@
     <string name="history_units">%1$d un</string>
 
     <!-- Staff management (#68) -->
-    <string name="staff_member_active">%1$s · Acesso ativo</string>
-    <string name="staff_member_inactive">%1$s · Acesso desativado</string>
+    <string name="staff_member_active">Acesso ativo</string>
+    <string name="staff_member_inactive">Acesso desativado</string>
     <string name="staff_member_options">Opções de %1$s</string>
     <string name="staff_empty">Ninguém na equipe ainda. Toque em “Novo convite” para chamar a primeira pessoa.</string>
     <string name="staff_retry">Tentar de novo</string>
@@ -237,7 +236,7 @@
     <string name="staff_invite_new">Novo convite</string>
     <string name="staff_invite_new_title">Convite para a equipe</string>
     <string name="staff_invite_reset">Convite para nova senha</string>
-    <string name="staff_invite_for">Para %1$s (%2$s).</string>
+    <string name="staff_invite_for">Para %1$s.</string>
     <string name="staff_invite_expiry">Vale até %1$s e só pode ser usado uma vez. Depois de fechar, o código não aparece de novo.</string>
     <string name="staff_invite_share">Compartilhar</string>
     <string name="staff_invite_close">Fechar</string>

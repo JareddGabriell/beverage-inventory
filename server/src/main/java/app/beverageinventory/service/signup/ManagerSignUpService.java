@@ -89,7 +89,7 @@ public class ManagerSignUpService {
 
         String code = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
         Instant now = clock.instant();
-        repository.replacePending(new PendingSignUp(manager.id(), manager.name(), manager.email(), manager.username(),
+        repository.replacePending(new PendingSignUp(manager.id(), manager.email(), manager.username(),
                 hashes.hash(manager.password()), hashes.hash(code), now, now.plus(CODE_VALIDITY), 0));
         email.send(manager.email(), EmailTemplates.signUpCode(code, CODE_VALIDITY));
         LOG.infof("Sign-up started for user %s: email code sent", manager.id());
@@ -131,7 +131,7 @@ public class ManagerSignUpService {
         }
         installCode.close();
         LOG.infof("Sign-up confirmed: manager %s created", id);
-        return sessions.start(new SignedInUser(id, signUp.name(), "manager"));
+        return sessions.start(new SignedInUser(id, signUp.username(), "manager"));
     }
 
     /** Why no attempt could be counted: decided on the stored state. */

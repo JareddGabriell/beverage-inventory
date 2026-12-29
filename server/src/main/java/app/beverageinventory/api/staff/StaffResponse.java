@@ -4,13 +4,13 @@ import app.beverageinventory.domain.StaffMember;
 import java.util.UUID;
 
 /** A staff member in the manager's list (#52). */
-public record StaffResponse(UUID id, String name, String username, boolean active) {
+public record StaffResponse(UUID id, String username, boolean active) {
 
     static StaffResponse of(StaffMember member) {
-        return new StaffResponse(member.id(), member.name(), member.username(), member.active());
+        return new StaffResponse(member.id(), member.username(), member.active());
     }
 
-    /** Leaves the name and the username out, so a log line cannot carry them (security.md). */
+    /** Leaves the username out, so a log line cannot carry it (security.md). */
     @Override
     public String toString() {
         return "StaffResponse[id=" + id + ", active=" + active + "]";

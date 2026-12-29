@@ -116,11 +116,11 @@ class StaffScreenshotTest {
         const val EXPIRY = "27/12/2026 18:45"
         const val CODE = "ABCD-EFGH-IJKL"
 
-        val member = StaffMember("1", "Maria Aparecida dos Santos Albuquerque", "maria.aparecida.albuquerque", active = true)
+        val member = StaffMember("1", "maria.aparecida.albuquerque", active = true)
         val loaded = StaffUiState(
             members = listOf(
-                StaffMember("2", "Bruno Lima", "bruno.lima", active = true),
-                StaffMember("3", "Carla Dias", "carla.dias", active = false),
+                StaffMember("2", "bruno.lima", active = true),
+                StaffMember("3", "carla.dias", active = false),
                 member,
             ),
         )

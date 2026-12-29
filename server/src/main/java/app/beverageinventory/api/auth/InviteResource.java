@@ -42,6 +42,6 @@ public class InviteResource {
     @Produces(MediaType.APPLICATION_JSON)
     public TokenResponse redeem(@Valid @NotNull RedeemInviteRequest request) {
         return TokenResponse.of(service.redeem(request.code(),
-                new NewStaff(request.id(), request.name(), request.username()), request.password()));
+                new NewStaff(request.id(), request.username()), request.password()));
     }
 }

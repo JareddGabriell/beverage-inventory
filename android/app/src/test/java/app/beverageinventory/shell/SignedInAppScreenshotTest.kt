@@ -102,13 +102,27 @@ class SignedInAppScreenshotTest {
     @Test
     fun staffAccountDark() = capture(isManager = false, darkTheme = true) { openAccount() }
 
+    /** A session of a build from before #122 has no username until its next refresh. */
+    @Test
+    fun tabsWithoutAUsername() = capture(isManager = true, darkTheme = false, username = "")
+
+    @Test
+    fun tabsWithoutAUsernameDark() = capture(isManager = true, darkTheme = true, username = "")
+
+    @Test
+    fun accountWithoutAUsername() = capture(isManager = true, darkTheme = false, username = "") { openAccount() }
+
+    @Test
+    fun accountWithoutAUsernameDark() = capture(isManager = true, darkTheme = true, username = "") { openAccount() }
+
     private fun capture(
         isManager: Boolean,
         darkTheme: Boolean,
         sync: SyncIndicatorUiState = SyncIndicatorUiState.Synced,
+        username: String = SessionFakes.USERNAME,
         open: () -> Unit = {},
     ) {
-        show(isManager, darkTheme, sync)
+        show(isManager, darkTheme, sync, username)
         open()
         compose.onRoot().captureRoboImage()
     }
@@ -129,10 +143,15 @@ class SignedInAppScreenshotTest {
         compose.onRoot().captureRoboImage()
     }
 
-    private fun show(isManager: Boolean, darkTheme: Boolean, sync: SyncIndicatorUiState) = compose.setContent {
+    private fun show(
+        isManager: Boolean,
+        darkTheme: Boolean,
+        sync: SyncIndicatorUiState,
+        username: String,
+    ) = compose.setContent {
         BeverageInventoryTheme(darkTheme = darkTheme) {
             SignedInApp(
-                SessionFakes.NAME,
+                username,
                 isManager,
                 sync,
                 onSignOut = {},

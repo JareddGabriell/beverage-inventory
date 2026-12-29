@@ -15,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -26,21 +25,6 @@ import app.beverageinventory.ui.form.FormTitle
 import app.beverageinventory.ui.theme.AppTextButton
 
 // What the sign-up, the password reset and the staff invite have in common.
-
-@Composable
-internal fun NameField(name: String, onNameChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(
-        value = name,
-        onValueChange = onNameChange,
-        modifier = modifier,
-        label = { Text(stringResource(R.string.account_name)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Words,
-            imeAction = ImeAction.Next,
-        ),
-    )
-}
 
 @Composable
 internal fun UsernameField(username: String, onUsernameChange: (String) -> Unit, modifier: Modifier = Modifier) {

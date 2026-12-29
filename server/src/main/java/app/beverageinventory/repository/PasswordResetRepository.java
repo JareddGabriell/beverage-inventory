@@ -22,7 +22,7 @@ public class PasswordResetRepository {
     private static final String ACTIVE_MANAGER = "lower(u.email) = lower(?) AND u.role = 'manager' AND u.active";
 
     private static final String FIND_ACTIVE_MANAGER =
-            "SELECT u.id, u.name, u.email FROM app_user u WHERE " + ACTIVE_MANAGER;
+            "SELECT u.id, u.email FROM app_user u WHERE " + ACTIVE_MANAGER;
 
     // One pending reset per user: a new start replaces the code and its attempts.
     private static final String REPLACE_PENDING =
@@ -34,7 +34,7 @@ public class PasswordResetRepository {
     // parallel confirmations cannot try more codes than the limit.
     private static final String COUNT_ATTEMPT = "UPDATE password_reset r SET attempts = r.attempts + 1"
             + " FROM app_user u WHERE u.id = r.user_id AND " + ACTIVE_MANAGER
-            + " AND r.attempts < ? AND r.expires_at > ? RETURNING r.user_id, u.name, r.code_hash";
+            + " AND r.attempts < ? AND r.expires_at > ? RETURNING r.user_id, u.username, r.code_hash";
 
     // LANDMINE: the code hash in the condition is what makes a code work once.
     // Of two confirmations with the right code, the second DELETE waits for
@@ -63,8 +63,7 @@ public class PasswordResetRepository {
                 if (!row.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new ManagerContact(row.getObject("id", UUID.class), row.getString("name"),
-                        row.getString("email")));
+                return Optional.of(new ManagerContact(row.getObject("id", UUID.class), row.getString("email")));
             }
         } catch (SQLException e) {
             throw failure("find the manager by email", e);
@@ -105,7 +104,7 @@ public class PasswordResetRepository {
                 if (!row.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new PendingReset(row.getObject("user_id", UUID.class), row.getString("name"),
+                return Optional.of(new PendingReset(row.getObject("user_id", UUID.class), row.getString("username"),
                         row.getString("code_hash")));
             }
         } catch (SQLException e) {

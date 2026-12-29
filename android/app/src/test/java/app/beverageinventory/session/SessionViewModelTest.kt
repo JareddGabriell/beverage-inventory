@@ -38,7 +38,7 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun aLoginOpensTheAppWithTheUsersName() = runTest {
+    fun aLoginOpensTheAppWithTheUsername() = runTest {
         val repository = repository(FakeAuthApi { SessionFakes.tokenResponse(userId = USER_ID) }, backgroundScope)
 
         SessionViewModel(repository).uiState.test {
@@ -100,11 +100,11 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun theSignedInStateLeavesTheNameOutOfItsText() {
-        assertThat(signedIn().toString().contains(SessionFakes.NAME)).isEqualTo(false)
+    fun theSignedInStateLeavesTheUsernameOutOfItsText() {
+        assertThat(signedIn().toString().contains(SessionFakes.USERNAME)).isEqualTo(false)
     }
 
-    private fun signedIn(isManager: Boolean = false) = AppUiState.SignedIn(USER_ID, SessionFakes.NAME, isManager)
+    private fun signedIn(isManager: Boolean = false) = AppUiState.SignedIn(USER_ID, SessionFakes.USERNAME, isManager)
 
     /** A first run of the app that signs in, then ends (its DataStore closes). */
     private suspend fun TestScope.signInAndStop() {

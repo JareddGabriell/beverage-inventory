@@ -93,12 +93,12 @@ class SignedInAppTest {
     }
 
     @Test
-    fun theManagersAccountHasTheNameTheRoleTheThemeAndTheStaff() {
+    fun theManagersAccountHasTheUsernameTheRoleTheThemeAndTheStaff() {
         show(isManager = true)
 
         openAccount()
 
-        compose.onNodeWithText(SessionFakes.NAME).assertIsDisplayed()
+        compose.onNodeWithText(SessionFakes.USERNAME).assertIsDisplayed()
         compose.onNodeWithText("Gerente").assertIsDisplayed()
         compose.onNodeWithText("Tema").assertIsDisplayed()
         compose.onNodeWithText("Gerenciar equipe").assertIsDisplayed()
@@ -110,7 +110,7 @@ class SignedInAppTest {
 
         openAccount()
 
-        compose.onNodeWithText(SessionFakes.NAME).assertIsDisplayed()
+        compose.onNodeWithText(SessionFakes.USERNAME).assertIsDisplayed()
         compose.onNodeWithText("Equipe").assertIsDisplayed()
         compose.onNodeWithText("Tema").assertIsDisplayed()
         compose.onNodeWithText("Gerenciar equipe").assertDoesNotExist()
@@ -212,7 +212,7 @@ class SignedInAppTest {
 
         doubleTapBack()
 
-        compose.onNodeWithText(SessionFakes.NAME).assertIsDisplayed()
+        compose.onNodeWithText(SessionFakes.USERNAME).assertIsDisplayed()
     }
 
     @Test
@@ -249,7 +249,7 @@ class SignedInAppTest {
     private fun show(isManager: Boolean, sync: SyncIndicatorUiState = SyncIndicatorUiState.Synced) = compose.setContent {
         BeverageInventoryTheme {
             SignedInApp(
-                name = SessionFakes.NAME,
+                username = SessionFakes.USERNAME,
                 isManager = isManager,
                 sync = sync,
                 onSignOut = { events += "sign out" },

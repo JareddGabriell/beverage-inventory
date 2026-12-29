@@ -4,11 +4,11 @@ import java.util.UUID;
 
 /**
  * The account a new-staff invite creates (#52): the id the app generated
- * (offline-sync.md), the name and the username. Any of them may be null in a
- * redeem request; a reset invite ignores them, and a new-staff invite refuses
- * the request without them.
+ * (offline-sync.md) and the username. Either may be null in a redeem request;
+ * a reset invite ignores them, and a new-staff invite refuses the request
+ * without them.
  */
-public record NewStaff(UUID id, String name, String username) {
+public record NewStaff(UUID id, String username) {
 
     /** Leaves the personal data out, so a log line cannot carry them (security.md). */
     @Override

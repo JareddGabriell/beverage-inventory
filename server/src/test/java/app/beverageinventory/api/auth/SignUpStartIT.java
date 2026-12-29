@@ -27,7 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * POST /auth/sign-up (#50): the install code, name, email, username and
+ * POST /auth/sign-up (#50): the install code, email, username and
  * password of the manager-to-be; the server sends a 6-digit code to the email,
  * valid for 15 minutes. 5 wrong install codes in a row lock the start for 15
  * minutes (decided on #50, 2026-12-23).
@@ -151,7 +151,7 @@ class SignUpStartIT {
 
     @Test
     void invalidFieldsAreListed() {
-        Applicant invalid = new Applicant(java.util.UUID.randomUUID(), "Gerente Teste", "not-an-email",
+        Applicant invalid = new Applicant(java.util.UUID.randomUUID(), "not-an-email",
                 TestUsers.uniqueUsername("gerente"), "short");
 
         JsonPath problem = assertProblem(SignUpRequests.start(invalid, code), 400, "Bad Request", SignUpRequests.START);

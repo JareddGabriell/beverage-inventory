@@ -50,7 +50,7 @@ class SessionRepositoryTest {
                 refreshToken = response.refreshToken,
                 refreshExpiresAtEpochSecond = SessionFakes.NOW.epochSecond + SessionFakes.THIRTY_DAYS,
                 userId = response.user.id,
-                name = SessionFakes.NAME,
+                username = SessionFakes.USERNAME,
                 role = "staff",
             ),
         )
@@ -227,6 +227,20 @@ class SessionRepositoryTest {
         // Asserted last: a failure while the sign-out still waits would hang the test.
         assertThat(asked).isEqualTo(1)
         assertThat(told).isEqualTo(true)
+    }
+
+    /** A build from before #122 stored no username (SessionSerializerTest reads its file). */
+    @Test
+    fun aRefreshGivesTheSessionOfAnOlderBuildItsUsername() = runTest {
+        val older = SessionFakes.session().copy(username = "")
+        val store = SessionFakes.store(file(), backgroundScope)
+        store.updateData { older }
+        val repository = SessionRepository(api, store, SessionFakes.clock)
+        api.refreshed = { SessionFakes.tokenResponse(userId = older.userId) }
+
+        repository.refresh(older.accessToken)
+
+        assertThat(repository.session.first()?.username).isEqualTo(SessionFakes.USERNAME)
     }
 
     @Test

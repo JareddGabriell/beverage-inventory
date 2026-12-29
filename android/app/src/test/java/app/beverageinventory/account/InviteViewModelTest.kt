@@ -39,11 +39,10 @@ class InviteViewModelTest : AccountTestBase() {
     }
 
     @Test
-    fun theNewStaffStepNeedsANameAUsernameAndAValidPassword() {
-        val full = InviteUiState(code = CODE, invite = Invite.NewStaff, name = "Ana", username = "ana", password = password)
+    fun theNewStaffStepNeedsAUsernameAndAValidPassword() {
+        val full = InviteUiState(code = CODE, invite = Invite.NewStaff, username = "ana", password = password)
 
         assertThat(full.canSubmit).isTrue()
-        assertThat(full.copy(name = " ").canSubmit).isFalse()
         assertThat(full.copy(username = " ").canSubmit).isFalse()
         assertThat(full.copy(password = password.take(7)).canSubmit).isFalse()
         assertThat(full.copy(submitting = true).canSubmit).isFalse()
@@ -128,7 +127,7 @@ class InviteViewModelTest : AccountTestBase() {
             assertThat(awaitItem()).isEqualTo(InviteUiState())
         }
         val sent = api.inviteRedeems.single()
-        assertThat(sent).isEqualTo(RedeemInviteRequest(CODE, password, sent.id, "Ana Souza", "ana"))
+        assertThat(sent).isEqualTo(RedeemInviteRequest(CODE, password, sent.id, "ana"))
         assertThat(UUID.fromString(sent.id).toString()).isEqualTo(sent.id)
         assertThat(sessions.session.first()).isNotNull()
     }
@@ -182,7 +181,6 @@ class InviteViewModelTest : AccountTestBase() {
 
         viewModel.onBackToCode()
         viewModel.onSubmit()
-        viewModel.onNameChange("Ana Souza")
         viewModel.onUsernameChange("ana")
         viewModel.onPasswordChange(password)
         viewModel.onSubmit()
@@ -237,23 +235,21 @@ class InviteViewModelTest : AccountTestBase() {
         assertThat(viewModel.uiState.value).isEqualTo(InviteUiState(code = CODE))
     }
 
-    /** The server takes at most 100 characters in each. */
+    /** The server takes at most 100 characters. */
     @Test
-    fun theNameAndTheUsernameStopAt100Characters() = runTest {
+    fun theUsernameStopsAt100Characters() = runTest {
         val viewModel = newStaffForm(accounts())
 
-        viewModel.onNameChange("a".repeat(101))
         viewModel.onUsernameChange("b".repeat(101))
 
-        assertThat(viewModel.uiState.value.name).hasLength(100)
         assertThat(viewModel.uiState.value.username).hasLength(100)
     }
 
     @Test
     fun theStateLeavesTheCodeThePasswordAndThePersonalDataOutOfItsText() {
-        val text = InviteUiState(CODE, Invite.Reset("ana.souza"), "Ana Souza", "ana.souza", password).toString()
+        val text = InviteUiState(CODE, Invite.Reset("ana.souza"), "ana.souza", password).toString()
 
-        assertThat(listOf(CODE, password, "Ana Souza", "ana.souza").any { it in text }).isFalse()
+        assertThat(listOf(CODE, password, "ana.souza").any { it in text }).isFalse()
     }
 
     private fun TestScope.checkErrorAfter(answer: suspend () -> InviteCheckResponse): AccountError? {
@@ -284,7 +280,6 @@ class InviteViewModelTest : AccountTestBase() {
         return InviteViewModel(accounts).apply {
             onCodeChange(CODE)
             onSubmit()
-            onNameChange("Ana Souza")
             onUsernameChange("ana")
             onPasswordChange(password)
         }

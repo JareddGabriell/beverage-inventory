@@ -14,6 +14,9 @@ import io.restassured.response.Response;
 import io.smallrye.jwt.auth.principal.JWTParser;
 import io.smallrye.jwt.auth.principal.ParseException;
 import jakarta.inject.Inject;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -34,7 +37,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * POST /auth/invite/redeem (#52). A new-staff invite takes the id the app
- * generated, a name, a username and a password, and creates the staff
+ * generated, a username and a password, and creates the staff
  * account; a reset invite takes a new password, keeps the username and
  * revokes every refresh token family of the staff member. Both return a
  * session, as a login does. A code works once and for 72 hours. A wrong
@@ -75,25 +78,39 @@ class InviteRedeemIT {
     }
 
     @Test
-    void aNewStaffInviteCreatesTheStaffAccountAndReturnsItsSession() throws ParseException {
+    void aNewStaffInviteCreatesTheStaffAccountAndReturnsItsSession() throws ParseException, SQLException {
         String code = requests.newStaffInvite();
         UUID id = UUID.randomUUID();
         users.deleteAfterwards(id);
         String username = TestUsers.uniqueUsername("equipe");
         String password = TestUsers.randomPassword();
 
-        Response response = StaffRequests.redeemNew(code, id, "Nova Pessoa", username, password);
+        Response response = StaffRequests.redeemNew(code, id, username, password);
 
         response.then().statusCode(200).contentType(ContentType.JSON);
         JsonPath body = response.jsonPath();
         JsonWebToken token = parser.parse(body.getString("accessToken"));
         assertThat(token.getSubject()).isEqualTo(id.toString());
         assertThat(token.getGroups()).containsExactly("staff");
-        assertThat(body.getString("user.id")).isEqualTo(id.toString());
-        assertThat(body.getString("user.name")).isEqualTo("Nova Pessoa");
-        assertThat(body.getString("user.role")).isEqualTo("staff");
+        assertThat(body.getMap("user")).isEqualTo(
+                Map.of("id", id.toString(), "username", username, "role", "staff"));
+        assertThat(storedNameOf(id)).isNull();
         StaffRequests.refresh(body.getString("refreshToken")).then().statusCode(200);
         StaffRequests.login(username, password).then().statusCode(200);
+    }
+
+    /** An app from before #122 still sends one. */
+    @Test
+    void aNameSentByAnOlderAppIsIgnoredAndNotStored() throws SQLException {
+        String code = requests.newStaffInvite();
+        UUID id = UUID.randomUUID();
+        users.deleteAfterwards(id);
+
+        StaffRequests.post(StaffRequests.REDEEM, Map.of("code", code, "id", id.toString(), "name", "Nova Pessoa",
+                "username", TestUsers.uniqueUsername("equipe"), "password", TestUsers.randomPassword()))
+                .then().statusCode(200);
+
+        assertThat(storedNameOf(id)).isNull();
     }
 
     @Test
@@ -101,12 +118,12 @@ class InviteRedeemIT {
         String code = requests.newStaffInvite();
         UUID first = UUID.randomUUID();
         users.deleteAfterwards(first);
-        StaffRequests.redeemNew(code, first, "Nova Pessoa", TestUsers.uniqueUsername("equipe"),
+        StaffRequests.redeemNew(code, first, TestUsers.uniqueUsername("equipe"),
                 TestUsers.randomPassword()).then().statusCode(200);
         UUID second = UUID.randomUUID();
         users.deleteAfterwards(second);
 
-        assertRefused(StaffRequests.redeemNew(code, second, "Outra Pessoa", TestUsers.uniqueUsername("equipe"),
+        assertRefused(StaffRequests.redeemNew(code, second, TestUsers.uniqueUsername("equipe"),
                 TestUsers.randomPassword()));
         assertRefused(StaffRequests.check(code), StaffRequests.CHECK);
     }
@@ -118,7 +135,7 @@ class InviteRedeemIT {
         String username = TestUsers.uniqueUsername("equipe");
         String password = TestUsers.randomPassword();
 
-        assertRefused(StaffRequests.redeemNew(code, UUID.randomUUID(), "Nova Pessoa", username, password));
+        assertRefused(StaffRequests.redeemNew(code, UUID.randomUUID(), username, password));
 
         StaffRequests.login(username, password).then().statusCode(401);
     }
@@ -129,23 +146,23 @@ class InviteRedeemIT {
         users.create(taken, TestUsers.randomPassword(), "staff", true);
         String code = requests.newStaffInvite();
 
-        assertProblem(StaffRequests.redeemNew(code, UUID.randomUUID(), "Nova Pessoa", taken.toUpperCase(
+        assertProblem(StaffRequests.redeemNew(code, UUID.randomUUID(), taken.toUpperCase(
                 java.util.Locale.ROOT), TestUsers.randomPassword()), 409, "Conflict", StaffRequests.REDEEM);
 
         UUID id = UUID.randomUUID();
         users.deleteAfterwards(id);
-        StaffRequests.redeemNew(code, id, "Nova Pessoa", TestUsers.uniqueUsername("equipe"),
+        StaffRequests.redeemNew(code, id, TestUsers.uniqueUsername("equipe"),
                 TestUsers.randomPassword()).then().statusCode(200);
     }
 
     @Test
-    void aNewStaffInviteNeedsTheIdTheNameAndTheUsername() {
+    void aNewStaffInviteNeedsTheIdAndTheUsername() {
         String code = requests.newStaffInvite();
 
         JsonPath problem = assertProblem(StaffRequests.redeemReset(code, TestUsers.randomPassword()), 400,
                 "Bad Request", StaffRequests.REDEEM);
 
-        assertThat(problem.getList("errors.field")).containsExactly("id", "name", "username");
+        assertThat(problem.getList("errors.field")).containsExactly("id", "username");
         StaffRequests.check(code).then().statusCode(200);
     }
 
@@ -153,7 +170,7 @@ class InviteRedeemIT {
     void aShortPasswordIsAnInvalidField() {
         String code = requests.newStaffInvite();
 
-        JsonPath problem = assertProblem(StaffRequests.redeemNew(code, UUID.randomUUID(), "Nova Pessoa",
+        JsonPath problem = assertProblem(StaffRequests.redeemNew(code, UUID.randomUUID(),
                 TestUsers.uniqueUsername("equipe"), "curta"), 400, "Bad Request", StaffRequests.REDEEM);
 
         assertThat(problem.getList("errors.field")).containsExactly("password");
@@ -167,7 +184,7 @@ class InviteRedeemIT {
         }
 
         assertRefused(StaffRequests.check(code), StaffRequests.CHECK);
-        assertRefused(StaffRequests.redeemNew(code, UUID.randomUUID(), "Nova Pessoa",
+        assertRefused(StaffRequests.redeemNew(code, UUID.randomUUID(),
                 TestUsers.uniqueUsername("equipe"), TestUsers.randomPassword()));
     }
 
@@ -175,7 +192,7 @@ class InviteRedeemIT {
     void wrongCodesInARedeemCountAsInACheck() {
         String code = requests.newStaffInvite();
         for (int i = 0; i < MAX_WRONG_CODES; i++) {
-            assertRefused(StaffRequests.redeemNew(wrongSecretOf(code), UUID.randomUUID(), "Nova Pessoa",
+            assertRefused(StaffRequests.redeemNew(wrongSecretOf(code), UUID.randomUUID(),
                     TestUsers.uniqueUsername("equipe"), TestUsers.randomPassword()));
         }
 
@@ -194,7 +211,7 @@ class InviteRedeemIT {
         UUID id = UUID.randomUUID();
         users.deleteAfterwards(id);
 
-        StaffRequests.redeemNew(code, id, "Nova Pessoa", TestUsers.uniqueUsername("equipe"),
+        StaffRequests.redeemNew(code, id, TestUsers.uniqueUsername("equipe"),
                 TestUsers.randomPassword()).then().statusCode(200);
     }
 
@@ -211,9 +228,8 @@ class InviteRedeemIT {
         Response response = StaffRequests.redeemReset(code, newPassword);
 
         response.then().statusCode(200);
-        assertThat(response.jsonPath().getString("user.id")).isEqualTo(staff.toString());
-        assertThat(response.jsonPath().getString("user.name")).isEqualTo(TestUsers.NAME);
-        assertThat(response.jsonPath().getString("user.role")).isEqualTo("staff");
+        assertThat(response.jsonPath().getMap("user")).isEqualTo(
+                Map.of("id", staff.toString(), "username", username, "role", "staff"));
         StaffRequests.refresh(response.jsonPath().getString("refreshToken")).then().statusCode(200);
         StaffRequests.refresh(firstDevice).then().statusCode(401);
         StaffRequests.refresh(secondDevice).then().statusCode(401);
@@ -223,19 +239,19 @@ class InviteRedeemIT {
     }
 
     @Test
-    void aResetInviteIgnoresANameAndAUsername() throws SQLException {
+    void aResetInviteIgnoresAnIdAndAUsername() throws SQLException {
         String username = TestUsers.uniqueUsername("equipe");
         UUID staff = users.create(username, TestUsers.randomPassword(), "staff", true);
         String code = requests.resetInvite(staff);
         String newPassword = TestUsers.randomPassword();
 
-        StaffRequests.redeemNew(code, UUID.randomUUID(), "Outro Nome", TestUsers.uniqueUsername("outro"),
+        StaffRequests.redeemNew(code, UUID.randomUUID(), TestUsers.uniqueUsername("outro"),
                 newPassword).then().statusCode(200);
 
         Response login = StaffRequests.login(username, newPassword);
         login.then().statusCode(200);
         assertThat(login.jsonPath().getString("user.id")).isEqualTo(staff.toString());
-        assertThat(login.jsonPath().getString("user.name")).isEqualTo(TestUsers.NAME);
+        assertThat(login.jsonPath().getString("user.username")).isEqualTo(username);
     }
 
     @Test
@@ -250,7 +266,7 @@ class InviteRedeemIT {
             redeems.add(() -> {
                 ready.countDown();
                 ready.await();
-                return StaffRequests.redeemNew(code, id, "Nova Pessoa", username, TestUsers.randomPassword())
+                return StaffRequests.redeemNew(code, id, username, TestUsers.randomPassword())
                         .statusCode();
             });
         }
@@ -271,6 +287,19 @@ class InviteRedeemIT {
                 TestUsers.randomPassword())), 400, "Bad Request", StaffRequests.REDEEM);
 
         assertThat(problem.getList("errors.field")).containsExactly("code");
+    }
+
+    private String storedNameOf(UUID id) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement("SELECT name FROM app_user WHERE id = ?")) {
+            select.setObject(1, id);
+            try (ResultSet row = select.executeQuery()) {
+                if (!row.next()) {
+                    throw new AssertionError("no account " + id);
+                }
+                return row.getString("name");
+            }
+        }
     }
 
     private static void assertRefused(Response response) {

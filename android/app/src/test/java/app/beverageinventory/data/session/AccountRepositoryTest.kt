@@ -30,7 +30,7 @@ class AccountRepositoryTest {
 
     private val api = FakeAuthApi()
     private val password = SessionFakes.secret()
-    private val manager = NewManager("id-1", SessionFakes.NAME, "ana@example.com", "ana", password)
+    private val manager = NewManager("id-1", "ana@example.com", "ana", password)
 
     @Test
     fun aSignUpStartSendsTheAccount() = runTest {
@@ -39,20 +39,20 @@ class AccountRepositoryTest {
         assertThat(accounts().startSignUp(manager, "ABCD-EFGH")).isNull()
 
         assertThat(api.signUpStarts).containsExactly(
-            SignUpStartRequest("id-1", "ABCD-EFGH", SessionFakes.NAME, "ana@example.com", "ana", password),
+            SignUpStartRequest("id-1", "ABCD-EFGH", "ana@example.com", "ana", password),
         )
     }
 
     @Test
     fun everyFieldButThePasswordIsSentWithoutSurroundingSpaces() = runTest {
         api.start = { SessionFakes.noContent() }
-        val typed = NewManager("id-1", " Ana ", " ana@example.com ", " ana ", " $password ")
+        val typed = NewManager("id-1", " ana@example.com ", " ana ", " $password ")
 
         accounts().startSignUp(typed, " ABCD ")
         accounts().startPasswordReset(" ana@example.com ")
 
         assertThat(api.signUpStarts).containsExactly(
-            SignUpStartRequest("id-1", "ABCD", "Ana", "ana@example.com", "ana", " $password "),
+            SignUpStartRequest("id-1", "ABCD", "ana@example.com", "ana", " $password "),
         )
         assertThat(api.resetStarts).containsExactly(PasswordResetStartRequest("ana@example.com"))
     }
@@ -205,11 +205,11 @@ class AccountRepositoryTest {
         val sessions = sessions()
 
         val error = AccountRepository(api, sessions)
-            .redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", " Ana ", " ana "))
+            .redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", " ana "))
 
         assertThat(error).isNull()
         assertThat(api.inviteRedeems)
-            .containsExactly(RedeemInviteRequest("ABCDEFGHIJKL", password, "id-1", "Ana", "ana"))
+            .containsExactly(RedeemInviteRequest("ABCDEFGHIJKL", password, "id-1", "ana"))
         assertThat(sessions.session.first()?.accessToken).isEqualTo(response.accessToken)
     }
 
@@ -252,10 +252,10 @@ class AccountRepositoryTest {
     }
 
     @Test
-    fun theInviteTypesLeaveTheUsernameAndTheNameOutOfTheirText() {
-        val texts = listOf(Invite.Reset("ana").toString(), NewStaffAccount("id-1", SessionFakes.NAME, "ana").toString())
+    fun theInviteTypesLeaveTheUsernameOutOfTheirText() {
+        val texts = listOf(Invite.Reset("ana").toString(), NewStaffAccount("id-1", "ana").toString())
 
-        texts.forEach { assertThat("ana" in it || SessionFakes.NAME in it).isFalse() }
+        texts.forEach { assertThat("ana" in it).isFalse() }
     }
 
     private suspend fun TestScope.inviteCheckError(answer: suspend () -> InviteCheckResponse): AccountError? {
@@ -265,7 +265,7 @@ class AccountRepositoryTest {
 
     private suspend fun TestScope.inviteRedeemError(answer: suspend () -> TokenResponse): AccountError? {
         api.confirm = answer
-        return accounts().redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", "Ana", "ana"))
+        return accounts().redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", "ana"))
     }
 
     private suspend fun TestScope.everyStep(): List<AccountError?> {

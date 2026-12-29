@@ -116,7 +116,7 @@ public class SessionService {
 
     private IssuedTokens issued(StoredRefreshToken token, String nextRefreshToken) {
         return new IssuedTokens(accessTokens.issue(token.userId(), token.role()), nextRefreshToken,
-                rotation.lifetime(), new SignedInUser(token.userId(), token.userName(), token.role()));
+                rotation.lifetime(), new SignedInUser(token.userId(), token.username(), token.role()));
     }
 
     private static RefreshRefusedException refused(StoredRefreshToken token) {

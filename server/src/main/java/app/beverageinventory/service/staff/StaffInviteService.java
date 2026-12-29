@@ -25,7 +25,7 @@ import org.jboss.logging.Logger;
  * staff member in or sets a new password for an existing one. Every refused
  * code gets the same exception and costs the same bcrypt work, so a refusal
  * does not tell which part of the code was wrong. Log lines name invites and
- * users by their ids, never a code, a name or a username (security.md).
+ * users by their ids, never a code or a username (security.md).
  */
 @ApplicationScoped
 public class StaffInviteService {
@@ -114,7 +114,7 @@ public class StaffInviteService {
      *
      * @param newStaff the account of a new-staff invite; ignored for a reset invite
      * @throws InviteRefusedException for any refused code, without saying why
-     * @throws InviteFieldsMissingException when a new-staff invite lacks the id, the name or the username
+     * @throws InviteFieldsMissingException when a new-staff invite lacks the id or the username
      * @throws UsernameTakenException when the username of a new staff account is taken
      */
     public IssuedTokens redeem(String code, NewStaff newStaff, String password) {
@@ -127,9 +127,6 @@ public class StaffInviteService {
         if (newStaff.id() == null) {
             missing.add("id");
         }
-        if (isBlank(newStaff.name())) {
-            missing.add("name");
-        }
         if (isBlank(newStaff.username())) {
             missing.add("username");
         }
@@ -139,8 +136,8 @@ public class StaffInviteService {
         }
         boolean redeemed;
         try {
-            redeemed = invites.redeemNewStaff(invite, newStaff.id(), newStaff.name(), newStaff.username(),
-                    hashes.hash(password), clock.instant());
+            redeemed = invites.redeemNewStaff(invite, newStaff.id(), newStaff.username(), hashes.hash(password),
+                    clock.instant());
         } catch (UsernameInUseException e) {
             LOG.infof("Invite %s not redeemed: the username is taken", invite.id());
             throw new UsernameTakenException(e);
@@ -150,7 +147,7 @@ public class StaffInviteService {
             throw new InviteRefusedException();
         }
         LOG.infof("Invite %s redeemed: staff member %s created", invite.id(), newStaff.id());
-        return sessions.start(new SignedInUser(newStaff.id(), newStaff.name(), "staff"));
+        return sessions.start(new SignedInUser(newStaff.id(), newStaff.username(), "staff"));
     }
 
     private IssuedTokens redeemReset(PendingInvite invite, String password) {
@@ -161,7 +158,7 @@ public class StaffInviteService {
         }
         LOG.infof("Invite %s redeemed: password of user %s reset, every refresh token family revoked", invite.id(),
                 invite.staffId());
-        return sessions.start(new SignedInUser(invite.staffId(), invite.staffName(), "staff"));
+        return sessions.start(new SignedInUser(invite.staffId(), invite.staffUsername(), "staff"));
     }
 
     /**

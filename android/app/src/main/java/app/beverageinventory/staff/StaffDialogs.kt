@@ -23,7 +23,7 @@ import app.beverageinventory.ui.theme.AppTextButton
 fun DeactivateDialog(member: StaffMember, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.staff_deactivate_title, member.name)) },
+        title = { Text(stringResource(R.string.staff_deactivate_title, member.username)) },
         text = { Text(stringResource(R.string.staff_deactivate_message)) },
         confirmButton = {
             AppTextButton(onClick = onConfirm) { Text(stringResource(R.string.staff_deactivate_confirm)) }
@@ -50,7 +50,7 @@ fun InviteDialog(invite: InviteToShare, onShare: () -> Unit, onClose: () -> Unit
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                invite.member?.let { Text(stringResource(R.string.staff_invite_for, it.name, it.username)) }
+                invite.member?.let { Text(stringResource(R.string.staff_invite_for, it.username)) }
                 Text(
                     text = invite.code,
                     modifier = Modifier.fillMaxWidth(),

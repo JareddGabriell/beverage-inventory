@@ -39,7 +39,6 @@ fun InviteRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: In
     InviteScreen(
         state = state,
         onCodeChange = viewModel::onCodeChange,
-        onNameChange = viewModel::onNameChange,
         onUsernameChange = viewModel::onUsernameChange,
         onPasswordChange = viewModel::onPasswordChange,
         onSubmit = viewModel::onSubmit,
@@ -58,7 +57,6 @@ fun InviteRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: In
 fun InviteScreen(
     state: InviteUiState,
     onCodeChange: (String) -> Unit,
-    onNameChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -71,7 +69,7 @@ fun InviteScreen(
     FormColumn(modifier) { fieldModifier ->
         when (invite) {
             null -> CodeStep(state, onCodeChange, onSubmit, fieldModifier)
-            Invite.NewStaff -> NewStaffStep(state, onNameChange, onUsernameChange, onPasswordChange, onSubmit, fieldModifier)
+            Invite.NewStaff -> NewStaffStep(state, onUsernameChange, onPasswordChange, onSubmit, fieldModifier)
             is Invite.Reset -> ResetStep(invite.username, state, onPasswordChange, onSubmit, fieldModifier)
         }
         FormError(state.error?.let { accountErrorText(it) }, fieldModifier)
@@ -122,7 +120,6 @@ private fun CodeStep(state: InviteUiState, onCodeChange: (String) -> Unit, onSub
 @Composable
 private fun NewStaffStep(
     state: InviteUiState,
-    onNameChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -130,8 +127,6 @@ private fun NewStaffStep(
 ) {
     FormTitle(stringResource(R.string.invite_new_staff_title))
     Spacer(Modifier.height(32.dp))
-    NameField(state.name, onNameChange, fieldModifier)
-    Spacer(Modifier.height(16.dp))
     UsernameField(state.username, onUsernameChange, fieldModifier)
     Spacer(Modifier.height(16.dp))
     PasswordField(

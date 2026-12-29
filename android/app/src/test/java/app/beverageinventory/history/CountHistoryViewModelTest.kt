@@ -61,7 +61,7 @@ class CountHistoryViewModelTest {
         val bruno = UserEntity(UUID.randomUUID(), "bruno", active = true)
         phone.database.userDao().upsert(bruno)
         val mine = phone.count(author = me)
-        val myItem = HistoryItem(mine, SessionFakes.NAME, "14/03/2026 09:00", 1, hasNotes = false)
+        val myItem = HistoryItem(mine, SessionFakes.USERNAME, "14/03/2026 09:00", 1, hasNotes = false)
 
         viewModel.uiState.test {
             assertThat(awaitLoaded().counts).isEqualTo(listOf(myItem))

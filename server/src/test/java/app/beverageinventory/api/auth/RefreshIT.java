@@ -127,9 +127,8 @@ class RefreshIT {
     void aRefreshReturnsTheUser() {
         JsonPath body = refresh(loginForRefreshToken()).then().statusCode(200).extract().jsonPath();
 
-        assertThat(body.getString("user.id")).isEqualTo(userId.toString());
-        assertThat(body.getString("user.name")).isEqualTo(TestUsers.NAME);
-        assertThat(body.getString("user.role")).isEqualTo("staff");
+        assertThat(body.getMap("user")).isEqualTo(
+                Map.of("id", userId.toString(), "username", username, "role", "staff"));
     }
 
     @Test

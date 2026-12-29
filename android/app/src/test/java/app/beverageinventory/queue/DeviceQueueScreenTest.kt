@@ -37,8 +37,8 @@ class DeviceQueueScreenTest {
         show(
             DeviceQueueUiState(
                 pending = listOf(
-                    QueueItem(1, QueueItemKind.SupplierDeletion, "Bebidas Boreal", "Ana Souza", AT),
-                    QueueItem(2, QueueItemKind.ProductDeletion, "Suco de uva", "Ana Souza", AT),
+                    QueueItem(1, QueueItemKind.SupplierDeletion, "Bebidas Boreal", "ana.souza", AT),
+                    QueueItem(2, QueueItemKind.ProductDeletion, "Suco de uva", "ana.souza", AT),
                 ),
             ),
         )
@@ -127,7 +127,7 @@ class DeviceQueueScreenTest {
     }
 
     private fun rejected(reason: String) =
-        QueueItem(9, QueueItemKind.Product, "Suco de uva", "Ana Souza", AT, rejectionReason = reason)
+        QueueItem(9, QueueItemKind.Product, "Suco de uva", "ana.souza", AT, rejectionReason = reason)
 
     private companion object {
         const val AT = "14/03/2026 09:00"
