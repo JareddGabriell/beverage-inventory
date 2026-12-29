@@ -111,13 +111,14 @@ class CountScreensScreenshotTest {
         const val LONG_NAME = "Refrigerante de guaraná sem açúcar da Chapada, edição de verão"
 
         val typed = listOf(
-            CountItem(idOf("water"), "Água com gás", null, PackageType.UNIT, unitsPerPackage = 1),
+            CountItem(idOf("water"), "Água com gás", null, PackageType.UNIT, unitsPerPackage = 1, supplier = "Bebidas Boreal"),
             CountItem(
                 idOf("soda"),
                 LONG_NAME,
                 "Garrafa retornável de 1 litro. Conferir a validade na entrega.",
                 PackageType.CRATE,
                 unitsPerPackage = 12,
+                supplier = "Distribuidora Aurora de Bebidas e Alimentos da Chapada Ltda.",
                 lastCount = PreviousCount(18, "14/03/2026 12:00"),
                 units = "36",
                 note = "2 garrafas trincadas",
@@ -128,6 +129,7 @@ class CountScreensScreenshotTest {
                 null,
                 PackageType.BOX,
                 unitsPerPackage = 6,
+                supplier = "Distribuidora Aurora",
                 lastCount = PreviousCount(30, "14/03/2026 12:00"),
                 units = "30",
             ),

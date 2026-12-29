@@ -110,6 +110,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - **Count screen** (decided in #65, 2026-12-25; of the whole stock since #119, 2026-12-29):
   - The Contar tab is the count: every product that is not deleted, of every supplier, by name. Both roles count.
   - A search above the list finds the products by name, whatever the case and the accents (`NameSearch` in `:core:domain`). It only hides: what was typed for a hidden product is kept, and the save, its confirmation and the refusal of a number consider every product. A refused number that the search hides clears the search, and the list goes to the first refused product.
+  - Each product shows its supplier below its name, because two suppliers can sell a product of the same name. The search is by the name of the product only.
   - Each product shows its last count, by any phone. The last count is the newest by `counted_at`; of two made in the same millisecond, the one the history lists first.
   - Units are read as in the product editor (`CountRules`): "1,5" is refused at the save and never read as 15. Zero is a count, and an empty field is not.
   - A product without units is left out with its note, and the confirmation says so. A count with nothing typed cannot be saved, because the server refuses a count without items.

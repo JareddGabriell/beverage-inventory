@@ -3,6 +3,7 @@ package app.beverageinventory.count
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.local.CountPayload
 import app.beverageinventory.data.local.CountWithItems
@@ -33,14 +34,17 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +70,15 @@ class CountViewModelTest {
     private val juice = aProduct(supplier.id, name = "Suco de uva")
     private val water = aProduct(another.id, name = "Água com gás")
 
+    private val opened = mutableListOf<CountViewModel>()
+
+    /**
+     * LANDMINE: a ViewModel left open still gets what Room emits, on Room's threads, while [main] resets
+     * Dispatchers.Main. That race fails this test or the next one, now and then.
+     */
+    @After
+    fun closeTheCounts() = runBlocking { opened.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+
     @Before
     fun storeTheCatalog() = runBlocking {
         listOf(supplier, another).forEach { phone.database.supplierDao().upsert(it) }
@@ -82,12 +95,34 @@ class CountViewModelTest {
         val state = count().loaded()
 
         assertThat(state.items).containsExactly(
-            CountItem(water.id, "Água com gás", "Garrafa de 1 litro", PackageType.BUNDLE, unitsPerPackage = 6),
-            CountItem(beer.id, "Cerveja", "Garrafa de 1 litro", PackageType.UNIT, unitsPerPackage = 1),
-            CountItem(juice.id, "Suco de uva", "Garrafa de 1 litro", PackageType.BUNDLE, unitsPerPackage = 6),
+            CountItem(water.id, "Água com gás", "Garrafa de 1 litro", PackageType.BUNDLE, unitsPerPackage = 6, supplier = "Boreal"),
+            CountItem(beer.id, "Cerveja", "Garrafa de 1 litro", PackageType.UNIT, unitsPerPackage = 1, supplier = "Aurora"),
+            CountItem(juice.id, "Suco de uva", "Garrafa de 1 litro", PackageType.BUNDLE, unitsPerPackage = 6, supplier = "Aurora"),
         )
         assertThat(state.shown).isEqualTo(state.items)
         assertThat(state.canSave).isFalse()
+    }
+
+    /** Also when the supplier is renamed during the count, and before a pull brings it to this phone. */
+    @Test
+    fun productsOfTheSameNameAreToldApartByTheirSupplier() = runTest {
+        val sameName = aProduct(another.id, name = "Suco de uva")
+        val early = aProduct(UUID.randomUUID(), name = "Vinho tinto")
+        listOf(sameName, early).forEach { phone.database.productDao().upsert(it) }
+        val count = count()
+        count.loaded()
+        count.onUnitsChange(sameName.id, "7")
+
+        phone.database.supplierDao().upsert(another.copy(name = "Boreal Bebidas"))
+
+        // Room answers from its own threads, so the limit is on the real clock.
+        val state = withContext(Dispatchers.Default) {
+            withTimeoutOrNull(5.seconds) { count.uiState.first { it.item(sameName.id).supplier == "Boreal Bebidas" } }
+        } ?: count.uiState.value
+        assertThat(state.items.associate { it.productId to it.supplier }).isEqualTo(
+            mapOf(water.id to "Boreal Bebidas", juice.id to "Aurora", sameName.id to "Boreal Bebidas", early.id to null),
+        )
+        assertThat(state.item(sameName.id).units).isEqualTo("7")
     }
 
     @Test
@@ -697,7 +732,7 @@ class CountViewModelTest {
         sessions = SessionRepository(FakeAuthApi(), HeldStore(store, sessionRead), SessionFakes.clock),
         clock = SessionFakes.clock,
         saved = saved,
-    )
+    ).also { opened += it }
 
     private class HeldStore(store: DataStore<Session?>, read: Deferred<Unit>) : DataStore<Session?> by store {
         override val data: Flow<Session?> = store.data.onStart { read.await() }

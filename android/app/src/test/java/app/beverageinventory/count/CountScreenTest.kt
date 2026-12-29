@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -30,6 +31,7 @@ import app.beverageinventory.domain.PackageType
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isBetween
 import assertk.assertions.isEqualTo
 import java.util.UUID
 import org.junit.Rule
@@ -60,6 +62,19 @@ class CountScreenTest {
             "Última contagem: 7 un em 14/03/2026 12:00",
         )) {
             compose.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun aProductShowsItsSupplierBelowItsName() {
+        show(juice.copy(supplier = "Distribuidora Aurora"), juice.copy(productId = UUID.randomUUID(), supplier = "Bebidas Boreal"))
+
+        val names = compose.onAllNodesWithText("Suco de uva")
+        names.assertCountEquals(2)
+        listOf("Distribuidora Aurora", "Bebidas Boreal").forEachIndexed { index, supplier ->
+            val name = names[index].getBoundsInRoot()
+            val below = compose.onNodeWithText(supplier).assertIsDisplayed().getBoundsInRoot()
+            assertThat(below.top.value).isBetween(name.bottom.value, name.bottom.value + 8)
         }
     }
 

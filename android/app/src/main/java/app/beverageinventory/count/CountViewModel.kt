@@ -9,6 +9,7 @@ import app.beverageinventory.data.local.LastCount
 import app.beverageinventory.data.local.ProductEntity
 import app.beverageinventory.data.local.StockCountEntity
 import app.beverageinventory.data.local.StockCountItemEntity
+import app.beverageinventory.data.local.SupplierEntity
 import app.beverageinventory.data.session.SessionRepository
 import app.beverageinventory.domain.CountRules
 import app.beverageinventory.domain.NameSearch
@@ -39,6 +40,8 @@ data class CountItem(
     val description: String?,
     val packageType: PackageType,
     val unitsPerPackage: Int,
+    /** The name of its supplier, which tells products of the same name apart. Null while it is not on this phone. */
+    val supplier: String? = null,
     /** Null for a product never counted. */
     val lastCount: PreviousCount? = null,
     val units: String = "",
@@ -108,17 +111,22 @@ class CountViewModel @Inject constructor(
             // Typed again, they would be a second count, and a count is never removed.
             val saving = saved.get<String>(SAVING)?.let(UUID::fromString)
             if (saving != null && counts.isStored(saving)) startAgain(countSaved = true)
-            combine(catalog.observeEveryProduct(), counts.observeLastCounts(), ::Pair)
-                .collect { (products, lastCounts) -> show(products, lastCounts) }
+            combine(catalog.observeEveryProduct(), catalog.observeSuppliers(), counts.observeLastCounts(), ::Triple)
+                .collect { (products, suppliers, lastCounts) -> show(products, suppliers, lastCounts) }
         }
     }
 
     /** Shows the catalog as it is now, and keeps what was typed for the products that are still there. */
-    private fun show(products: List<ProductEntity>, lastCounts: List<LastCount>) = state.update {
+    private fun show(
+        products: List<ProductEntity>,
+        suppliers: List<SupplierEntity>,
+        lastCounts: List<LastCount>,
+    ) = state.update {
         val shown = it.items.associateBy(CountItem::productId)
+        val supplierNames = suppliers.associate { supplier -> supplier.id to supplier.name }
         val last = lastCounts.associateBy(LastCount::productId)
         val items = products.map { product ->
-            val item = product.toItem(last[product.id])
+            val item = product.toItem(supplierNames[product.supplierId], last[product.id])
             shown[product.id]?.let { old -> item.copy(units = old.units, note = old.note, refused = old.refused) }
                 ?: item.copy(units = savedTexts(UNITS)["${product.id}"].orEmpty(), note = savedTexts(NOTES)["${product.id}"])
         }
@@ -135,12 +143,13 @@ class CountViewModel @Inject constructor(
     /** What was typed before Android ended the process, by product id. */
     private fun savedTexts(key: String): Map<String, String> = saved.get<HashMap<String, String>>(key).orEmpty()
 
-    private fun ProductEntity.toItem(last: LastCount?) = CountItem(
+    private fun ProductEntity.toItem(supplier: String?, last: LastCount?) = CountItem(
         productId = id,
         name = name,
         description = description,
         packageType = packageType,
         unitsPerPackage = unitsPerPackage,
+        supplier = supplier,
         lastCount = last?.let { PreviousCount(it.quantity, time.format(it.countedAt)) },
     )
 

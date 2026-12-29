@@ -3,6 +3,7 @@ package app.beverageinventory.count
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -121,7 +123,9 @@ class CountFlowTest {
 
         waitFor("Última contagem: 9 un em 14/03/2026 12:00")
         // A new count starts empty: the one that was saved is not edited, and there is nothing to lose.
-        compose.onNode(hasText("Salvar contagem") and !isEnabled()).performScrollTo().assertExists()
+        // The list went back to its first product, and the button below the last one may not be composed yet.
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
+        compose.onNode(hasText("Salvar contagem") and !isEnabled()).assertExists()
         systemBack()
         tab("Fornecedores").assertIsSelected()
     }

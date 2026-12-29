@@ -286,10 +286,17 @@ private fun addPackageText(type: PackageType): Int? = when (type) {
     PackageType.UNIT -> null
 }
 
-/** What this phone knows of the product: its name and its last count. */
+/** What this phone knows of the product: its name, its supplier and its last count. */
 @Composable
 private fun KnownStock(item: CountItem) {
     Text(text = item.name, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    item.supplier?.let {
+        Text(
+            text = it,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     val lastCount = item.lastCount?.let { stringResource(R.string.count_last, it.units, it.time) }
     listOfNotNull(item.description, lastCount ?: stringResource(R.string.count_never)).forEach {
         Text(
