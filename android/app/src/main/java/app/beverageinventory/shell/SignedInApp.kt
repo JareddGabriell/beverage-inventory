@@ -208,7 +208,9 @@ private fun EntryProviderScope<NavKey>.orderEntries(navigation: TabNavigation) {
     entry<OrdersKey> {
         OrdersRoute(onOpen = { navigation.open(OrderKey(it.toString())) })
     }
-    entry<OrderKey> { key -> OrderRoute(countId = UUID.fromString(key.countId)) }
+    entry<OrderKey> { key ->
+        OrderRoute(countId = UUID.fromString(key.countId), onLeave = { navigation.finish(key) })
+    }
 }
 
 /** The history of the counts and each count of it, the same for both roles. */

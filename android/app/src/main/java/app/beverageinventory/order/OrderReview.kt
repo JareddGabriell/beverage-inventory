@@ -39,14 +39,17 @@ import app.beverageinventory.ui.theme.AppTextButton
 
 /** The review of the order: for each supplier, its message and the buttons that send and copy it. */
 @Composable
-internal fun OrderReview(messages: List<SupplierMessage>, actions: OrderActions) {
+internal fun OrderReview(messages: List<SupplierMessage>, withdrawn: List<String>, actions: OrderActions) {
     if (messages.isEmpty()) {
-        Text(
-            text = stringResource(R.string.order_gone),
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
+        Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+            Text(
+                text = stringResource(R.string.order_gone),
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+            WithdrawnSuppliers(withdrawn)
+        }
         return
     }
     LazyColumn(
@@ -56,6 +59,14 @@ internal fun OrderReview(messages: List<SupplierMessage>, actions: OrderActions)
             // above it (edge-to-edge skill, IME section).
             .fitInside(WindowInsetsRulers.Ime.current),
     ) {
+        if (withdrawn.isNotEmpty()) {
+            item(key = "withdrawn") {
+                Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    WithdrawnSuppliers(withdrawn)
+                }
+                HorizontalDivider()
+            }
+        }
         items(messages, key = { it.supplierId.toString() }) { message ->
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)) {
                 SupplierHeader(message)
@@ -81,6 +92,12 @@ internal fun OrderReview(messages: List<SupplierMessage>, actions: OrderActions)
     }
 }
 
+/** The suppliers that have an order in WhatsApp and nothing in this one any more: they have no message to say it. */
+@Composable
+internal fun WithdrawnSuppliers(names: List<String>) {
+    names.forEach { FormError(stringResource(R.string.order_withdrawn, it)) }
+}
+
 @Composable
 private fun SupplierHeader(message: SupplierMessage) {
     Text(
@@ -98,6 +115,7 @@ private fun SupplierHeader(message: SupplierMessage) {
         Spacer(Modifier.height(8.dp))
         Status(R.drawable.ic_check, stringResource(R.string.order_opened), MaterialTheme.colorScheme.primary)
     }
+    if (message.changed) FormError(stringResource(R.string.order_changed))
 }
 
 @Composable

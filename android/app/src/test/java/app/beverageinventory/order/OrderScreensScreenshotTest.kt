@@ -2,6 +2,7 @@ package app.beverageinventory.order
 
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +54,18 @@ class OrderScreensScreenshotTest {
     @Test
     fun outdatedMessageDark() = capture(darkTheme = true) { OrderScreen(outdated, OrderActions()) }
 
+    @Test
+    fun changedAfterItWasOpened() = capture(darkTheme = false) { OrderScreen(changed, OrderActions()) }
+
+    @Test
+    fun changedAfterItWasOpenedDark() = capture(darkTheme = true) { OrderScreen(changed, OrderActions()) }
+
+    @Test
+    fun discardWarning() = captureDialog(darkTheme = false) { DiscardOrderDialog(onConfirm = {}, onDismiss = {}) }
+
+    @Test
+    fun discardWarningDark() = captureDialog(darkTheme = true) { DiscardOrderDialog(onConfirm = {}, onDismiss = {}) }
+
     /** The narrowest phone in use, with the largest text most people choose. Tall, so the whole step is in the image. */
     @Test
     @Config(qualifiers = "w320dp-h1300dp-320dpi", fontScale = 1.3f)
@@ -65,6 +78,11 @@ class OrderScreensScreenshotTest {
     private fun capture(darkTheme: Boolean, content: @Composable () -> Unit) {
         compose.setContent { BeverageInventoryTheme(darkTheme = darkTheme) { Surface { content() } } }
         compose.onRoot().captureRoboImage()
+    }
+
+    private fun captureDialog(darkTheme: Boolean, dialog: @Composable () -> Unit) {
+        compose.setContent { BeverageInventoryTheme(darkTheme = darkTheme, content = dialog) }
+        compose.onNode(isDialog()).captureRoboImage()
     }
 
     /** Invented data (security.md). */
@@ -116,6 +134,12 @@ class OrderScreensScreenshotTest {
                     "Olá! Segue o pedido de bebidas do restaurante (29/12/2026):\n• Vinho tinto: 5 un\nObrigado!",
                 ),
             ),
+        )
+
+        /** The order changed after one supplier was opened, and another one was left without anything. */
+        val changed = review.copy(
+            messages = listOf(review.messages.first().copy(changed = true), review.messages.last()),
+            withdrawn = listOf("Adega Serra Azul"),
         )
 
         /** Edited, then the order changed, on a phone that could not open WhatsApp. */

@@ -139,10 +139,10 @@ Built from a count since #121 (2026-12-29). Before, the app suggested an order f
   - `WhatsAppLink` keeps only the digits of the number and percent-encodes the UTF-8 text, leaving only the RFC 3986 unreserved characters, so a space is `%20`. It is not `java.net.URLEncoder`, which writes a space as `+`.
 - **Order screens** (decided in #67, 2026-12-28, and #121, 2026-12-29):
   - The Pedidos tab lists every count on this phone, the same list as the history, and a tap starts an order from one.
-  - The order is one screen with two steps, the products and the review, so that it lasts until the last supplier. Back in the review returns to the products with what was typed; back in the products ends the order, without a question.
+  - The order is one screen with two steps, the products and the review, so that it lasts until the last supplier. Back in the review returns to the products with what was typed; back in the products ends the order. With packages typed, it asks "Descartar este pedido?" first, since nothing of the order is stored.
   - The products of the count are by name, each with its supplier, the counted units and how it is sold. The field has the name of the package ("Fardos"). A number that cannot be read is refused at the review, and the list goes to the first one.
   - A product that was deleted, whose supplier was deleted, or that this phone does not have stays in the list, without a field, and says why it cannot be ordered. So does one whose supplier has not reached this phone yet, which says to sync and not that the supplier was deleted. One deleted during the order leaves the messages.
-  - The review has the suppliers by name, each with its message and its buttons. A supplier whose link was opened shows "Já aberto no WhatsApp"; the app cannot know whether the message was sent, and it can be opened again. The mark stays when the order of that supplier changes after that.
+  - The review has the suppliers by name, each with its message and its buttons. A supplier whose link was opened shows "Já aberto no WhatsApp"; the app cannot know whether the message was sent, and it can be opened again. The mark stays when the order or the text changes after that, and a notice says that the supplier has the older version, until the message is opened again. A supplier left without anything to order has no message, so a notice with its name says so.
   - A message follows the order until the manager edits it. After that it never changes by itself: once a line of its order changes, a notice says that the two differ, with a button that builds the message again and drops the edit.
   - A message has the date of the day it is sent or copied, also when the screen was opened the day before. An edited text keeps the date it has.
   - A blank message can be neither sent nor copied.
@@ -247,7 +247,7 @@ The sign-ups ask for a username and no name (#122).
   - The sender of a count is recorded on the server only.
   - The database is left out of Android backups and device transfers, because it holds staff names, supplier phone numbers and notes. A new phone gets the data from the server; counts not sent yet are lost with the old one (decided in #45, 2026-12-24).
   - LANDMINE: only `stock_count_item` has a foreign key, to its count. A pull page can bring a product before its supplier, because an edited supplier moves behind its products in the change sequence, and a foreign key would reject that page.
-- **Terms:** "conjunto" in the pt-BR UI is "package" in code (`unitsPerPackage`, as in `PackageMath`). In the product editor, the type is "Tipo" and its units are "Unidades por conjunto" (#120).
+- **Terms:** "conjunto" in the pt-BR UI is "package" in code (`unitsPerPackage`). In the product editor, the type is "Tipo" and its units are "Unidades por conjunto" (#120).
 
 ## Roadmap
 1. Inventory MVP with manual counts: see the MVP section and the [MVP milestone](https://github.com/JareddGabriell/beverage-inventory/milestone/1).

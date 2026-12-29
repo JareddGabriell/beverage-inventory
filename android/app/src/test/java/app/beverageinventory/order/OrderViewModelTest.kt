@@ -428,6 +428,121 @@ class OrderViewModelTest {
         assertThat(order.uiState.value.messages.single().let { it.text to it.outdated }).isEqualTo("Bom dia!" to false)
     }
 
+    /** The supplier has the older order, and nothing else would say so. */
+    @Test
+    fun aSupplierWhoseOrderChangesAfterItWasOpenedIsMarkedUntilItIsOpenedAgain() = runTest {
+        val order = order()
+        order.reviewed(juice.id to "2", wine.id to "5")
+        order.onOpened(aurora.id)
+        assertThat(order.changes()).containsExactly(false, false)
+
+        order.change(wine.id, "6")
+        assertThat(order.changes()).containsExactly(false, false)
+        order.change(juice.id, "3")
+        assertThat(order.changes()).containsExactly(true, false)
+        order.change(juice.id, "2")
+        assertThat(order.changes()).containsExactly(false, false)
+
+        order.change(juice.id, "3")
+        order.onOpened(aurora.id)
+        assertThat(order.changes()).containsExactly(false, false)
+    }
+
+    /** An amount can be changed in the text too. */
+    @Test
+    fun aMessageEditedAfterItWasOpenedIsAChangeAndANewDayIsNot() = runTest {
+        val clock = MovableClock(SessionFakes.NOW)
+        val order = order(clock = clock)
+        order.reviewed(juice.id to "2")
+        order.onOpened(aurora.id)
+
+        clock.advance(Duration.ofDays(1))
+        order.onResume()
+        assertThat(order.changes()).containsExactly(false)
+
+        order.onMessageChange(aurora.id, "Bom dia! 3 fardos de suco.")
+        assertThat(order.changes()).containsExactly(true)
+        order.onOpened(aurora.id)
+        assertThat(order.changes()).containsExactly(false)
+        order.onRebuildMessage(aurora.id)
+        assertThat(order.changes()).containsExactly(true)
+    }
+
+    /** It has no message any more, so its name says that it still has the older order. */
+    @Test
+    fun aSupplierOpenedAndThenLeftWithoutAnOrderIsNamed() = runTest {
+        val order = order()
+        order.reviewed(juice.id to "2", wine.id to "5")
+        order.onOpened(aurora.id)
+        assertThat(order.uiState.value.withdrawn).isEmpty()
+
+        order.change(juice.id, "0")
+        assertThat(order.uiState.value.messages.map { it.supplier }).containsExactly("Boreal")
+        assertThat(order.uiState.value.withdrawn).containsExactly("Aurora")
+
+        order.change(juice.id, "2")
+        assertThat(order.uiState.value.withdrawn).isEmpty()
+        phone.database.supplierDao().upsert(aurora.copy(deletedAt = SessionFakes.NOW))
+        assertThat(order.stateWhere { it.messages.size == 1 }.withdrawn).containsExactly("Aurora")
+    }
+
+    @Test
+    fun whatWasOpenedIsStillKnownAfterTheEndOfTheProcess() = runTest {
+        val saved = SavedStateHandle()
+        val before = order(saved)
+        before.reviewed(juice.id to "2", wine.id to "5")
+        before.onOpened(aurora.id)
+        before.onOpened(boreal.id)
+        before.change(juice.id, "3")
+
+        val after = order(saved.restored())
+        after.loaded()
+
+        assertThat(after.changes()).containsExactly(true, false)
+    }
+
+    @Test
+    fun leavingWithPackagesTypedAsksFirst() = runTest {
+        val order = order()
+        order.loaded()
+        order.onPackagesChange(juice.id, "2")
+
+        order.onLeave()
+        assertThat(order.uiState.value.leaving).isTrue()
+
+        order.onStay()
+        assertThat(order.uiState.value.leaving).isFalse()
+        assertThat(order.uiState.value.lines.map { it.packages }).containsExactly("", "2", "")
+    }
+
+    /** What cannot be read was typed too. Zero and an empty field order nothing. */
+    @Test
+    fun onlyWhatWouldBeLostIsAskedAbout() = runTest {
+        val order = order()
+        order.loaded()
+        val asked = listOf("", "0", "1,5").map { typed ->
+            order.onPackagesChange(juice.id, typed)
+            order.onLeave()
+            order.uiState.value.leaving.also { order.onStay() }
+        }
+
+        assertThat(asked).containsExactly(false, false, true)
+    }
+
+    /** A pull can delete the only product with packages while the question is open. */
+    @Test
+    fun theQuestionClosesWhenThereIsNothingLeftToLose() = runTest {
+        val order = order()
+        order.loaded()
+        order.onPackagesChange(juice.id, "2")
+        order.onLeave()
+        assertThat(order.uiState.value.leaving).isTrue()
+
+        phone.database.productDao().upsert(juice.copy(deletedAt = SessionFakes.NOW))
+
+        assertThat(order.stateWhere { state -> state.lines.any { it.obstacle != null } }.leaving).isFalse()
+    }
+
     /** Android can end the process while the manager is in WhatsApp, and then restores the screen. */
     @Test
     fun theOrderSurvivesTheEndOfTheProcess() = runTest {
@@ -511,6 +626,9 @@ class OrderViewModelTest {
         onReview()
         assertThat(uiState.value.reviewing).isTrue()
     }
+
+    /** Which messages are not what was opened in WhatsApp. */
+    private fun OrderViewModel.changes(): List<Boolean> = uiState.value.messages.map { it.changed }
 
     /** Back to the products, another number, and the review again. */
     private fun OrderViewModel.change(productId: UUID, packages: String) {

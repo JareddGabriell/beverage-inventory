@@ -3,9 +3,11 @@ package app.beverageinventory.order
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitInside
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -37,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.beverageinventory.R
 import app.beverageinventory.domain.PackageType
 import app.beverageinventory.product.packageText
+import app.beverageinventory.ui.form.DiscardDialog
 import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.theme.AppButton
 import java.util.UUID
@@ -50,12 +53,18 @@ class OrderActions(
     val onRebuildMessage: (UUID) -> Unit = {},
     val onSend: (UUID) -> Unit = {},
     val onCopy: (UUID) -> Unit = {},
+    val onDiscard: () -> Unit = {},
+    val onStay: () -> Unit = {},
 )
 
-/** The order from the count [countId], connected to its ViewModel. */
+/**
+ * The order from the count [countId], connected to its ViewModel. [onLeave]
+ * goes back once the manager discarded what was typed.
+ */
 @Composable
 fun OrderRoute(
     countId: UUID,
+    onLeave: () -> Unit,
     viewModel: OrderViewModel = hiltViewModel<OrderViewModel, OrderViewModel.Factory> { it.create(countId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +87,7 @@ fun OrderRoute(
         onPauseOrDispose {}
     }
     // The back arrow of the bar goes through it too (TabNavigation.close).
+    BackHandler(enabled = state.canReview, onBack = viewModel::onLeave)
     BackHandler(enabled = state.reviewing, onBack = viewModel::onBackToPackages)
     OrderScreen(
         state = state,
@@ -89,6 +99,11 @@ fun OrderRoute(
             onRebuildMessage = viewModel::onRebuildMessage,
             onSend = viewModel::onSend,
             onCopy = viewModel::onCopy,
+            onDiscard = {
+                viewModel.onStay()
+                onLeave()
+            },
+            onStay = viewModel::onStay,
         ),
     )
 }
@@ -99,7 +114,8 @@ fun OrderScreen(state: OrderUiState, actions: OrderActions) {
     if (!state.loaded) return
     // Out of the step, so that back from the review finds the products where they were.
     val products = rememberLazyListState()
-    if (state.reviewing) OrderReview(state.messages, actions) else OrderPackages(state, products, actions)
+    if (state.reviewing) OrderReview(state.messages, state.withdrawn, actions) else OrderPackages(state, products, actions)
+    if (state.leaving) DiscardOrderDialog(onConfirm = actions.onDiscard, onDismiss = actions.onStay)
 }
 
 /** Each product with what was counted and the field of its packages, then the button of the review. */
@@ -210,8 +226,24 @@ private fun ReviewOrder(state: OrderUiState, onReview: () -> Unit) {
         if (state.lines.any { it.refused }) {
             FormError(stringResource(R.string.order_refused), Modifier.padding(bottom = 16.dp))
         }
+        // With something to order, the review says it.
+        if (!state.canReview && state.withdrawn.isNotEmpty()) {
+            WithdrawnSuppliers(state.withdrawn)
+            Spacer(Modifier.height(16.dp))
+        }
         AppButton(onClick = onReview, modifier = Modifier.fillMaxWidth(), enabled = state.canReview) {
             Text(stringResource(R.string.order_review))
         }
     }
+}
+
+/** Asks before going back loses the packages: the order is not stored. */
+@Composable
+internal fun DiscardOrderDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    DiscardDialog(
+        title = stringResource(R.string.order_discard_title),
+        message = stringResource(R.string.order_discard_message),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }

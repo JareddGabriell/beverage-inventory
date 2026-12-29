@@ -88,6 +88,25 @@ class OrderReviewTest {
         compose.onAllNodesWithText("Enviar no WhatsApp")[0].assertIsEnabled()
     }
 
+    @Test
+    fun anOrderChangedAfterItWasOpenedSaysThatTheSupplierHasTheOlderOne() {
+        show(aurora.copy(opened = true), boreal)
+        compose.onNodeWithText("O pedido mudou", substring = true).assertDoesNotExist()
+
+        messages = listOf(aurora.copy(opened = true, changed = true), boreal)
+
+        compose.onNodeWithText("O pedido mudou depois disso. Envie de novo para o fornecedor ter a versão atual.").assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        compose.onNodeWithText("Já aberto no WhatsApp").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSupplierOpenedAndThenLeftWithoutAnOrderIsNamed() {
+        show(boreal, withdrawn = listOf("Aurora"))
+
+        compose.onNodeWithText("Aurora: já aberto no WhatsApp, mas agora sem nada no pedido. Avise o fornecedor.").assertIsDisplayed()
+    }
+
     /** A change of the order can build the message again: the cursor may not stay in the middle of it. */
     @Test
     fun typingGoesOnAtTheEndOfAMessageThatWasBuiltAgain() {
@@ -157,12 +176,21 @@ class OrderReviewTest {
         compose.onNodeWithText("Enviar no WhatsApp").assertDoesNotExist()
     }
 
-    private fun show(vararg shown: SupplierMessage) {
+    /** A pull can take the last supplier out of the review, also one that was already opened. */
+    @Test
+    fun anOrderWithNothingLeftStillNamesWhoHasTheOlderOne() {
+        show(withdrawn = listOf("Aurora"))
+
+        compose.onNodeWithText("Não há mais nada para pedir.").assertIsDisplayed()
+        compose.onNodeWithText("Aurora: já aberto", substring = true).assertIsDisplayed()
+    }
+
+    private fun show(vararg shown: SupplierMessage, withdrawn: List<String> = emptyList()) {
         messages = shown.toList()
         compose.setContent {
             BeverageInventoryTheme {
                 OrderScreen(
-                    OrderUiState(loaded = true, reviewing = true, messages = messages),
+                    OrderUiState(loaded = true, reviewing = true, messages = messages, withdrawn = withdrawn),
                     OrderActions(
                         onMessageChange = { supplier, text ->
                             events += supplier to text

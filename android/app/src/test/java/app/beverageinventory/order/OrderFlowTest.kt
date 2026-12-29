@@ -145,7 +145,7 @@ class OrderFlowTest {
 
     /** Back goes one step at a time, and the order ends with the screen. */
     @Test
-    fun backFromTheReviewReturnsToWhatWasTypedAndThenToTheCounts() {
+    fun backFromTheReviewReturnsToWhatWasTypedAndThenAsksBeforeTheOrderIsLost() {
         reviewAnOrder()
 
         compose.onNodeWithContentDescription("Voltar").performClick()
@@ -153,11 +153,37 @@ class OrderFlowTest {
         compose.onNode(hasSetTextAction() and hasText("Fardos") and hasText("2")).assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Voltar").performClick()
+        waitFor("Descartar este pedido?")
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Fardos") and hasText("2")).assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Descartar este pedido?")
+        compose.onNodeWithText("Descartar").performClick()
         waitFor("Toque na contagem")
         compose.onNode(ordersTab).assertIsSelected()
         compose.onNodeWithText("14/03/2026 12:00").performClick()
         waitFor("Revisar pedido")
         compose.onNode(hasSetTextAction() and hasText("Fardos") and hasText("2")).assertDoesNotExist()
+
+        // Nothing is typed in the new order, so there is nothing to ask about.
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        waitFor("Toque na contagem")
+        compose.onNodeWithText("Descartar este pedido?").assertDoesNotExist()
+    }
+
+    @Test
+    fun anOrderChangedAfterItWentToWhatsAppSaysSo() {
+        reviewAnOrder()
+        send("Aurora")
+        comeBack()
+
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        waitFor("Revisar pedido")
+        compose.onNode(hasSetTextAction() and hasText("Fardos")).performTextReplacement("3")
+        compose.onNodeWithText("Revisar pedido").performClick()
+
+        waitFor("O pedido mudou depois disso.")
     }
 
     /** Android can end the process while WhatsApp is open. */

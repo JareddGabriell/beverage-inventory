@@ -66,6 +66,8 @@ data class SupplierMessage(
     val outdated: Boolean = false,
     /** WhatsApp was already opened with a message to this supplier. */
     val opened: Boolean = false,
+    /** What was opened in WhatsApp is not what the order or the message says now. */
+    val changed: Boolean = false,
     /** The last attempt to open WhatsApp found no app for the link. */
     val cannotOpen: Boolean = false,
 ) {
@@ -73,7 +75,7 @@ data class SupplierMessage(
 
     /** Leaves the texts out, so a log line cannot carry them (security.md). */
     override fun toString(): String =
-        "SupplierMessage(supplierId=$supplierId, outdated=$outdated, opened=$opened, cannotOpen=$cannotOpen)"
+        "SupplierMessage(supplierId=$supplierId, outdated=$outdated, opened=$opened, changed=$changed, cannotOpen=$cannotOpen)"
 }
 
 data class OrderUiState(
@@ -87,6 +89,10 @@ data class OrderUiState(
     val reviewing: Boolean = false,
     /** One message for each supplier with something to order, by name. Empty until the review. */
     val messages: List<SupplierMessage> = emptyList(),
+    /** The names of the suppliers already opened in WhatsApp that have nothing left in the order. */
+    val withdrawn: List<String> = emptyList(),
+    /** The confirmation of leaving an order with packages typed is open. */
+    val leaving: Boolean = false,
 ) {
     /** A number that cannot be read counts too: the review then refuses it, and says so. */
     val canReview: Boolean get() = lines.any { it.obstacle == null && CountOrder.packagesOf(it.packages) != 0 }
@@ -144,8 +150,8 @@ class OrderViewModel @AssistedInject constructor(
     /** The lines of the built message when the manager started to type over it. Not its text: the date changes with the day. */
     private var editedOver: Map<String, ArrayList<String>> by SavedMap(EDITED_OVER)
 
-    /** The suppliers whose message was opened in WhatsApp. */
-    private var opened: Map<String, Boolean> by SavedMap(OPENED)
+    /** The suppliers whose message was opened in WhatsApp, with what it said then ([content]). */
+    private var opened: Map<String, ArrayList<String>> by SavedMap(OPENED)
 
     private var reviewing: Boolean
         get() = saved[REVIEWING] ?: false
@@ -156,6 +162,7 @@ class OrderViewModel @AssistedInject constructor(
     private var refused: Set<UUID> = emptySet()
     private var reveal: UUID? = null
     private var cannotOpen: Set<UUID> = emptySet()
+    private var leaving = false
 
     init {
         viewModelScope.launch {
@@ -169,13 +176,20 @@ class OrderViewModel @AssistedInject constructor(
     /** Shows the count with what the manager did over it. */
     private fun show() {
         val stock = stock ?: return
-        state.value = OrderUiState(
+        val orders = ordersOf(stock)
+        val now = OrderUiState(
             loaded = true,
             lines = stock.lines.map { it.toOrderLine(stock.suppliers) },
             reveal = reveal,
             reviewing = reviewing,
-            messages = if (reviewing) ordersOf(stock).map { it.toMessage() } else emptyList(),
+            messages = if (reviewing) orders.map { it.toMessage() } else emptyList(),
+            withdrawn = stock.suppliers
+                .filter { supplier -> "${supplier.id}" in opened && orders.none { it.supplier.id == supplier.id } }
+                .map { it.name },
         )
+        // A pull can delete the last product with packages while the question is open.
+        leaving = leaving && now.canReview
+        state.value = now.copy(leaving = leaving)
     }
 
     private fun CountedLine.toOrderLine(suppliers: List<Supplier>): OrderLine {
@@ -217,11 +231,27 @@ class OrderViewModel @AssistedInject constructor(
             text = edited[id] ?: message.textOf(this),
             outdated = id in edited && editedOver[id] != message.linesOf(this),
             opened = id in opened,
+            changed = id in opened && opened[id] != content(this),
             cannotOpen = supplier.id in cannotOpen,
         )
     }
 
+    /** What a message says, without its date: a new day is not a change of the order. */
+    private fun content(order: SupplierOrder): ArrayList<String> =
+        ArrayList(message.linesOf(order) + listOfNotNull(edited["${order.supplier.id}"]))
+
     private fun orderOf(supplierId: UUID): SupplierOrder? = stock?.let(::ordersOf)?.find { it.supplier.id == supplierId }
+
+    /** Back in the products: asks first when it would lose what was typed. */
+    fun onLeave() {
+        leaving = true
+        show()
+    }
+
+    fun onStay() {
+        leaving = false
+        show()
+    }
 
     /** Dates the messages again: the screen can stay open past midnight. */
     fun onResume() = show()
@@ -278,7 +308,8 @@ class OrderViewModel @AssistedInject constructor(
 
     /** The phone opened the link. What the manager then did in WhatsApp, the app cannot know. */
     fun onOpened(supplierId: UUID) {
-        opened += "$supplierId" to true
+        val order = orderOf(supplierId) ?: return
+        opened += "$supplierId" to content(order)
         show()
     }
 

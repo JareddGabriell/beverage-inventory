@@ -155,6 +155,32 @@ class OrderScreenTest {
         assertThat(events).containsExactly("scrolled")
     }
 
+    /** Without packages there is no review, which would say it. */
+    @Test
+    fun aSupplierOpenedAndThenLeftWithoutAnOrderIsNamedWhenNothingIsOrdered() {
+        show(water, juice)
+        state = state.copy(withdrawn = listOf("Aurora"))
+        compose.onNodeWithText("Aurora: já aberto", substring = true).assertIsDisplayed()
+
+        state = state.copy(lines = listOf(water.copy(packages = "1"), juice))
+
+        compose.onNodeWithText("Aurora: já aberto", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun leavingAsksWhetherToDiscardTheOrder() {
+        show(water.copy(packages = "1"))
+        compose.onNodeWithText("Descartar este pedido?").assertDoesNotExist()
+
+        state = state.copy(leaving = true)
+
+        compose.onNodeWithText("Descartar este pedido?").assertIsDisplayed()
+        compose.onNodeWithText("Ele não fica guardado no app. O que você digitou será perdido.").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("Descartar").performClick()
+        assertThat(events).containsExactly("stay", "discard")
+    }
+
     /** It would flash on every opening of the screen. */
     @Test
     fun aCountStillBeingReadShowsNothing() {
@@ -184,6 +210,8 @@ class OrderScreenTest {
                         state = state.copy(lines = state.lines.map { if (it.productId == product) it.copy(packages = typed) else it })
                     },
                     onReview = { events += "review" },
+                    onDiscard = { events += "discard" },
+                    onStay = { events += "stay" },
                     onScrolled = {
                         events += "scrolled"
                         state = state.copy(reveal = null)
