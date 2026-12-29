@@ -40,16 +40,12 @@ interface CountDao {
      * never counted left out. Of two counts made at the same time, it is the
      * one the history ([observeSummaries]) lists first.
      */
-    // LANDMINE: no window function (ROW_NUMBER): the SQLite of Android 8 to 10 has none.
-    @Query(
-        "SELECT i.product_id, i.quantity, c.counted_at FROM product p " +
-            "JOIN stock_count_item i ON i.id = (" +
-            "SELECT own.id FROM stock_count_item own JOIN stock_count of_own ON of_own.id = own.stock_count_id " +
-            "WHERE own.product_id = p.id ORDER BY of_own.counted_at DESC, of_own.id LIMIT 1) " +
-            "JOIN stock_count c ON c.id = i.stock_count_id " +
-            "WHERE p.supplier_id = :supplierId AND p.deleted_at IS NULL",
-    )
+    @Query("$LAST_COUNTS AND p.supplier_id = :supplierId")
     fun observeLastCounts(supplierId: UUID): Flow<List<LastCount>>
+
+    /** The same, for the products of every supplier. */
+    @Query(LAST_COUNTS)
+    fun observeEveryLastCount(): Flow<List<LastCount>>
 
     /** Every count as the history lists it, in the order of [observeAll]. */
     @Query("$COUNT_SUMMARY ORDER BY c.counted_at DESC, c.id")
@@ -78,3 +74,13 @@ private const val COUNT_SUMMARY =
         "(SELECT COUNT(*) FROM stock_count_item i WHERE i.stock_count_id = c.id) AS item_count, " +
         "EXISTS(SELECT 1 FROM stock_count_item i WHERE i.stock_count_id = c.id AND i.note IS NOT NULL) AS has_notes " +
         "FROM stock_count c LEFT JOIN supplier s ON s.id = c.supplier_id LEFT JOIN app_user u ON u.id = c.author_id"
+
+/** The latest count of each product that is not deleted. */
+// LANDMINE: no window function (ROW_NUMBER): the SQLite of Android 8 to 10 has none.
+private const val LAST_COUNTS =
+    "SELECT i.product_id, i.quantity, c.counted_at FROM product p " +
+        "JOIN stock_count_item i ON i.id = (" +
+        "SELECT own.id FROM stock_count_item own JOIN stock_count of_own ON of_own.id = own.stock_count_id " +
+        "WHERE own.product_id = p.id ORDER BY of_own.counted_at DESC, of_own.id LIMIT 1) " +
+        "JOIN stock_count c ON c.id = i.stock_count_id " +
+        "WHERE p.deleted_at IS NULL"

@@ -39,13 +39,10 @@ reference files (issue #36).
 | Type scale | M3 type scale; titles in sentence case, never uppercase | The human, issue #36, 2026-12-07 |
 | Spacing | 4dp grid | The human, issue #36, 2026-12-07 |
 | Buttons | 48dp tall with 4dp corners (`extraSmall`), as in `references/linear.md`, on every button (option a of the open question). Applied in `ui/theme/Buttons.kt`, because material3 buttons do not read their shape from the theme's `Shapes`; `ThemeButtonsTest` checks it | The human, issue #53, 2026-12-23 |
+| "Enviar no WhatsApp" button | The brand `primary`, as every main action, with text only: neither the green #25D366 nor the icon of WhatsApp | The human, issue #67, 2026-12-28 |
 
 ### Open
 
-- [ ] Color of the "send order on WhatsApp" button. Options: (a) WhatsApp
-      green #25D366 (a third-party brand color, seen on the restaurant
-      site); (b) the brand `primary`; (c) brand `primary` with the WhatsApp
-      icon only.
 - [ ] Logo and launcher icon: waiting for the SVG from the restaurant.
 - [ ] Tabular figures for counts. Options: (a) turn on Montserrat's
       tabular figures (`fontFeatureSettings = "tnum"`) for count and
@@ -316,6 +313,8 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | Refusal of a whole form, such as saving what another phone deleted: the reason in `error` above the main action, which is disabled | `FormError` | M3 default |
 | Editor opened over the tabs: the form layout from the top, the main action below the fields and, for what exists, the delete below it in `error` | `FormColumn` with `Arrangement.Top`, `AppButton`, `AppTextButton`, then `DeleteDialog` to confirm | M3 default |
 | Count of a supplier: each product with its name in `titleMedium`, what is known of it in `onSurfaceVariant` and the low stock alert in `error`, then the units next to the button that adds a package, and the note behind a text button. The save is after the last product | `OutlinedTextField` and `AppOutlinedButton` in a `FlowRow` (the button goes below the field when both do not fit), `AppTextButton`, `AppButton`, then `AlertDialog` to confirm an incomplete count, or going back with one that is not saved | M3 default |
+| Order of a supplier: each product with what was counted and its target in `onSurfaceVariant`, then its packages between the two buttons that change them, with the units below. The message, the send and the copy are after the last product | `AppOutlinedButton` with `ic_remove` and `ic_add`, `OutlinedTextField`, `AppButton`, then `AppOutlinedButton` at the same width | M3 default |
+| Text the user edited that no longer matches what it was built from: the notice in `error` below the field, with a button that builds it again. The text never changes by itself | `FormError`, `AppTextButton` | M3 default |
 | Tonal highlight in the lighter brand green | `secondaryContainer` (#4BA48C) with `onSecondaryContainer` (#00261A) text; `FilledTonalButton` uses these roles by default | `references/restaurante.md`; decided above |
 
 ## Logo and name

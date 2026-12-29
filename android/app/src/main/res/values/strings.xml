@@ -246,6 +246,37 @@
     <string name="staff_invite_text_new">Convite para entrar no app Estoque Pantanal.\n\nNo app, toque em “Tenho um convite” e digite o código:\n%1$s\n\nO código vale até %2$s e só pode ser usado uma vez.</string>
     <string name="staff_invite_text_reset">Convite para criar uma nova senha no app Estoque Pantanal.\n\nNo app, toque em “Tenho um convite” e digite o código:\n%1$s\n\nO código vale até %2$s e só pode ser usado uma vez.</string>
 
+    <!-- Suggested order (#67) -->
+    <string name="orders_intro">Fornecedores com produtos no estoque mínimo ou abaixo dele, pela última contagem.</string>
+    <string name="orders_empty">Nada para pedir. Um produto entra no pedido quando a última contagem dele fica no estoque mínimo ou abaixo.</string>
+    <plurals name="orders_products">
+        <item quantity="one">%d produto</item>
+        <item quantity="other">%d produtos</item>
+    </plurals>
+    <string name="order_title">Pedido sugerido</string>
+    <string name="order_gone">Não há mais nada para pedir a este fornecedor.</string>
+    <string name="order_no_number">Sem número de WhatsApp. Ao enviar, você escolhe o contato no WhatsApp.</string>
+    <string name="order_stock">Contado: %1$d un · Ideal: %2$d un</string>
+    <plurals name="order_quantity">
+        <item quantity="one">%1$d conjunto de %2$d</item>
+        <item quantity="other">%1$d conjuntos de %2$d</item>
+    </plurals>
+    <string name="order_units">%1$d un</string>
+    <string name="order_left_out">Fora do pedido</string>
+    <string name="order_add_package">Mais um conjunto de %1$s</string>
+    <string name="order_remove_package">Menos um conjunto de %1$s</string>
+    <string name="order_message">Mensagem</string>
+    <string name="order_outdated">Você editou a mensagem, e ela não acompanha as novas quantidades.</string>
+    <string name="order_rebuild">Refazer a mensagem</string>
+    <string name="order_send">Enviar no WhatsApp</string>
+    <string name="order_copy">Copiar mensagem</string>
+    <string name="order_cannot_open">Não foi possível abrir o WhatsApp neste aparelho. Copie a mensagem para enviar de outro jeito.</string>
+    <!-- The approved message (docs/decisions-and-roadmap.md): the date; the product and its total in units. -->
+    <string name="order_message_header">Olá! Segue o pedido de bebidas do restaurante (%1$s):</string>
+    <string name="order_message_item">• %1$s: %2$d un</string>
+    <string name="order_message_closing">Obrigado!</string>
+    <string name="order_copied">Mensagem copiada</string>
+
     <!-- Screens that later issues build -->
     <string name="coming_soon">Em breve.</string>
     <string name="back">Voltar</string>

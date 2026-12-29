@@ -117,6 +117,15 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
   - An adjustment replaces the suggested packages of a product. An item adjusted to zero packages is left out of the text.
   - `OrderMessage` takes the three texts as format strings from `strings.xml` (`%1$s` the date; `%1$s` the product and `%2$d` the units) and formats them with `Locale.ROOT`. The date is the day of the injected clock in its zone.
   - `WhatsAppLink` keeps only the digits of the number and percent-encodes the UTF-8 text, leaving only the RFC 3986 unreserved characters, so a space is `%20`. It is not `java.net.URLEncoder`, which writes a space as `+`.
+- **Order screens** (decided in #67, 2026-12-28):
+  - The Pedidos tab lists the suppliers with something to order, and a tap opens the order of one. The latest count of each product is the one the count screen shows, by any phone, counts not sent yet included. Suppliers and products are by name.
+  - The packages change one at a time. A product at zero stays on the screen as "Fora do pedido" and leaves the message.
+  - The message follows the quantities until the manager edits it. After that it never changes by itself: once a quantity changes, a notice says that the two differ, with a button that builds the message again and drops the edit.
+  - The message has the date of the day it is sent or copied, also when the screen was opened the day before. An edited text keeps the date it has.
+  - A count that arrives during the review changes the suggestion of the products the manager did not adjust. When nothing is left to order, the screen says so.
+  - An order without any package, or with a blank message, can be neither sent nor copied.
+  - The adjustments and the edited text survive the end of the process by Android (saved state), since sending leaves for another app. They end with the screen and never reach the database.
+  - A phone with neither WhatsApp nor a browser says so, and the copy still works.
 
 ### History
 - A read-only list of counts: supplier, author, date, items and notes.

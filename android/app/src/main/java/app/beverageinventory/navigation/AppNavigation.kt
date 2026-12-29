@@ -43,6 +43,10 @@ data class SupplierCountKey(val supplierId: String) : NavKey
 @Serializable
 data object OrdersKey : NavKey
 
+/** The suggested order of the supplier [supplierId], opened from the orders tab. */
+@Serializable
+data class SupplierOrderKey(val supplierId: String) : NavKey
+
 /** The tab of the count history (#66). */
 @Serializable
 data object HistoryKey : NavKey

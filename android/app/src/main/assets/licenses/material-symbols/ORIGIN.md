@@ -33,3 +33,4 @@ color in Compose.
 | `add` | `ic_add.xml` (copied on 2026-12-24, issue #63) |
 | `cloud_alert` | `ic_sync_stuck.xml` (copied on 2026-12-25, issue #62) |
 | `more_vert` | `ic_more_vert.xml` (copied on 2026-12-28, issue #68) |
+| `remove` | `ic_remove.xml` (copied on 2026-12-28, issue #67) |
