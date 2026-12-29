@@ -126,6 +126,7 @@
     <string name="device_queue_unknown_author">Autor desconhecido</string>
     <string name="device_queue_unknown_name">Nome desconhecido</string>
     <string name="queue_kind_count">Contagem</string>
+    <string name="queue_count_name">Estoque</string>
     <string name="queue_kind_supplier">Fornecedor</string>
     <string name="queue_kind_supplier_deletion">Fornecedor excluído</string>
     <string name="queue_kind_product">Produto</string>
@@ -137,6 +138,7 @@
     <string name="rejection_name_required">Falta o nome.</string>
     <string name="rejection_text_too_long">Um dos textos passa do tamanho máximo.</string>
     <string name="rejection_units_per_package_below_one">Cada conjunto precisa ter pelo menos 1 unidade.</string>
+    <string name="rejection_unit_holds_one">Um produto vendido por unidade precisa ter exatamente 1 unidade.</string>
     <string name="rejection_stock_pair_incomplete">O estoque mínimo e o ideal precisam ser preenchidos juntos.</string>
     <string name="rejection_min_stock_negative">O estoque mínimo não pode ser negativo.</string>
     <string name="rejection_min_stock_above_target">O estoque mínimo não pode ser maior que o ideal.</string>
@@ -210,7 +212,6 @@
 
     <!-- Count history (#66) -->
     <string name="history_empty">Nenhuma contagem ainda. Faça a primeira na aba “Contar”.</string>
-    <string name="history_unknown_supplier">Fornecedor desconhecido</string>
     <plurals name="history_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d itens</item>

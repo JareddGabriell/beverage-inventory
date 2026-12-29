@@ -9,6 +9,7 @@ import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.session.SessionRepository
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.ProductProblem
 import app.beverageinventory.supplier.CatalogOnThisPhone
 import app.beverageinventory.testing.MainDispatcherRule
@@ -76,6 +77,7 @@ class ProductEditorViewModelTest {
                 supplierId = supplier.id,
                 name = "Suco de uva",
                 description = "Garrafa de 1 litro",
+                packageType = PackageType.BOX,
                 unitsPerPackage = 6,
                 minStock = 10,
                 targetStock = 24,
@@ -100,6 +102,7 @@ class ProductEditorViewModelTest {
         editor.uiState.first { it.finished }
 
         val saved = products().single()
+        assertThat(saved.packageType).isEqualTo(PackageType.UNIT)
         assertThat(saved.description).isNull()
         assertThat(saved.minStock).isNull()
         assertThat(saved.targetStock).isNull()
@@ -321,6 +324,33 @@ class ProductEditorViewModelTest {
         assertThat(state.name).isEqualTo("Suco de uva")
         assertThat(state.finished).isFalse()
         assertThat(products()).isEmpty()
+    }
+
+    /** The type is picked in the editor from #120 on. Until then an edit must not lose the one another build set. */
+    @Test
+    fun anEditKeepsThePackageTypeWhileItCanHoldTheUnits() = runTest {
+        phone.database.productDao().upsert(stored.copy(packageType = PackageType.CRATE))
+        val editor = editor(stored.id)
+        editor.uiState.first { !it.loading }
+
+        editor.onUnitsPerPackageChange("24")
+        editor.onSave()
+        editor.uiState.first { it.finished }
+
+        assertThat(products().single().packageType).isEqualTo(PackageType.CRATE)
+    }
+
+    @Test
+    fun aSingleUnitThatNowHoldsMoreBecomesABox() = runTest {
+        phone.database.productDao().upsert(stored.copy(packageType = PackageType.UNIT, unitsPerPackage = 1))
+        val editor = editor(stored.id)
+        editor.uiState.first { !it.loading }
+
+        editor.onUnitsPerPackageChange("6")
+        editor.onSave()
+        editor.uiState.first { it.finished }
+
+        assertThat(products().single().packageType to products().single().unitsPerPackage).isEqualTo(PackageType.BOX to 6)
     }
 
     @Test

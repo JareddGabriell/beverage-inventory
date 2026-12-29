@@ -15,7 +15,7 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 
 /** The version of the payloads in OutboxPayloads.kt, which a push and a pull both name. */
-internal const val PAYLOAD_VERSION = "v1"
+internal const val PAYLOAD_VERSION = "v2"
 
 /** The sync endpoints of the server. They need a signed-in user. */
 interface SyncApi {

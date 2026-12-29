@@ -47,17 +47,16 @@ class DeviceQueueScreenshotTest {
     /** Invented data (security.md). */
     private companion object {
         const val AT = "24/12/2026 18:45"
-        const val LONG_SUPPLIER = "Distribuidora de Bebidas e Refrigerantes Irmãos Conceição da Chapada"
-        const val LONG_AUTHOR = "Maria Aparecida dos Santos Albuquerque"
+        const val LONG_AUTHOR = "maria.aparecida.santos.albuquerque"
 
         val full = DeviceQueueUiState(
             pending = listOf(
-                QueueItem(1, QueueItemKind.Count, LONG_SUPPLIER, LONG_AUTHOR, AT),
-                QueueItem(2, QueueItemKind.Count, name = null, author = null, time = AT),
+                QueueItem(1, QueueItemKind.Count, name = null, LONG_AUTHOR, AT),
+                QueueItem(2, QueueItemKind.Supplier, name = null, author = null, time = AT),
             ),
             rejected = listOf(
-                QueueItem(3, QueueItemKind.Product, "Refrigerante de guaraná zero açúcar, lata de 350 ml", "Ana Souza", AT, "MIN_STOCK_ABOVE_TARGET"),
-                QueueItem(4, QueueItemKind.SupplierDeletion, "Empório São João", "Ana Souza", AT, "STAFF_CANNOT_EDIT_CATALOG"),
+                QueueItem(3, QueueItemKind.Product, "Refrigerante de guaraná zero açúcar, lata de 350 ml", "ana", AT, "MIN_STOCK_ABOVE_TARGET"),
+                QueueItem(4, QueueItemKind.SupplierDeletion, "Empório São João", "ana", AT, "STAFF_CANNOT_EDIT_CATALOG"),
             ),
             notReceivingSince = AT,
         )

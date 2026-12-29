@@ -109,7 +109,7 @@ class CountFlowTest {
         waitFor("Escolha o fornecedor que você vai contar.")
         runTest {
             val saved = database.countDao().observeAll().first().single()
-            assertThat(saved.count.supplierId to saved.count.authorId).isEqualTo(supplier.id to UUID.fromString(session.userId))
+            assertThat(saved.count.authorId).isEqualTo(UUID.fromString(session.userId))
             assertThat(saved.items.map { it.productId to it.quantity }).containsExactly(water.id to 9)
             assertThat(database.outboxDao().pending().map { it.entityId }).containsExactly(saved.count.id)
         }

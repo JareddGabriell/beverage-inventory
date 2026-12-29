@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
 import java.time.Instant
@@ -69,9 +70,34 @@ class AppDatabaseSchemaTest {
         }
     }
 
+    /** Version 3 (#118), frozen as version 1 is once it is in main. */
+    @Test
+    fun theExportedVersion3IsFrozen() {
+        helper.createDatabase(databasePath, 3).use { db ->
+            db.query("SELECT identity_hash FROM room_master_table").use { cursor ->
+                assertThat(cursor.moveToFirst()).isTrue()
+                assertThat(cursor.getString(0)).isEqualTo("4798b889b8d6ef4b4d9704839bf01ba4")
+            }
+        }
+    }
+
+    /**
+     * Opened by the app itself, with the foreign keys as Room sets them. The
+     * count keeps its item although version 3 builds stock_count again.
+     */
     @Test
     fun theAppOpensADatabaseCreatedFromTheExportedVersion1() = runTest {
         helper.createDatabase(databasePath, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO stock_count (id, supplier_id, author_id, counted_at) " +
+                    "VALUES (X'0b6f6c1e4a524a8e9a0c6d1f1f7c2a03', X'6f1c2a4e1d0b4b7e9a352f8e7c1d9b01', " +
+                    "X'a1b2c3d4e5f64a7b8c9d0e1f2a3b4c05', 1773489600000)",
+            )
+            db.execSQL(
+                "INSERT INTO stock_count_item (id, stock_count_id, product_id, quantity, note) " +
+                    "VALUES (X'0b6f6c1e4a524a8e9a0c6d1f1f7c2a04', X'0b6f6c1e4a524a8e9a0c6d1f1f7c2a03', " +
+                    "X'0b6f6c1e4a524a8e9a0c6d1f1f7c2a05', 7, NULL)",
+            )
             db.execSQL(
                 "INSERT INTO supplier (id, name, whatsapp, notes, updated_at, deleted_at) " +
                     "VALUES (X'6f1c2a4e1d0b4b7e9a352f8e7c1d9b01', 'Aurora', NULL, NULL, 1773489600000, NULL)",
@@ -91,6 +117,9 @@ class AppDatabaseSchemaTest {
             assertThat(database.supplierDao().observeAll().first()).containsExactly(
                 SupplierEntity(supplierId, "Aurora", null, null, updatedAt = editedAt, deletedAt = null),
             )
+            val stored = database.countDao().observeAll().first().single()
+            assertThat(stored.count.id).isEqualTo(UUID.fromString("0b6f6c1e-4a52-4a8e-9a0c-6d1f1f7c2a03"))
+            assertThat(stored.items.map { it.quantity }).containsExactly(7)
             assertThat(database.outboxDao().pending()).containsExactly(
                 OutboxEntryEntity(
                     id = 1,
@@ -127,6 +156,65 @@ class AppDatabaseSchemaTest {
                 .isEqualTo("NO_ITEMS")
             assertThat(db.firstString("SELECT cursor FROM sync_cursor")).isEqualTo("c1")
             assertThat(db.firstString("SELECT COUNT(*) FROM sync_pull_stuck")).isEqualTo("0")
+        }
+    }
+
+    /**
+     * Version 3 (#118): products get a package type from their units, as in
+     * the server's V7, counts lose their supplier and users have a username.
+     * The queue stays as it was written, and the cursor goes: only a pull from
+     * the start brings the usernames, which did not change on the server.
+     */
+    @Test
+    fun version2MigratesToVersion3KeepingTheCountsTheCatalogAndTheQueue() {
+        helper.createDatabase(databasePath, 2).use { db ->
+            db.execSQL(
+                "INSERT INTO product (id, supplier_id, name, description, units_per_package, min_stock, target_stock, " +
+                    "updated_at, deleted_at) VALUES " +
+                    "(X'a1', X'51', 'Refrigerante', 'Lata', 12, 10, 24, 1773489600000, NULL), " +
+                    "(X'a2', X'51', 'Vinho', NULL, 1, NULL, NULL, 1773489600000, 1773489600001)",
+            )
+            db.execSQL("INSERT INTO stock_count (id, supplier_id, author_id, counted_at) VALUES (X'c1', X'51', X'b1', 1773489600000)")
+            db.execSQL(
+                "INSERT INTO stock_count_item (id, stock_count_id, product_id, quantity, note) " +
+                    "VALUES (X'e1', X'c1', X'a1', 7, '2 trincadas')",
+            )
+            db.execSQL("INSERT INTO app_user (id, name, active) VALUES (X'b1', 'Ana Teste', 0)")
+            db.execSQL(
+                "INSERT INTO outbox " +
+                    "(entity_type, entity_id, payload, author_id, created_at, status, rejection_reason) " +
+                    "VALUES ('COUNT', X'c1', '{\"supplierId\":\"x\"}', X'b1', 1773489600000, 'PENDING', NULL)",
+            )
+            db.execSQL("INSERT INTO sync_cursor (cursor, id) VALUES ('c1', 1)")
+        }
+
+        helper.runMigrationsAndValidate(databasePath, 3, true, *DatabaseModule.migrations).use { db ->
+            assertThat(
+                db.rows(
+                    "SELECT hex(id), hex(supplier_id), name, description, package_type, units_per_package, min_stock, " +
+                        "target_stock, updated_at, deleted_at FROM product ORDER BY id",
+                ),
+            ).containsExactly(
+                "A1|51|Refrigerante|Lata|BOX|12|10|24|1773489600000|null",
+                "A2|51|Vinho|null|UNIT|1|null|null|1773489600000|1773489600001",
+            )
+            assertThat(db.rows("SELECT hex(id), hex(author_id), counted_at FROM stock_count"))
+                .containsExactly("C1|B1|1773489600000")
+            assertThat(db.rows("SELECT hex(id), hex(stock_count_id), hex(product_id), quantity, note FROM stock_count_item"))
+                .containsExactly("E1|C1|A1|7|2 trincadas")
+            // The name stands in until the pull from the start replaces it.
+            assertThat(db.rows("SELECT hex(id), username, active FROM app_user")).containsExactly("B1|Ana Teste|0")
+            assertThat(db.rows("SELECT id, status, payload FROM outbox")).containsExactly("1|PENDING|{\"supplierId\":\"x\"}")
+            assertThat(db.rows("SELECT cursor FROM sync_cursor")).isEmpty()
+        }
+    }
+
+    /** Each row as its values joined by a bar. */
+    private fun SupportSQLiteDatabase.rows(sql: String): List<String> = query(sql).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                add((0 until cursor.columnCount).joinToString("|") { cursor.getString(it) ?: "null" })
+            }
         }
     }
 

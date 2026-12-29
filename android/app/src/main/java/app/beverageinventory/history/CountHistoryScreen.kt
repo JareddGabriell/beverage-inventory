@@ -59,22 +59,15 @@ private fun HistoryListItem(count: HistoryItem, onClick: () -> Unit) {
         onClick = onClick,
         supportingContent = {
             Column {
-                Text(authorAndTime(count.author, count.time))
+                Text(authorName(count.author))
                 Text(if (count.hasNotes) stringResource(R.string.history_items_with_notes, items) else items)
             }
         },
     ) {
-        Text(supplierName(count.supplier))
+        Text(count.time)
     }
 }
 
-/** Who counted and when, the same in the list and in the detail. */
+/** Who counted, the same in the list and in the detail. */
 @Composable
-internal fun authorAndTime(author: String?, time: String): String = stringResource(
-    R.string.device_queue_author_time,
-    author ?: stringResource(R.string.device_queue_unknown_author),
-    time,
-)
-
-@Composable
-internal fun supplierName(name: String?): String = name ?: stringResource(R.string.history_unknown_supplier)
+internal fun authorName(author: String?): String = author ?: stringResource(R.string.device_queue_unknown_author)

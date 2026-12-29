@@ -61,12 +61,12 @@ class DeviceQueueViewModelTest {
     @Test
     fun eachPendingChangeSaysWhatItIsWhoMadeItAndWhen() = runTest {
         phone.signIn(me, role = "manager")
-        phone.database.userDao().upsert(UserEntity(bruno, "Bruno Lima", active = true))
+        phone.database.userDao().upsert(UserEntity(bruno, "bruno", active = true))
         val aurora = aSupplier(name = "Distribuidora Aurora")
         val boreal = aSupplier(name = "Bebidas Boreal")
         phone.catalog.saveSupplier(aurora, me)
         phone.catalog.saveProduct(aProduct(aurora.id, name = "Suco de uva"), bruno)
-        phone.count(author = bruno, supplierId = aurora.id)
+        phone.count(author = bruno)
         phone.catalog.saveSupplier(boreal, me)
         phone.catalog.deleteSupplier(boreal.id, SessionFakes.NOW, me)
 
@@ -74,8 +74,8 @@ class DeviceQueueViewModelTest {
             assertThat(awaitLoaded().pending).isEqualTo(
                 listOf(
                     QueueItem(1, QueueItemKind.Supplier, "Distribuidora Aurora", SessionFakes.NAME, madeAt),
-                    QueueItem(2, QueueItemKind.Product, "Suco de uva", "Bruno Lima", madeAt),
-                    QueueItem(3, QueueItemKind.Count, "Distribuidora Aurora", "Bruno Lima", madeAt),
+                    QueueItem(2, QueueItemKind.Product, "Suco de uva", "bruno", madeAt),
+                    QueueItem(3, QueueItemKind.Count, name = null, "bruno", madeAt),
                     QueueItem(4, QueueItemKind.Supplier, "Bebidas Boreal", SessionFakes.NAME, madeAt),
                     QueueItem(5, QueueItemKind.SupplierDeletion, "Bebidas Boreal", SessionFakes.NAME, madeAt),
                 ),
@@ -83,11 +83,11 @@ class DeviceQueueViewModelTest {
         }
     }
 
-    /** A count of a supplier and an author that this phone has not pulled yet. */
+    /** A count of an author that this phone has not pulled yet. */
     @Test
-    fun whatThisPhoneDoesNotKnowHasNoName() = runTest {
+    fun anAuthorThisPhoneDoesNotKnowHasNoName() = runTest {
         phone.signIn(me)
-        phone.count(author = UUID.randomUUID(), supplierId = UUID.randomUUID())
+        phone.count(author = UUID.randomUUID())
 
         viewModel.uiState.test {
             assertThat(awaitLoaded().pending).isEqualTo(
@@ -115,6 +115,30 @@ class DeviceQueueViewModelTest {
             assertThat(awaitLoaded().pending).isEqualTo(
                 listOf(
                     QueueItem(1, QueueItemKind.Supplier, name = null, author = SessionFakes.NAME, time = madeAt),
+                    QueueItem(2, QueueItemKind.Count, name = null, author = SessionFakes.NAME, time = madeAt),
+                ),
+            )
+        }
+    }
+
+    /** Queued before the package types and the counts of the whole stock (#118). */
+    @Test
+    fun theEntriesOfAnOlderBuildStillSayWhatTheyAre() = runTest {
+        phone.signIn(me)
+        val older = listOf(
+            OutboxEntityType.PRODUCT to """{"id":"$bruno","supplierId":"$bruno","name":"Suco de uva","description":null,""" +
+                """"unitsPerPackage":6,"minStock":null,"targetStock":null,"updatedAt":"2026-03-14T12:00:00Z","deletedAt":null}""",
+            OutboxEntityType.COUNT to """{"id":"$bruno","supplierId":"$bruno","authorId":"$me",""" +
+                """"countedAt":"2026-03-14T12:00:00Z","items":[]}""",
+        )
+        for ((type, payload) in older) {
+            phone.database.outboxDao().insert(OutboxEntryEntity(entityType = type, entityId = bruno, payload = payload, authorId = me, createdAt = SessionFakes.NOW))
+        }
+
+        viewModel.uiState.test {
+            assertThat(awaitLoaded().pending).isEqualTo(
+                listOf(
+                    QueueItem(1, QueueItemKind.Product, "Suco de uva", SessionFakes.NAME, madeAt),
                     QueueItem(2, QueueItemKind.Count, name = null, author = SessionFakes.NAME, time = madeAt),
                 ),
             )

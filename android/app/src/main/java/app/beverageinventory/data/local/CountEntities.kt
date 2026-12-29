@@ -10,11 +10,10 @@ import androidx.room.Relation
 import java.time.Instant
 import java.util.UUID
 
-/** A stock count of one supplier. Append-only: a correction is a new count (offline-sync.md). */
+/** A count of the whole stock (#118). Append-only: a correction is a new count (offline-sync.md). */
 @Entity(tableName = "stock_count")
 data class StockCountEntity(
     @PrimaryKey val id: UUID,
-    @ColumnInfo(name = "supplier_id") val supplierId: UUID,
     /** Who counted, which on a shared phone may not be who sends the count. */
     @ColumnInfo(name = "author_id") val authorId: UUID,
     @ColumnInfo(name = "counted_at") val countedAt: Instant,
@@ -54,8 +53,6 @@ data class LastCount(
 /** A count as the history lists it (#66). */
 data class CountSummary(
     val id: UUID,
-    /** Null when this phone does not have the supplier (see the LANDMINE in CountDao). A deleted one keeps its name. */
-    @ColumnInfo(name = "supplier_name") val supplierName: String?,
     @ColumnInfo(name = "author_id") val authorId: UUID,
     /** Null when the author is not in the user directory of this phone. */
     @ColumnInfo(name = "author_name") val authorName: String?,

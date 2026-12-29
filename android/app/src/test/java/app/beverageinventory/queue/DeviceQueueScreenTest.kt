@@ -24,12 +24,12 @@ class DeviceQueueScreenTest {
 
     @Test
     fun aPendingChangeSaysWhatItIsWhoMadeItAndWhen() {
-        show(DeviceQueueUiState(pending = listOf(QueueItem(1, QueueItemKind.Count, "Distribuidora Aurora", "Bruno Lima", AT))))
+        show(DeviceQueueUiState(pending = listOf(QueueItem(1, QueueItemKind.Count, name = null, "bruno", AT))))
 
         compose.onNodeWithText("Aguardando envio").assertIsDisplayed()
         compose.onNodeWithText("Contagem").assertIsDisplayed()
-        compose.onNodeWithText("Distribuidora Aurora").assertIsDisplayed()
-        compose.onNodeWithText("Bruno Lima · 14/03/2026 09:00").assertIsDisplayed()
+        compose.onNodeWithText("Estoque").assertIsDisplayed()
+        compose.onNodeWithText("bruno · 14/03/2026 09:00").assertIsDisplayed()
     }
 
     @Test
@@ -49,7 +49,7 @@ class DeviceQueueScreenTest {
 
     @Test
     fun whatThisPhoneDoesNotKnowIsSaidSo() {
-        show(DeviceQueueUiState(pending = listOf(QueueItem(1, QueueItemKind.Count, name = null, author = null, AT))))
+        show(DeviceQueueUiState(pending = listOf(QueueItem(1, QueueItemKind.Supplier, name = null, author = null, AT))))
 
         compose.onNodeWithText("Nome desconhecido").assertIsDisplayed()
         compose.onNodeWithText("Autor desconhecido · 14/03/2026 09:00").assertIsDisplayed()
@@ -71,12 +71,15 @@ class DeviceQueueScreenTest {
         compose.onNodeWithText("O servidor recusou esta alteração.").assertIsDisplayed()
     }
 
-    /** The reasons POST /sync/push gives with forbidden and invalid (PushReason on the server). */
+    /**
+     * The reasons POST /sync/push gives with forbidden and invalid (PushReason
+     * on the server), and those of before #118, which a queue can still hold.
+     */
     @Test
     fun everyReasonOfTheServerHasItsOwnText() {
         val reasons = listOf(
             "STAFF_CANNOT_EDIT_CATALOG", "MALFORMED_ITEM", "UPDATED_AT_IN_FUTURE", "DELETED_AT_IN_FUTURE",
-            "COUNTED_AT_IN_FUTURE", "NAME_REQUIRED", "TEXT_TOO_LONG", "UNITS_PER_PACKAGE_BELOW_ONE",
+            "COUNTED_AT_IN_FUTURE", "NAME_REQUIRED", "TEXT_TOO_LONG", "UNITS_PER_PACKAGE_BELOW_ONE", "UNIT_HOLDS_ONE",
             "STOCK_PAIR_INCOMPLETE", "MIN_STOCK_NEGATIVE", "MIN_STOCK_ABOVE_TARGET", "UNKNOWN_SUPPLIER",
             "SUPPLIER_DELETED", "NO_ITEMS", "QUANTITY_NEGATIVE", "PRODUCT_REPEATED", "UNKNOWN_AUTHOR",
             "UNKNOWN_PRODUCT", "PRODUCT_OF_ANOTHER_SUPPLIER", "ITEM_ID_IN_USE",
@@ -109,7 +112,7 @@ class DeviceQueueScreenTest {
     fun nothingOnTheScreenCanBeTapped() {
         show(
             DeviceQueueUiState(
-                pending = listOf(QueueItem(1, QueueItemKind.Count, "Distribuidora Aurora", "Bruno Lima", AT)),
+                pending = listOf(QueueItem(1, QueueItemKind.Count, name = null, "bruno", AT)),
                 rejected = listOf(rejected("NO_ITEMS")),
                 notReceivingSince = AT,
             ),

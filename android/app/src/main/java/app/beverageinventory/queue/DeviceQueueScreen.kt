@@ -109,8 +109,15 @@ private fun QueueListItem(item: QueueItem) {
             }
         },
     ) {
-        // A count whose supplier this phone does not have, or a change it cannot read.
-        Text(item.name ?: stringResource(R.string.device_queue_unknown_name))
+        Text(
+            when {
+                item.name != null -> item.name
+                // A count is of the whole stock, so it has no name of its own.
+                item.kind == QueueItemKind.Count -> stringResource(R.string.queue_count_name)
+                // A change this build cannot read.
+                else -> stringResource(R.string.device_queue_unknown_name)
+            },
+        )
     }
 }
 
@@ -162,6 +169,7 @@ internal fun rejectionText(reason: String): Int = when (reason) {
     "NAME_REQUIRED" -> R.string.rejection_name_required
     "TEXT_TOO_LONG" -> R.string.rejection_text_too_long
     "UNITS_PER_PACKAGE_BELOW_ONE" -> R.string.rejection_units_per_package_below_one
+    "UNIT_HOLDS_ONE" -> R.string.rejection_unit_holds_one
     "STOCK_PAIR_INCOMPLETE" -> R.string.rejection_stock_pair_incomplete
     "MIN_STOCK_NEGATIVE" -> R.string.rejection_min_stock_negative
     "MIN_STOCK_ABOVE_TARGET" -> R.string.rejection_min_stock_above_target

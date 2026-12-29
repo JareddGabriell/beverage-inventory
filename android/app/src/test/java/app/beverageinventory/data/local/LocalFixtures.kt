@@ -3,6 +3,7 @@ package app.beverageinventory.data.local
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.beverageinventory.domain.PackageType
 import java.time.Instant
 import java.util.UUID
 
@@ -39,6 +40,7 @@ fun aProduct(
     supplierId = supplierId,
     name = name,
     description = "Garrafa de 1 litro",
+    packageType = PackageType.BUNDLE,
     unitsPerPackage = 6,
     minStock = 10,
     targetStock = 24,
@@ -50,7 +52,7 @@ fun aCount(
     countedAt: Instant = EDITED_AT,
     id: UUID = UUID.randomUUID(),
     authorId: UUID = UUID.randomUUID(),
-) = StockCountEntity(id = id, supplierId = UUID.randomUUID(), authorId = authorId, countedAt = countedAt)
+) = StockCountEntity(id = id, authorId = authorId, countedAt = countedAt)
 
 fun anItem(
     countId: UUID,

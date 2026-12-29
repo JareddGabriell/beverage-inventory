@@ -3,7 +3,6 @@ package app.beverageinventory.history
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.local.UserEntity
 import app.beverageinventory.data.local.aCount
-import app.beverageinventory.data.local.aSupplier
 import app.beverageinventory.data.local.anItem
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.sync.CountHistoryRepository
@@ -59,23 +58,21 @@ class CountHistoryViewModelTest {
     @Test
     fun theCountsOfEveryPhoneShowNewestFirst() = runTest {
         phone.signIn(me)
-        val bruno = UserEntity(UUID.randomUUID(), "Bruno Lima", active = true)
-        val aurora = aSupplier(name = "Distribuidora Aurora")
+        val bruno = UserEntity(UUID.randomUUID(), "bruno", active = true)
         phone.database.userDao().upsert(bruno)
-        phone.database.supplierDao().upsert(aurora)
-        val mine = phone.count(author = me, supplierId = aurora.id)
-        val myItem = HistoryItem(mine, "Distribuidora Aurora", SessionFakes.NAME, "14/03/2026 09:00", 1, hasNotes = false)
+        val mine = phone.count(author = me)
+        val myItem = HistoryItem(mine, SessionFakes.NAME, "14/03/2026 09:00", 1, hasNotes = false)
 
         viewModel.uiState.test {
             assertThat(awaitLoaded().counts).isEqualTo(listOf(myItem))
 
-            val pulled = aCount(countedAt = SessionFakes.NOW.plusSeconds(3600), authorId = bruno.id).copy(supplierId = aurora.id)
+            val pulled = aCount(countedAt = SessionFakes.NOW.plusSeconds(3600), authorId = bruno.id)
             val lines = listOf(anItem(pulled.id, note = "2 trincadas"), anItem(pulled.id))
             phone.database.countDao().insertIfAbsent(pulled, lines)
 
             assertThat(awaitItem().counts).isEqualTo(
                 listOf(
-                    HistoryItem(pulled.id, "Distribuidora Aurora", "Bruno Lima", "14/03/2026 10:00", 2, hasNotes = true),
+                    HistoryItem(pulled.id, "bruno", "14/03/2026 10:00", 2, hasNotes = true),
                     myItem,
                 ),
             )
@@ -89,7 +86,7 @@ class CountHistoryViewModelTest {
 
         viewModel.uiState.test {
             assertThat(awaitLoaded().counts).isEqualTo(
-                listOf(HistoryItem(count, supplier = null, author = null, "14/03/2026 09:00", 1, hasNotes = false)),
+                listOf(HistoryItem(count, author = null, "14/03/2026 09:00", 1, hasNotes = false)),
             )
         }
     }

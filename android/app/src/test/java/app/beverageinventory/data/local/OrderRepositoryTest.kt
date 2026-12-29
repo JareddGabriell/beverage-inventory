@@ -2,6 +2,7 @@ package app.beverageinventory.data.local
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.domain.OrderItem
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.Product
 import app.beverageinventory.domain.StockLevels
 import app.beverageinventory.domain.Supplier
@@ -43,7 +44,7 @@ class OrderRepositoryTest {
         count(juice to 7)
 
         // 24 - 7 = 17 units: two packages hold 12, so three.
-        val product = Product(juice.id, aurora.id, "Suco de uva", unitsPerPackage = 6, StockLevels(minimum = 10, target = 24))
+        val product = Product(juice.id, aurora.id, "Suco de uva", PackageType.BUNDLE, unitsPerPackage = 6, StockLevels(minimum = 10, target = 24))
         assertThat(orders.observeOrders().first()).containsExactly(
             SupplierOrder(
                 Supplier(aurora.id, "Aurora", whatsapp = "5500900000000"),

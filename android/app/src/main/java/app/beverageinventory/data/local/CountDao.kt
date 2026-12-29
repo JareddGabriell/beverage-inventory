@@ -26,8 +26,7 @@ interface CountDao {
     /**
      * Every count with its items, newest first.
      *
-     * LANDMINE: a count may name a supplier or product that is not stored: a
-     * product pulled before its supplier (AppDatabase), or a supplier created
+     * LANDMINE: a count may name a product that is not stored: one created
      * here, rejected and removed after a pull from the start (#60). The count
      * stays, because counts are append-only.
      */
@@ -66,14 +65,14 @@ interface CountDao {
 }
 
 /**
- * A count with its names, null for a supplier or author that is not stored
- * (see the LANDMINE in [CountDao.observeAll]).
+ * A count with the username of its author, null while the directory of this
+ * phone does not have them.
  */
 private const val COUNT_SUMMARY =
-    "SELECT c.id, s.name AS supplier_name, c.author_id, u.name AS author_name, c.counted_at, " +
+    "SELECT c.id, c.author_id, u.username AS author_name, c.counted_at, " +
         "(SELECT COUNT(*) FROM stock_count_item i WHERE i.stock_count_id = c.id) AS item_count, " +
         "EXISTS(SELECT 1 FROM stock_count_item i WHERE i.stock_count_id = c.id AND i.note IS NOT NULL) AS has_notes " +
-        "FROM stock_count c LEFT JOIN supplier s ON s.id = c.supplier_id LEFT JOIN app_user u ON u.id = c.author_id"
+        "FROM stock_count c LEFT JOIN app_user u ON u.id = c.author_id"
 
 /** The latest count of each product that is not deleted. */
 // LANDMINE: no window function (ROW_NUMBER): the SQLite of Android 8 to 10 has none.

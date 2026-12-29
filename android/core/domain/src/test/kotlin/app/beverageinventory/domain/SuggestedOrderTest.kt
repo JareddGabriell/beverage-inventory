@@ -21,6 +21,7 @@ class SuggestedOrderTest {
         id = UUID.randomUUID(),
         supplierId = supplierId,
         name = name,
+        packageType = PackageType.BOX,
         unitsPerPackage = unitsPerPackage,
         stockLevels = StockLevels(minimum = minimum, target = target),
         isDeleted = isDeleted,

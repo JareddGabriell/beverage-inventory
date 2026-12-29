@@ -50,7 +50,7 @@ class ChangePullerTest {
         phone.count()
         val supplier = aSupplier()
         val product = aProduct(supplier.id)
-        val bruno = UserEntity(id = UUID.randomUUID(), name = "Bruno", active = true)
+        val bruno = UserEntity(id = UUID.randomUUID(), username = "bruno", active = true)
         val calls = CopyOnWriteArrayList<String>()
         phone.onPush = { calls += "push" }
         phone.onPull = { since -> calls += "pull since $since" }
@@ -308,7 +308,7 @@ class ChangePullerTest {
         assertThat(phone.cursor()).isEqualTo("c3")
     }
 
-    /** v1 has these four types; a type added later is left out, and the rest of the page applies. */
+    /** v2 has these four types; a type added later is left out, and the rest of the page applies. */
     @Test
     fun aChangeOfATypeThisBuildDoesNotKnowIsLeftOut() = runTest {
         phone.signIn()
@@ -418,7 +418,7 @@ class ChangePullerTest {
     /** The problem of Bean Validation: it lists the invalid fields. */
     private fun versionRefused() = problem(
         """{"type":"about:blank","title":"Bad Request","status":400,""" +
-            """"errors":[{"field":"pull.version","message":"must match \"v1\""}]}""",
+            """"errors":[{"field":"pull.version","message":"must match \"v2\""}]}""",
     )
 
     private fun problem(body: String) = MockResponse.Builder()

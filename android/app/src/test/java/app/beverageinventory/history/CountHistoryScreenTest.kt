@@ -23,11 +23,11 @@ class CountHistoryScreenTest {
     private val opened = mutableListOf<UUID>()
 
     @Test
-    fun aCountSaysItsSupplierAuthorTimeAndNumberOfItems() {
-        show(item(supplier = "Distribuidora Aurora", author = "Bruno Lima", itemCount = 5))
+    fun aCountSaysItsTimeAuthorAndNumberOfItems() {
+        show(item(author = "bruno", itemCount = 5))
 
-        compose.onNodeWithText("Distribuidora Aurora").assertIsDisplayed()
-        compose.onNodeWithText("Bruno Lima · 14/03/2026 09:00").assertIsDisplayed()
+        compose.onNodeWithText("14/03/2026 09:00").assertIsDisplayed()
+        compose.onNodeWithText("bruno").assertIsDisplayed()
         compose.onNodeWithText("5 itens").assertIsDisplayed()
     }
 
@@ -40,10 +40,9 @@ class CountHistoryScreenTest {
 
     @Test
     fun whatThisPhoneDoesNotKnowIsSaidSo() {
-        show(item(supplier = null, author = null))
+        show(item(author = null))
 
-        compose.onNodeWithText("Fornecedor desconhecido").assertIsDisplayed()
-        compose.onNodeWithText("Autor desconhecido · 14/03/2026 09:00").assertIsDisplayed()
+        compose.onNodeWithText("Autor desconhecido").assertIsDisplayed()
     }
 
     @Test
@@ -55,10 +54,10 @@ class CountHistoryScreenTest {
 
     @Test
     fun aTapOpensTheCount() {
-        val count = item(supplier = "Bebidas Boreal")
+        val count = item(time = "15/03/2026 10:30")
         show(item(), count)
 
-        compose.onNodeWithText("Bebidas Boreal").performClick()
+        compose.onNodeWithText("15/03/2026 10:30").performClick()
 
         assertThat(opened).containsExactly(count.id)
     }
@@ -68,9 +67,9 @@ class CountHistoryScreenTest {
     }
 
     private fun item(
-        supplier: String? = "Distribuidora Aurora",
-        author: String? = "Bruno Lima",
+        author: String? = "bruno",
+        time: String = "14/03/2026 09:00",
         itemCount: Int = 5,
         hasNotes: Boolean = false,
-    ) = HistoryItem(UUID.randomUUID(), supplier, author, "14/03/2026 09:00", itemCount, hasNotes)
+    ) = HistoryItem(UUID.randomUUID(), author, time, itemCount, hasNotes)
 }

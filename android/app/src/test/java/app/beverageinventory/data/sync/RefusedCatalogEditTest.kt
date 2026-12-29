@@ -163,8 +163,8 @@ class RefusedCatalogEditTest {
 
     /**
      * Only a pull from the start that ends shows that the server has no row
-     * for it, so it was never synced. Counts are append-only: the one made
-     * against it stays, rejected too.
+     * for it, so it was never synced. Counts are append-only: a rejected
+     * one stays.
      */
     @Test
     fun aRejectedCreationLeavesOnlyWhenThePullFromTheStartEnds() = runTest {
@@ -174,9 +174,9 @@ class RefusedCatalogEditTest {
         sync()
         val created = aSupplier(name = "Distribuidora Aurora", updatedAt = EDITED_AT.plusSeconds(60))
         phone.catalog.saveSupplier(created, manager)
-        val count = phone.count(manager, supplierId = created.id)
+        val count = phone.count(manager)
         phone.resultOf = {
-            if (it.type == "COUNT") it.answered("invalid", "UNKNOWN_SUPPLIER") else it.answered("invalid", "UPDATED_AT_IN_FUTURE")
+            if (it.type == "COUNT") it.answered("invalid", "UNKNOWN_PRODUCT") else it.answered("invalid", "UPDATED_AT_IN_FUTURE")
         }
         var cutOff = true
         phone.pullAnswer = { since ->

@@ -1,7 +1,6 @@
 package app.beverageinventory.data.sync
 
 import app.beverageinventory.data.local.AppDatabase
-import app.beverageinventory.data.local.CountPayload
 import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.OutboxStatus
@@ -21,9 +20,8 @@ data class QueuedChange(
     val id: Long,
     val type: OutboxEntityType,
     /**
-     * The name of the supplier or product in the change. For a count, the
-     * name of its supplier on this phone. Null when the phone does not have
-     * it, or cannot read the change.
+     * The name of the supplier or product in the change. Null for a count,
+     * which is of the whole stock, and when the phone cannot read the change.
      */
     val name: String?,
     /** Whether the change deletes the supplier or the product. */
@@ -54,13 +52,11 @@ class DeviceQueueRepository @Inject constructor(
     val queue: Flow<DeviceQueue> = combine(
         database.outboxDao().observeAll(),
         database.userDao().observeAll(),
-        database.supplierDao().observeEvery(),
         sessions.session,
         database.syncCursorDao().observeStuckSince(),
-    ) { entries, users, suppliers, session, stuckSince ->
+    ) { entries, users, session, stuckSince ->
         val names = Names(
-            authors = users.associate { it.id to it.name },
-            suppliers = suppliers.associate { it.id to it.name },
+            authors = users.associate { it.id to it.username },
             session = session,
         )
         val (pending, rejected) = entries.partition { it.status == OutboxStatus.PENDING }
@@ -76,7 +72,7 @@ class DeviceQueueRepository @Inject constructor(
         // damaged row) shows without a name: this screen must not fail on the
         // entries that sync could not handle.
         val (name, deletion) = try {
-            nameAndDeletion(names)
+            nameAndDeletion()
         } catch (_: IllegalArgumentException) {
             null to false
         }
@@ -91,17 +87,15 @@ class DeviceQueueRepository @Inject constructor(
         )
     }
 
-    /** SerializationException and a bad UUID are both IllegalArgumentException. */
-    private fun OutboxEntryEntity.nameAndDeletion(names: Names): Pair<String?, Boolean> = when (entityType) {
+    /** A SerializationException is an IllegalArgumentException. */
+    private fun OutboxEntryEntity.nameAndDeletion(): Pair<String?, Boolean> = when (entityType) {
         OutboxEntityType.SUPPLIER -> json.decodeFromString<SupplierPayload>(payload).let { it.name to (it.deletedAt != null) }
         OutboxEntityType.PRODUCT -> json.decodeFromString<ProductPayload>(payload).let { it.name to (it.deletedAt != null) }
-        OutboxEntityType.COUNT -> json.decodeFromString<CountPayload>(payload).let {
-            names.suppliers[UUID.fromString(it.supplierId)] to false
-        }
+        OutboxEntityType.COUNT -> null to false
     }
 
     /** The names this phone knows. The signed-in user may not be in the directory yet: the session has their name. */
-    private class Names(val authors: Map<UUID, String>, val suppliers: Map<UUID, String>, val session: Session?) {
+    private class Names(val authors: Map<UUID, String>, val session: Session?) {
         fun authorOf(id: UUID): String? = authors[id] ?: session?.nameOf(id)
     }
 }

@@ -21,7 +21,7 @@ class CountDetailScreenTest {
     val compose = createComposeRule()
 
     @Test
-    fun aCountSaysItsSupplierAuthorTimeQuantitiesAndNotes() {
+    fun aCountSaysItsTimeAuthorQuantitiesAndNotes() {
         show(
             products = listOf(
                 CountedProduct(UUID.randomUUID(), "Suco de uva", units = 12, note = "2 trincadas"),
@@ -29,8 +29,8 @@ class CountDetailScreenTest {
             ),
         )
 
-        compose.onNodeWithText("Distribuidora Aurora").assertIsDisplayed()
-        compose.onNodeWithText("Bruno Lima · 14/03/2026 09:00").assertIsDisplayed()
+        compose.onNodeWithText("14/03/2026 09:00").assertIsDisplayed()
+        compose.onNodeWithText("bruno").assertIsDisplayed()
         compose.onNodeWithText("Suco de uva").assertIsDisplayed()
         compose.onNodeWithText("12 un").assertIsDisplayed()
         compose.onNodeWithText("2 trincadas").assertIsDisplayed()
@@ -62,10 +62,9 @@ class CountDetailScreenTest {
 
     @Test
     fun whatThisPhoneDoesNotKnowIsSaidSo() {
-        show(supplier = null, author = null, products = listOf(CountedProduct(UUID.randomUUID(), name = null, units = 3, note = null)))
+        show(author = null, products = listOf(CountedProduct(UUID.randomUUID(), name = null, units = 3, note = null)))
 
-        compose.onNodeWithText("Fornecedor desconhecido").assertIsDisplayed()
-        compose.onNodeWithText("Autor desconhecido · 14/03/2026 09:00").assertIsDisplayed()
+        compose.onNodeWithText("Autor desconhecido").assertIsDisplayed()
         compose.onNodeWithText("Produto desconhecido").assertIsDisplayed()
     }
 
@@ -74,18 +73,17 @@ class CountDetailScreenTest {
     fun nothingOnTheScreenCanBeTapped() {
         show(status = SendStatus.Rejected("NO_ITEMS"))
 
-        compose.onNodeWithText("Distribuidora Aurora").assertIsDisplayed()
+        compose.onNodeWithText("14/03/2026 09:00").assertIsDisplayed()
         compose.onAllNodes(hasClickAction()).assertCountEquals(0)
     }
 
     private fun show(
-        supplier: String? = "Distribuidora Aurora",
-        author: String? = "Bruno Lima",
+        author: String? = "bruno",
         status: SendStatus = SendStatus.Sent,
         products: List<CountedProduct> = listOf(CountedProduct(UUID.randomUUID(), "Suco de uva", units = 12, note = null)),
     ) = compose.setContent {
         BeverageInventoryTheme {
-            CountDetailScreen(CountDetailUiState(CountDetail(supplier, author, "14/03/2026 09:00", status, products)))
+            CountDetailScreen(CountDetailUiState(CountDetail(author, "14/03/2026 09:00", status, products)))
         }
     }
 }

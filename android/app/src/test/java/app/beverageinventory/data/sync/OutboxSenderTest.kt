@@ -1,9 +1,14 @@
 package app.beverageinventory.data.sync
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.data.local.EDITED_AT
+import app.beverageinventory.data.local.OutboxEntityType
+import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.OutboxStatus
+import app.beverageinventory.data.local.aCount
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
+import app.beverageinventory.data.local.anItem
 import app.beverageinventory.data.session.FakeAuthServer.Companion.status
 import app.beverageinventory.data.session.SessionFakes
 import assertk.assertThat
@@ -44,7 +49,7 @@ class OutboxSenderTest {
 
         assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
 
-        assertThat(phone.pushes.map { it.version }).containsExactly("v1")
+        assertThat(phone.pushes.map { it.version }).containsExactly("v2")
         val items = phone.pushes.single().items
         assertThat(items.map { it.type }).containsExactly("SUPPLIER", "COUNT")
         assertThat(items.map { it.id() }).containsExactly(supplier.id.toString(), count.toString())
@@ -259,29 +264,45 @@ class OutboxSenderTest {
         assertThat(phone.queue()).isEmpty()
     }
 
+    /** A count of the whole stock has products the server knows, too (#118). */
     @Test
-    fun aCountOfASupplierThatWaitsForTheManagerWaitsToo() = runTest {
-        val supplier = aSupplier()
-        phone.catalog.saveSupplier(supplier, manager)
-        val count = phone.count(staff, supplierId = supplier.id)
-        phone.signIn(staff)
-        phone.resultOf = { it.answered("invalid", "UNKNOWN_SUPPLIER") }
-
-        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
-
-        assertThat(phone.pendingIds()).containsExactly(supplier.id, count)
-    }
-
-    @Test
-    fun aCountOfAProductWhoseNewSupplierWaitsForTheManagerWaitsToo() = runTest {
+    fun aCountOfTheWholeStockWaitsForItsOneProductThatWaitsForTheManager() = runTest {
         val product = aProduct(supplierId = UUID.randomUUID())
         phone.catalog.saveProduct(product, manager)
-        val count = phone.count(staff, productId = product.id, supplierId = product.supplierId)
+        val count = aCount(authorId = staff)
+        phone.counts.saveCount(count, listOf(anItem(count.id), anItem(count.id, productId = product.id), anItem(count.id)))
         phone.signIn(staff)
-        phone.resultOf = { it.answered("invalid", "PRODUCT_OF_ANOTHER_SUPPLIER") }
+        phone.resultOf = { it.answered("invalid", "UNKNOWN_PRODUCT") }
 
         assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
 
+        assertThat(phone.pendingIds()).containsExactly(product.id, count.id)
+    }
+
+    /** A queue filled before #118 goes as it is: the server ignores the supplier of the count. */
+    @Test
+    fun aCountQueuedByAnOlderBuildIsSentAsItWasQueuedAndStillWaitsForItsProduct() = runTest {
+        val product = aProduct(supplierId = UUID.randomUUID())
+        phone.catalog.saveProduct(product, manager)
+        val count = UUID.randomUUID()
+        val payload = """{"id":"$count","supplierId":"${product.supplierId}","authorId":"$staff",""" +
+            """"countedAt":"2026-03-14T12:00:00Z","items":[{"id":"${UUID.randomUUID()}",""" +
+            """"productId":"${product.id}","quantity":7,"note":null}]}"""
+        phone.database.outboxDao().insert(
+            OutboxEntryEntity(
+                entityType = OutboxEntityType.COUNT,
+                entityId = count,
+                payload = payload,
+                authorId = staff,
+                createdAt = EDITED_AT,
+            ),
+        )
+        phone.signIn(staff)
+        phone.resultOf = { it.answered("invalid", "UNKNOWN_PRODUCT") }
+
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+
+        assertThat(phone.pushes.single().items.single().payload).isEqualTo(Json.parseToJsonElement(payload).jsonObject)
         assertThat(phone.pendingIds()).containsExactly(product.id, count)
     }
 

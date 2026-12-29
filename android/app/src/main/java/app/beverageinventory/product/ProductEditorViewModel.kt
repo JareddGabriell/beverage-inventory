@@ -6,6 +6,7 @@ import app.beverageinventory.data.local.CatalogRepository
 import app.beverageinventory.data.local.CatalogSave
 import app.beverageinventory.data.local.ProductEntity
 import app.beverageinventory.data.session.SessionRepository
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.ProductNumbers
 import app.beverageinventory.domain.ProductProblem
 import app.beverageinventory.domain.ProductRules
@@ -67,6 +68,9 @@ class ProductEditorViewModel @AssistedInject constructor(
     // saving again cannot make a second one.
     private val id = existingId ?: UUID.randomUUID()
 
+    /** The stored type, for as long as the editor has no field for it (#120). */
+    private var storedType: PackageType? = null
+
     private val state = MutableStateFlow(ProductEditorUiState(exists = existingId != null, loading = existingId != null))
     val uiState: StateFlow<ProductEditorUiState> = state.asStateFlow()
 
@@ -74,8 +78,12 @@ class ProductEditorViewModel @AssistedInject constructor(
         if (existingId != null) viewModelScope.launch { load() }
     }
 
+    private fun packageTypeFor(units: Int): PackageType =
+        storedType?.takeIf { it.holds(units) } ?: PackageType.defaultFor(units)
+
     private suspend fun load() {
         val product = catalog.product(id)
+        storedType = product?.packageType
         state.update {
             // Gone: another phone deleted it.
             if (product == null) return@update it.copy(finished = true)
@@ -118,6 +126,7 @@ class ProductEditorViewModel @AssistedInject constructor(
                     supplierId = supplierId,
                     name = current.name.trim(),
                     description = current.description.trim().ifEmpty { null },
+                    packageType = packageTypeFor(numbers.unitsPerPackage),
                     unitsPerPackage = numbers.unitsPerPackage,
                     minStock = numbers.stockLevels?.minimum,
                     targetStock = numbers.stockLevels?.target,
