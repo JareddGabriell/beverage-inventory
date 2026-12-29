@@ -1,6 +1,7 @@
 package app.beverageinventory.product
 
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -83,24 +84,27 @@ class ProductFlowTest {
     fun theManagerCreatesAndEditsAProduct() {
         openTheSupplier()
         compose.onNodeWithText("Novo produto").performClick()
-        waitFor("Estoque ideal")
+        waitFor("Unidades por conjunto")
         compose.onNode(field("Nome")).performTextInput("Suco de uva")
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        waitFor("Escolha o tipo.")
         waitFor("Digite um número inteiro a partir de 1.")
-        compose.onNode(field("Conjunto")).performTextInput("6")
+        pickTheType("Caixa")
+        compose.onNode(field("Unidades por conjunto")).performTextInput("6")
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
 
         waitForNo("Salvar")
-        waitFor("Conjunto de 6 unidades")
+        waitFor("Caixa com 6")
         compose.onNodeWithText("Suco de uva", substring = true).performClick()
         waitFor("Editar produto")
         waitForTheFields()
-        compose.onNode(field("Estoque mínimo")).performScrollTo().performTextInput("10")
-        compose.onNode(field("Estoque ideal")).performScrollTo().performTextInput("24")
+        pickTheType("Unidade")
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
 
         waitForNo("Salvar")
-        waitFor("Mínimo 10 · Ideal 24")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Suco de uva") and hasText("Unidade")).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
@@ -123,9 +127,10 @@ class ProductFlowTest {
     fun aProductIsNotSavedUnderASupplierDeletedOnAnotherPhone() {
         openTheSupplier()
         compose.onNodeWithText("Novo produto").performClick()
-        waitFor("Estoque ideal")
+        waitFor("Unidades por conjunto")
         compose.onNode(field("Nome")).performTextInput("Suco de uva")
-        compose.onNode(field("Conjunto")).performTextInput("6")
+        pickTheType("Caixa")
+        compose.onNode(field("Unidades por conjunto")).performTextInput("6")
         runTest { database.supplierDao().upsert(supplier.copy(deletedAt = SessionFakes.NOW)) }
 
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
@@ -174,6 +179,11 @@ class ProductFlowTest {
         compose.onNodeWithText("Aurora", substring = true).performClick()
         waitFor("Produtos")
         waitFor("Aurora")
+    }
+
+    private fun pickTheType(name: String) {
+        compose.onNode(hasText("Tipo") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText(name) and hasClickAction() and !hasText("Tipo")).performClick()
     }
 
     private fun backEvent(progress: Float) =

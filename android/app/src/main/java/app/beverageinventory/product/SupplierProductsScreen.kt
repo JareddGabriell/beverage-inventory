@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -134,8 +133,7 @@ private fun ProductListItem(product: ProductItem, onClick: (() -> Unit)?) {
     val supporting: @Composable () -> Unit = {
         Column {
             product.description?.let { Text(it) }
-            Text(pluralStringResource(R.plurals.product_package, product.unitsPerPackage, product.unitsPerPackage))
-            product.stockLevels?.let { Text(stringResource(R.string.product_stock_levels, it.minimum, it.target)) }
+            Text(packageText(product.packageType, product.unitsPerPackage))
         }
     }
     if (onClick == null) {

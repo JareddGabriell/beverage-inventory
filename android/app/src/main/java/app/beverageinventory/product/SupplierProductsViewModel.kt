@@ -4,8 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.beverageinventory.data.local.CatalogRepository
 import app.beverageinventory.data.local.ProductEntity
-import app.beverageinventory.data.local.stockLevels
-import app.beverageinventory.domain.StockLevels
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.supplier.SupplierItem
 import app.beverageinventory.supplier.toItem
 import dagger.assisted.Assisted
@@ -23,8 +22,8 @@ data class ProductItem(
     val id: UUID,
     val name: String,
     val description: String?,
+    val packageType: PackageType,
     val unitsPerPackage: Int,
-    val stockLevels: StockLevels?,
 ) {
     /** Leaves the texts out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "ProductItem(id=$id)"
@@ -50,7 +49,7 @@ class SupplierProductsViewModel @AssistedInject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SupplierProductsUiState())
 
     private fun ProductEntity.toItem() =
-        ProductItem(id, name, description, unitsPerPackage, stockLevels())
+        ProductItem(id, name, description, packageType, unitsPerPackage)
 
     @AssistedFactory
     interface Factory {

@@ -7,7 +7,7 @@ import app.beverageinventory.data.local.CatalogSave
 import app.beverageinventory.data.local.ProductEntity
 import app.beverageinventory.data.session.SessionRepository
 import app.beverageinventory.domain.PackageType
-import app.beverageinventory.domain.ProductNumbers
+import app.beverageinventory.domain.ProductPackage
 import app.beverageinventory.domain.ProductProblem
 import app.beverageinventory.domain.ProductRules
 import dagger.assisted.Assisted
@@ -30,10 +30,10 @@ data class ProductEditorUiState(
     val loading: Boolean = false,
     val name: String = "",
     val description: String = "",
+    /** Null until the manager picks one for a new product. */
+    val packageType: PackageType? = null,
     val unitsPerPackage: String = "",
-    val minimum: String = "",
-    val target: String = "",
-    /** What the last attempt to save found in the numbers, until the field changes. */
+    /** What the last attempt to save found in the package, until the field changes. */
     val problems: Set<ProductProblem> = emptySet(),
     /** A save or a delete is being written. */
     val writing: Boolean = false,
@@ -46,6 +46,10 @@ data class ProductEditorUiState(
     /** Nothing is left to do here: the screen closes. */
     val finished: Boolean = false,
 ) {
+    /** A product sold by the unit always holds 1, so there is nothing to type. */
+    val unitsLocked: Boolean
+        get() = packageType == PackageType.UNIT
+
     val canSave: Boolean
         get() = name.isNotBlank() && !loading && !writing && !productDeleted && !supplierDeleted && !finished
 
@@ -68,8 +72,12 @@ class ProductEditorViewModel @AssistedInject constructor(
     // saving again cannot make a second one.
     private val id = existingId ?: UUID.randomUUID()
 
-    /** The stored type, for as long as the editor has no field for it (#120). */
-    private var storedType: PackageType? = null
+    /**
+     * The product as it was read, null for a new one. Its stock levels are
+     * saved again as they are: the editor does not show them, but the alert
+     * of the count (until #119) and the suggested order (until #121) read them.
+     */
+    private var stored: ProductEntity? = null
 
     private val state = MutableStateFlow(ProductEditorUiState(exists = existingId != null, loading = existingId != null))
     val uiState: StateFlow<ProductEditorUiState> = state.asStateFlow()
@@ -78,12 +86,9 @@ class ProductEditorViewModel @AssistedInject constructor(
         if (existingId != null) viewModelScope.launch { load() }
     }
 
-    private fun packageTypeFor(units: Int): PackageType =
-        storedType?.takeIf { it.holds(units) } ?: PackageType.defaultFor(units)
-
     private suspend fun load() {
         val product = catalog.product(id)
-        storedType = product?.packageType
+        stored = product
         state.update {
             // Gone: another phone deleted it.
             if (product == null) return@update it.copy(finished = true)
@@ -91,9 +96,8 @@ class ProductEditorViewModel @AssistedInject constructor(
                 loading = false,
                 name = product.name,
                 description = product.description.orEmpty(),
+                packageType = product.packageType,
                 unitsPerPackage = product.unitsPerPackage.toString(),
-                minimum = product.minStock?.toString().orEmpty(),
-                target = product.targetStock?.toString().orEmpty(),
             )
         }
     }
@@ -103,33 +107,36 @@ class ProductEditorViewModel @AssistedInject constructor(
     fun onDescriptionChange(description: String) =
         state.update { it.copy(description = description.take(MAX_DESCRIPTION_LENGTH)) }
 
-    fun onUnitsPerPackageChange(units: String) = state.update {
-        it.copy(unitsPerPackage = units, problems = it.problems - ProductProblem.UnitsPerPackageInvalid)
+    fun onPackageTypeChange(type: PackageType) = state.update {
+        val picked = it.copy(packageType = type, problems = it.problems - ProductProblem.PackageTypeMissing)
+        when {
+            picked.unitsLocked -> picked.withUnits("1")
+            // The 1 was set here and not typed, so it is not taken for the units of another type.
+            it.unitsLocked -> picked.withUnits("")
+            else -> picked
+        }
     }
 
-    fun onMinimumChange(minimum: String) = state.update {
-        it.copy(minimum = minimum, problems = it.problems - PAIR_PROBLEMS - ProductProblem.MinimumInvalid)
-    }
+    fun onUnitsPerPackageChange(units: String) = state.update { if (it.unitsLocked) it else it.withUnits(units) }
 
-    fun onTargetChange(target: String) = state.update {
-        it.copy(target = target, problems = it.problems - PAIR_PROBLEMS - ProductProblem.TargetInvalid)
-    }
+    private fun ProductEditorUiState.withUnits(units: String) =
+        copy(unitsPerPackage = units, problems = problems - ProductProblem.UnitsPerPackageInvalid)
 
     fun onSave() {
         val current = state.value
         if (!current.canSave) return
-        when (val numbers = ProductRules.numbersOf(current.unitsPerPackage, current.minimum, current.target)) {
-            is ProductNumbers.Refused -> state.update { it.copy(problems = numbers.problems) }
-            is ProductNumbers.Valid -> {
+        when (val read = ProductRules.packageOf(current.packageType, current.unitsPerPackage)) {
+            is ProductPackage.Refused -> state.update { it.copy(problems = read.problems) }
+            is ProductPackage.Valid -> {
                 val product = ProductEntity(
                     id = id,
                     supplierId = supplierId,
                     name = current.name.trim(),
                     description = current.description.trim().ifEmpty { null },
-                    packageType = packageTypeFor(numbers.unitsPerPackage),
-                    unitsPerPackage = numbers.unitsPerPackage,
-                    minStock = numbers.stockLevels?.minimum,
-                    targetStock = numbers.stockLevels?.target,
+                    packageType = read.type,
+                    unitsPerPackage = read.units,
+                    minStock = stored?.minStock,
+                    targetStock = stored?.targetStock,
                     updatedAt = clock.instant(),
                     deletedAt = null,
                 )
@@ -182,9 +189,5 @@ class ProductEditorViewModel @AssistedInject constructor(
         /** The bounds of the server (PushRules): it refuses a longer text, and the change would never leave this phone. */
         const val MAX_NAME_LENGTH = 200
         const val MAX_DESCRIPTION_LENGTH = 2000
-
-        /** They are about the two stock levels together, so a change of either makes them old. */
-        val PAIR_PROBLEMS =
-            setOf(ProductProblem.MinimumMissing, ProductProblem.TargetMissing, ProductProblem.MinimumAboveTarget)
     }
 }

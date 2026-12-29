@@ -3,15 +3,25 @@ package app.beverageinventory.product
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -24,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.beverageinventory.R
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.ProductProblem
 import app.beverageinventory.ui.form.DeleteDialog
 import app.beverageinventory.ui.form.FormColumn
@@ -36,9 +47,8 @@ import java.util.UUID
 class ProductEditorActions(
     val onNameChange: (String) -> Unit = {},
     val onDescriptionChange: (String) -> Unit = {},
+    val onPackageTypeChange: (PackageType) -> Unit = {},
     val onUnitsPerPackageChange: (String) -> Unit = {},
-    val onMinimumChange: (String) -> Unit = {},
-    val onTargetChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onDelete: () -> Unit = {},
     val onConfirmDelete: () -> Unit = {},
@@ -62,9 +72,8 @@ fun ProductEditorRoute(
         actions = ProductEditorActions(
             onNameChange = viewModel::onNameChange,
             onDescriptionChange = viewModel::onDescriptionChange,
+            onPackageTypeChange = viewModel::onPackageTypeChange,
             onUnitsPerPackageChange = viewModel::onUnitsPerPackageChange,
-            onMinimumChange = viewModel::onMinimumChange,
-            onTargetChange = viewModel::onTargetChange,
             onSave = viewModel::onSave,
             onDelete = viewModel::onDelete,
             onConfirmDelete = viewModel::onConfirmDelete,
@@ -99,36 +108,15 @@ fun ProductEditorScreen(state: ProductEditorUiState, actions: ProductEditorActio
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         Spacer(Modifier.height(16.dp))
-        NumberField(
-            value = state.unitsPerPackage,
-            onValueChange = actions.onUnitsPerPackageChange,
-            label = R.string.product_package_label,
-            hint = R.string.product_package_help,
-            problem = unitsPerPackageProblem(state.problems),
+        PackageTypeField(
+            selected = state.packageType,
+            onSelect = actions.onPackageTypeChange,
+            missing = ProductProblem.PackageTypeMissing in state.problems,
             enabled = !state.loading,
             modifier = fieldModifier,
         )
         Spacer(Modifier.height(16.dp))
-        NumberField(
-            value = state.minimum,
-            onValueChange = actions.onMinimumChange,
-            label = R.string.product_minimum,
-            hint = R.string.product_minimum_hint,
-            problem = minimumProblem(state.problems),
-            enabled = !state.loading,
-            modifier = fieldModifier,
-        )
-        Spacer(Modifier.height(16.dp))
-        NumberField(
-            value = state.target,
-            onValueChange = actions.onTargetChange,
-            label = R.string.product_target,
-            hint = R.string.product_target_hint,
-            problem = targetProblem(state.problems),
-            enabled = !state.loading,
-            modifier = fieldModifier,
-            imeAction = ImeAction.Done,
-        )
+        UnitsPerPackageField(state, onValueChange = actions.onUnitsPerPackageChange, modifier = fieldModifier)
         FormError(deletedMessage(state)?.let { stringResource(it) }, fieldModifier)
         Spacer(Modifier.height(24.dp))
         AppButton(onClick = actions.onSave, modifier = fieldModifier, enabled = state.canSave) {
@@ -157,50 +145,85 @@ internal fun ProductDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** A whole number, with the [hint] below it or, in its place, the [problem] of the last attempt to save. */
+/** The type of the package, picked from a list. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NumberField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    @StringRes label: Int,
-    @StringRes hint: Int,
-    @StringRes problem: Int?,
+private fun PackageTypeField(
+    selected: PackageType?,
+    onSelect: (PackageType) -> Unit,
+    missing: Boolean,
     enabled: Boolean,
     modifier: Modifier,
-    imeAction: ImeAction = ImeAction.Next,
 ) {
-    // The refusal comes from the button below, so a screen reader has to be told.
-    val announced = if (problem != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
+        OutlinedTextField(
+            value = selected?.let { stringResource(it.label) }.orEmpty(),
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
+            enabled = enabled,
+            readOnly = true,
+            label = { Text(stringResource(R.string.product_package_type)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            supportingText = {
+                HintOrProblem(
+                    hint = R.string.product_package_type_hint,
+                    problem = if (missing) R.string.product_package_type_missing else null,
+                )
+            },
+            isError = missing,
+            singleLine = true,
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PackageTypeItems(
+                onSelect = {
+                    expanded = false
+                    onSelect(it)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PackageTypeItems(onSelect: (PackageType) -> Unit) {
+    for (type in PackageType.entries) {
+        DropdownMenuItem(text = { Text(stringResource(type.label)) }, onClick = { onSelect(type) })
+    }
+}
+
+/** The units one package holds. A product sold by the unit holds 1, and the field is locked. */
+@Composable
+private fun UnitsPerPackageField(state: ProductEditorUiState, onValueChange: (String) -> Unit, modifier: Modifier) {
+    val refused = ProductProblem.UnitsPerPackageInvalid in state.problems
     OutlinedTextField(
-        value = value,
+        value = state.unitsPerPackage,
         onValueChange = onValueChange,
         modifier = modifier,
-        enabled = enabled,
-        label = { Text(stringResource(label)) },
-        supportingText = { Text(stringResource(problem ?: hint), modifier = announced) },
-        isError = problem != null,
+        enabled = !state.loading && !state.unitsLocked,
+        label = { Text(stringResource(R.string.product_units_per_package)) },
+        supportingText = {
+            HintOrProblem(
+                hint = if (state.unitsLocked) {
+                    R.string.product_units_per_package_locked
+                } else {
+                    R.string.product_units_per_package_hint
+                },
+                problem = if (refused) R.string.product_units_per_package_refused else null,
+            )
+        },
+        isError = refused,
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
     )
 }
 
-@StringRes
-private fun unitsPerPackageProblem(problems: Set<ProductProblem>): Int? =
-    if (ProductProblem.UnitsPerPackageInvalid in problems) R.string.product_package_refused else null
-
-@StringRes
-private fun minimumProblem(problems: Set<ProductProblem>): Int? = when {
-    ProductProblem.MinimumInvalid in problems -> R.string.product_stock_refused
-    ProductProblem.MinimumMissing in problems -> R.string.product_minimum_missing
-    ProductProblem.MinimumAboveTarget in problems -> R.string.product_minimum_above_target
-    else -> null
-}
-
-@StringRes
-private fun targetProblem(problems: Set<ProductProblem>): Int? = when {
-    ProductProblem.TargetInvalid in problems -> R.string.product_stock_refused
-    ProductProblem.TargetMissing in problems -> R.string.product_target_missing
-    else -> null
+/** What a field asks for or, in its place, the [problem] of the last attempt to save. */
+@Composable
+private fun HintOrProblem(@StringRes hint: Int, @StringRes problem: Int?) {
+    // The refusal comes from the button below, so a screen reader has to be told.
+    val announced = if (problem != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+    Text(stringResource(problem ?: hint), modifier = announced)
 }
 
 @StringRes

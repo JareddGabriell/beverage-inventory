@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.beverageinventory.domain.StockLevels
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.supplier.SupplierItem
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import assertk.assertThat
@@ -32,7 +32,7 @@ class SupplierProductsScreenTest {
 
     private val events = mutableListOf<Any>()
     private val aurora = SupplierItem(UUID.randomUUID(), "Distribuidora Aurora", "(11) 90000-0000", "Entrega às terças")
-    private val juice = ProductItem(UUID.randomUUID(), "Suco de uva", "Garrafa de 1 litro", 6, StockLevels(10, 24))
+    private val juice = ProductItem(UUID.randomUUID(), "Suco de uva", "Garrafa de 1 litro", PackageType.BOX, 12)
 
     @Test
     fun staffReadsTheSupplierAndItsProductsAndCannotChangeThem() {
@@ -42,19 +42,28 @@ class SupplierProductsScreenTest {
             compose.onNodeWithText(text).assertIsDisplayed()
         }
         compose.onNodeWithText("Suco de uva", substring = true).assertIsDisplayed().assertHasNoClickAction()
-        for (text in listOf("Garrafa de 1 litro", "Conjunto de 6 unidades", "Mínimo 10 · Ideal 24")) {
+        for (text in listOf("Garrafa de 1 litro", "Caixa com 12")) {
             compose.onNodeWithText(text, substring = true).assertIsDisplayed()
         }
         compose.onNodeWithText("Editar fornecedor").assertDoesNotExist()
         compose.onNodeWithText("Novo produto").assertDoesNotExist()
     }
 
+    /** A single unit always holds 1, so its number would say nothing. */
     @Test
-    fun aProductWithoutStockLevelsSaysNothingAboutThem() {
-        show(isManager = false, juice.copy(description = null, unitsPerPackage = 1, stockLevels = null))
+    fun eachProductShowsItsTypeAndItsUnits() {
+        val packages = listOf(
+            PackageType.BOX to 12,
+            PackageType.BUNDLE to 6,
+            PackageType.CRATE to 24,
+            PackageType.UNIT to 1,
+        ).map { (type, units) -> ProductItem(UUID.randomUUID(), type.name, null, type, units) }
+        show(isManager = false, *packages.toTypedArray())
 
-        compose.onNodeWithText("Conjunto de 1 unidade", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Mínimo", substring = true).assertDoesNotExist()
+        for (text in listOf("Caixa com 12", "Fardo com 6", "Engradado com 24", "Unidade")) {
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Conjunto", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -92,7 +101,7 @@ class SupplierProductsScreenTest {
 
     @Test
     fun theLastProductScrollsClearOfTheAddButton() {
-        val products = List(30) { ProductItem(UUID.randomUUID(), "Produto $it", null, 6, null) }
+        val products = List(30) { ProductItem(UUID.randomUUID(), "Produto $it", null, PackageType.BOX, 6) }
         show(isManager = true, *products.toTypedArray())
 
         val list = compose.onNode(hasScrollToIndexAction())

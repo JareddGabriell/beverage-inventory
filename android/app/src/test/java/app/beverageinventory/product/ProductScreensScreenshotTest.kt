@@ -1,13 +1,18 @@
 package app.beverageinventory.product
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.ProductProblem
-import app.beverageinventory.domain.StockLevels
 import app.beverageinventory.supplier.SupplierItem
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -60,6 +65,18 @@ class ProductScreensScreenshotTest {
     fun editorRefusedDark() = capture(darkTheme = true) { Editor(refused) }
 
     @Test
+    fun editorOfASingleUnit() = capture(darkTheme = false) { Editor(singleUnit) }
+
+    @Test
+    fun editorOfASingleUnitDark() = capture(darkTheme = true) { Editor(singleUnit) }
+
+    @Test
+    fun packageTypes() = captureTypes(darkTheme = false)
+
+    @Test
+    fun packageTypesDark() = captureTypes(darkTheme = true)
+
+    @Test
     fun editorOfADeletedProduct() = capture(darkTheme = false) { Editor(deleted) }
 
     @Test
@@ -86,6 +103,18 @@ class ProductScreensScreenshotTest {
         compose.onRoot().captureRoboImage()
     }
 
+    /** The items outside the list, whose window Robolectric does not draw (docs/testing/README.md). */
+    private fun captureTypes(darkTheme: Boolean) {
+        compose.setContent {
+            BeverageInventoryTheme(darkTheme = darkTheme) {
+                Surface(color = MenuDefaults.containerColor) {
+                    Column(Modifier.width(IntrinsicSize.Max)) { PackageTypeItems(onSelect = {}) }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage()
+    }
+
     private fun captureDialog(darkTheme: Boolean) {
         compose.setContent {
             BeverageInventoryTheme(darkTheme = darkTheme) { ProductDeleteDialog(onConfirm = {}, onDismiss = {}) }
@@ -105,29 +134,27 @@ class ProductScreensScreenshotTest {
             "Entrega às terças e quintas, só pela manhã.",
         )
 
-        fun item(name: String, unitsPerPackage: Int, description: String? = null, stockLevels: StockLevels? = null) =
-            ProductItem(UUID.nameUUIDFromBytes(name.toByteArray()), name, description, unitsPerPackage, stockLevels)
+        fun item(name: String, packageType: PackageType, unitsPerPackage: Int, description: String? = null) =
+            ProductItem(UUID.nameUUIDFromBytes(name.toByteArray()), name, description, packageType, unitsPerPackage)
 
         val longNames = listOf(
-            item("Água com gás", unitsPerPackage = 1),
-            item(LONG_NAME, unitsPerPackage = 12, DESCRIPTION, StockLevels(24, 120)),
-            item("Suco de uva", unitsPerPackage = 6, stockLevels = StockLevels(10, 24)),
+            item("Água com gás", PackageType.UNIT, unitsPerPackage = 1),
+            item(LONG_NAME, PackageType.CRATE, unitsPerPackage = 12, DESCRIPTION),
+            item("Suco de uva", PackageType.BOX, unitsPerPackage = 6),
         )
         val existing = ProductEditorUiState(
             exists = true,
             name = LONG_NAME,
             description = DESCRIPTION,
+            packageType = PackageType.CRATE,
             unitsPerPackage = "12",
-            minimum = "24",
-            target = "120",
         )
+        val singleUnit = existing.copy(packageType = PackageType.UNIT, unitsPerPackage = "1")
         val deleted = existing.copy(exists = false, productDeleted = true)
         val refused = ProductEditorUiState(
             name = "Suco de uva",
             unitsPerPackage = "0",
-            minimum = "30",
-            target = "24",
-            problems = setOf(ProductProblem.UnitsPerPackageInvalid, ProductProblem.MinimumAboveTarget),
+            problems = setOf(ProductProblem.PackageTypeMissing, ProductProblem.UnitsPerPackageInvalid),
         )
     }
 }
