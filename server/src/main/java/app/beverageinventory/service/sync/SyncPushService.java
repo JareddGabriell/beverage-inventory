@@ -100,8 +100,8 @@ public class SyncPushService {
 
     private PushResult applyProduct(PushItem.Product product) {
         Optional<PushReason> problem = timeProblem(product.updatedAt(), product.deletedAt())
-                .or(() -> PushRules.product(product.name(), product.description(), product.unitsPerPackage(),
-                        product.minStock(), product.targetStock()));
+                .or(() -> PushRules.product(product.name(), product.description(), product.packageType(),
+                        product.unitsPerPackage(), product.minStock(), product.targetStock()));
         if (problem.isPresent()) {
             return refused(product, PushStatus.INVALID, problem.get());
         }
@@ -148,21 +148,14 @@ public class SyncPushService {
         return PushResult.applied(count.type(), count.idText());
     }
 
-    /** What the count refers to must exist; a supplier or product deleted since is fine, the count is history. */
+    /** What the count refers to must exist; a product deleted since is fine, the count is history. */
     private Optional<PushReason> referenceProblem(PushItem.Count count) {
         if (!counts.userExists(count.authorId())) {
             return Optional.of(PushReason.UNKNOWN_AUTHOR);
         }
-        if (catalog.supplierVersion(count.supplierId()).isEmpty()) {
-            return Optional.of(PushReason.UNKNOWN_SUPPLIER);
-        }
         Set<UUID> productIds = count.lines().stream().map(PushItem.Line::productId).collect(Collectors.toSet());
-        Map<UUID, UUID> suppliers = catalog.suppliersOfProducts(productIds);
-        if (suppliers.size() < productIds.size()) {
+        if (!catalog.allProductsExist(productIds)) {
             return Optional.of(PushReason.UNKNOWN_PRODUCT);
-        }
-        if (suppliers.values().stream().anyMatch(supplier -> !supplier.equals(count.supplierId()))) {
-            return Optional.of(PushReason.PRODUCT_OF_ANOTHER_SUPPLIER);
         }
         if (counts.anyLineIdInUse(count.id(), count.lines().stream().map(PushItem.Line::id).toList())) {
             return Optional.of(PushReason.ITEM_ID_IN_USE);

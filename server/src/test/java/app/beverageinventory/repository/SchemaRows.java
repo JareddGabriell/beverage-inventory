@@ -64,10 +64,16 @@ final class SchemaRows implements AutoCloseable {
     }
 
     UUID product(UUID supplier, int unitsPerPackage, Integer minStock, Integer targetStock) throws SQLException {
+        return product(supplier, "BOX", unitsPerPackage, minStock, targetStock);
+    }
+
+    UUID product(UUID supplier, String packageType, int unitsPerPackage, Integer minStock, Integer targetStock)
+            throws SQLException {
         UUID id = UUID.randomUUID();
-        update("INSERT INTO product (id, supplier_id, name, description, units_per_package, min_stock, target_stock,"
-                + " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                id, supplier, "Refrigerante Teste 350 ml", null, unitsPerPackage, minStock, targetStock, AT);
+        update("INSERT INTO product (id, supplier_id, name, description, package_type, units_per_package, min_stock,"
+                + " target_stock, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, supplier, "Refrigerante Teste 350 ml", null, packageType, unitsPerPackage, minStock, targetStock,
+                AT);
         return id;
     }
 

@@ -137,7 +137,7 @@ class SyncPushResendIT {
     private List<Map<String, Object>> batch(UUID supplier, UUID product, UUID count, Instant at) {
         return List.of(supplier(supplier, "Distribuidora Teste", at, null),
                 product(product, supplier, "Refrigerante Teste", at),
-                count(count, supplier, actors.manager(), at, List.of(line(UUID.randomUUID(), product, 6))));
+                count(count, actors.manager(), at, List.of(line(UUID.randomUUID(), product, 6))));
     }
 
     private static List<String> results(Response response) {

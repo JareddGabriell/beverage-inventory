@@ -28,7 +28,7 @@ final class SyncRequests {
     }
 
     static Response push(String token, List<Map<String, Object>> items) {
-        return push(token, "v1", items);
+        return push(token, "v2", items);
     }
 
     static Response push(String token, String version, List<Map<String, Object>> items) {
@@ -69,6 +69,7 @@ final class SyncRequests {
         payload.put("supplierId", supplierId.toString());
         payload.put("name", name);
         payload.put("description", "Lata 350 ml");
+        payload.put("packageType", "BUNDLE");
         payload.put("unitsPerPackage", 12);
         payload.put("minStock", minStock);
         payload.put("targetStock", targetStock);
@@ -81,15 +82,25 @@ final class SyncRequests {
         return product(id, supplierId, name, 10, 24, updatedAt, null);
     }
 
-    static Map<String, Object> count(UUID id, UUID supplierId, UUID authorId, Instant countedAt,
-            List<Map<String, Object>> lines) {
+    static Map<String, Object> count(UUID id, UUID authorId, Instant countedAt, List<Map<String, Object>> lines) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("id", id.toString());
-        payload.put("supplierId", supplierId.toString());
         payload.put("authorId", authorId.toString());
         payload.put("countedAt", time(countedAt));
         payload.put("items", lines);
         return item("COUNT", payload);
+    }
+
+    /** The item with one field of its payload replaced or added, or left out when the value is null. */
+    static Map<String, Object> with(Map<String, Object> item, String field, Object value) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> payload = new LinkedHashMap<>((Map<String, Object>) item.get("payload"));
+        if (value == null) {
+            payload.remove(field);
+        } else {
+            payload.put(field, value);
+        }
+        return item((String) item.get("type"), payload);
     }
 
     static Map<String, Object> line(UUID id, UUID productId, int quantity) {

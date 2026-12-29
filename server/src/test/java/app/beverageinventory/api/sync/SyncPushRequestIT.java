@@ -23,10 +23,12 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The envelope of POST /sync/push (#57): a signed-in user, the payload
- * version v1, and at most 200 items. These refuse the whole request; every
+ * version v2, and at most 200 items. These refuse the whole request; every
  * other problem is the result of one item.
  */
 @QuarkusTest
@@ -59,15 +61,16 @@ class SyncPushRequestIT {
 
     @Test
     void aPushNeedsAnAccessToken() {
-        Response response = given().contentType(ContentType.JSON).body("{\"version\": \"v1\", \"items\": []}")
+        Response response = given().contentType(ContentType.JSON).body("{\"version\": \"v2\", \"items\": []}")
                 .when().post(SyncRequests.PUSH);
 
         assertProblem(response, 401, "Unauthorized", SyncRequests.PUSH);
     }
 
-    @Test
-    void anotherVersionIsRefused() {
-        JsonPath problem = assertProblem(push(actors.managerToken(), "v2", List.of()), 400, "Bad Request",
+    @ParameterizedTest
+    @ValueSource(strings = {"v1", "v3"})
+    void anotherVersionIsRefused(String version) {
+        JsonPath problem = assertProblem(push(actors.managerToken(), version, List.of()), 400, "Bad Request",
                 SyncRequests.PUSH);
 
         assertThat(problem.getList("errors.field", String.class)).containsExactly("version");
@@ -90,7 +93,7 @@ class SyncPushRequestIT {
         Response response = push(actors.staffToken(), List.of());
 
         response.then().statusCode(200);
-        assertThat(response.jsonPath().getString("version")).isEqualTo("v1");
+        assertThat(response.jsonPath().getString("version")).isEqualTo("v2");
         assertThat(response.jsonPath().getList("results")).isEmpty();
     }
 }

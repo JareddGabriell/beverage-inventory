@@ -56,13 +56,14 @@ public class SyncResource {
      * version it reads, and the cursor of its last pull, none on the first.
      *
      * <p>LANDMINE: a new payload version needs a new value in the pattern and
-     * its own response shapes, while v1 keeps working: app builds that read v1
-     * stay installed on the phones for a while (offline-sync.md).
+     * its own response shapes, while v2 keeps working: app builds that read v2
+     * stay installed on the phones for a while (offline-sync.md). v1 ended
+     * with #118, before any build was released.
      */
     @GET
     @Path("/pull")
     @Produces(MediaType.APPLICATION_JSON)
-    public SyncPullResponse pull(@QueryParam("version") @NotNull @Pattern(regexp = "v1") String version,
+    public SyncPullResponse pull(@QueryParam("version") @NotNull @Pattern(regexp = "v2") String version,
             @Context UriInfo uri) {
         UUID user = UUID.fromString(token.getSubject());
         // Read from the raw query: a @QueryParam turns since= into null, and an

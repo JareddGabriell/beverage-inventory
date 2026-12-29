@@ -1,5 +1,6 @@
 package app.beverageinventory.repository;
 
+import app.beverageinventory.domain.PackageType;
 import app.beverageinventory.domain.PullCursor;
 import app.beverageinventory.domain.PulledChange;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -47,15 +48,15 @@ public class SyncPullRepository {
             + " WHERE change_xid < CAST(? AS xid8) AND (change_xid, change_seq) > (CAST(? AS xid8), ?)"
             + " ORDER BY change_xid, change_seq LIMIT ?";
 
-    private static final String USERS = "SELECT id, name, active FROM app_user WHERE id = ANY (?)";
+    private static final String USERS = "SELECT id, username, active FROM app_user WHERE id = ANY (?)";
 
     private static final String SUPPLIERS = "SELECT id, name, whatsapp, notes, updated_at, deleted_at"
             + " FROM supplier WHERE id = ANY (?)";
 
-    private static final String PRODUCTS = "SELECT id, supplier_id, name, description, units_per_package,"
-            + " min_stock, target_stock, updated_at, deleted_at FROM product WHERE id = ANY (?)";
+    private static final String PRODUCTS = "SELECT id, supplier_id, name, description, package_type,"
+            + " units_per_package, min_stock, target_stock, updated_at, deleted_at FROM product WHERE id = ANY (?)";
 
-    private static final String COUNTS = "SELECT id, supplier_id, author_id, counted_at FROM stock_count"
+    private static final String COUNTS = "SELECT id, author_id, counted_at FROM stock_count"
             + " WHERE id = ANY (?)";
 
     private static final String LINES = "SELECT stock_count_id, id, product_id, quantity, note"
@@ -127,7 +128,7 @@ public class SyncPullRepository {
         try (PreparedStatement select = byIds(connection, USERS, positions.keySet()); ResultSet row = select.executeQuery()) {
             while (row.next()) {
                 UUID id = row.getObject("id", UUID.class);
-                rows.put(new Key("USER", id), new PulledChange.User(positions.get(id), id, row.getString("name"),
+                rows.put(new Key("USER", id), new PulledChange.User(positions.get(id), id, row.getString("username"),
                         row.getBoolean("active")));
             }
         }
@@ -151,7 +152,8 @@ public class SyncPullRepository {
             while (row.next()) {
                 UUID id = row.getObject("id", UUID.class);
                 rows.put(new Key("PRODUCT", id), new PulledChange.Product(positions.get(id), id, row.getObject("supplier_id", UUID.class),
-                        row.getString("name"), row.getString("description"), row.getInt("units_per_package"),
+                        row.getString("name"), row.getString("description"),
+                        PackageType.valueOf(row.getString("package_type")), row.getInt("units_per_package"),
                         row.getObject("min_stock", Integer.class), row.getObject("target_stock", Integer.class),
                         instant(row, "updated_at"), instant(row, "deleted_at")));
             }
@@ -164,7 +166,7 @@ public class SyncPullRepository {
         try (PreparedStatement select = byIds(connection, COUNTS, positions.keySet()); ResultSet row = select.executeQuery()) {
             while (row.next()) {
                 UUID id = row.getObject("id", UUID.class);
-                rows.put(new Key("COUNT", id), new PulledChange.Count(positions.get(id), id, row.getObject("supplier_id", UUID.class),
+                rows.put(new Key("COUNT", id), new PulledChange.Count(positions.get(id), id,
                         row.getObject("author_id", UUID.class), instant(row, "counted_at"),
                         lines.getOrDefault(id, List.of())));
             }

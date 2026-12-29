@@ -12,7 +12,8 @@ import java.util.List;
  * one type the app never pushes.
  *
  * <p>LANDMINE: a change to these shapes that an installed app cannot read
- * needs a new payload version, while v1 keeps its shapes (offline-sync.md).
+ * needs a new payload version, while v2 keeps its shapes (offline-sync.md).
+ * v1 ended with #118, before any build was released.
  *
  * @param cursor  opaque: the app stores it and sends it back unchanged
  * @param hasMore whether the app should pull again at once
@@ -31,20 +32,21 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
     public sealed interface Payload {
     }
 
-    /** A line of the user directory: never the username, email, role or password. */
-    public record UserPayload(String id, String name, boolean active) implements Payload {
+    /** A line of the user directory: never the email, role or password. */
+    public record UserPayload(String id, String username, boolean active) implements Payload {
     }
 
     public record SupplierPayload(String id, String name, String whatsapp, String notes, String updatedAt,
             String deletedAt) implements Payload {
     }
 
-    public record ProductPayload(String id, String supplierId, String name, String description, int unitsPerPackage,
-            Integer minStock, Integer targetStock, String updatedAt, String deletedAt) implements Payload {
+    public record ProductPayload(String id, String supplierId, String name, String description, String packageType,
+            int unitsPerPackage, Integer minStock, Integer targetStock, String updatedAt, String deletedAt)
+            implements Payload {
     }
 
-    public record CountPayload(String id, String supplierId, String authorId, String countedAt,
-            List<CountItemPayload> items) implements Payload {
+    public record CountPayload(String id, String authorId, String countedAt, List<CountItemPayload> items)
+            implements Payload {
 
         public CountPayload {
             items = List.copyOf(items);
@@ -68,17 +70,18 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
     private static Change change(PulledChange change) {
         return switch (change) {
             case PulledChange.User user -> new Change("USER",
-                    new UserPayload(user.id().toString(), user.name(), user.active()));
+                    new UserPayload(user.id().toString(), user.username(), user.active()));
             case PulledChange.Supplier supplier -> new Change("SUPPLIER",
                     new SupplierPayload(supplier.id().toString(), supplier.name(), supplier.whatsapp(),
                             supplier.notes(), time(supplier.updatedAt()), time(supplier.deletedAt())));
             case PulledChange.Product product -> new Change("PRODUCT",
                     new ProductPayload(product.id().toString(), product.supplierId().toString(), product.name(),
-                            product.description(), product.unitsPerPackage(), product.minStock(),
-                            product.targetStock(), time(product.updatedAt()), time(product.deletedAt())));
+                            product.description(), product.packageType().name(), product.unitsPerPackage(),
+                            product.minStock(), product.targetStock(), time(product.updatedAt()),
+                            time(product.deletedAt())));
             case PulledChange.Count count -> new Change("COUNT",
-                    new CountPayload(count.id().toString(), count.supplierId().toString(),
-                            count.authorId().toString(), time(count.countedAt()),
+                    new CountPayload(count.id().toString(), count.authorId().toString(),
+                            time(count.countedAt()),
                             count.lines().stream().map(line -> new CountItemPayload(line.id().toString(),
                                     line.productId().toString(), line.quantity(), line.note())).toList()));
         };

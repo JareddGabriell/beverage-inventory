@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The field rules of pushed items (#57): the rules of the V1 constraints,
+ * The field rules of pushed items (#57): the rules of the V1 and V7 constraints,
  * checked before the database, so each broken one has its own reason, and
  * bounds on free text, which the database leaves open.
  */
@@ -37,8 +37,8 @@ public final class PushRules {
         return Optional.empty();
     }
 
-    public static Optional<PushReason> product(String name, String description, int unitsPerPackage,
-            Integer minStock, Integer targetStock) {
+    public static Optional<PushReason> product(String name, String description, PackageType packageType,
+            int unitsPerPackage, Integer minStock, Integer targetStock) {
         if (isBlank(name)) {
             return Optional.of(PushReason.NAME_REQUIRED);
         }
@@ -47,6 +47,9 @@ public final class PushRules {
         }
         if (unitsPerPackage < 1) {
             return Optional.of(PushReason.UNITS_PER_PACKAGE_BELOW_ONE);
+        }
+        if (!packageType.holds(unitsPerPackage)) {
+            return Optional.of(PushReason.UNIT_HOLDS_ONE);
         }
         if ((minStock == null) != (targetStock == null)) {
             return Optional.of(PushReason.STOCK_PAIR_INCOMPLETE);

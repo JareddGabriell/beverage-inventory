@@ -1,5 +1,6 @@
 package app.beverageinventory.api.sync;
 
+import app.beverageinventory.domain.PackageType;
 import app.beverageinventory.domain.PushItem;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
@@ -65,9 +66,10 @@ class PushItemReader {
     }
 
     private static PushItem.Product product(ProductPayload payload) {
+        int units = required(payload.unitsPerPackage());
         return new PushItem.Product(uuid(payload.id()), uuid(payload.supplierId()), payload.name(),
-                payload.description(), required(payload.unitsPerPackage()), payload.minStock(), payload.targetStock(),
-                instant(payload.updatedAt()), optionalInstant(payload.deletedAt()));
+                payload.description(), packageType(payload.packageType(), units), units, payload.minStock(),
+                payload.targetStock(), instant(payload.updatedAt()), optionalInstant(payload.deletedAt()));
     }
 
     private static PushItem.Count count(CountPayload payload) {
@@ -79,8 +81,8 @@ class PushItemReader {
             lines.add(new PushItem.Line(uuid(line.id()), uuid(line.productId()), required(line.quantity()),
                     line.note()));
         }
-        return new PushItem.Count(uuid(payload.id()), uuid(payload.supplierId()), uuid(payload.authorId()),
-                instant(payload.countedAt()), lines);
+        return new PushItem.Count(uuid(payload.id()), uuid(payload.authorId()), instant(payload.countedAt()),
+                lines);
     }
 
     /** The id in the payload, when it is a string, so the result can name the refused item. */
@@ -97,6 +99,18 @@ class PushItemReader {
                 throw new MalformedException();
             }
             return id;
+        } catch (IllegalArgumentException e) {
+            throw new MalformedException(e);
+        }
+    }
+
+    /** Without a type, an edit that the app queued before the types (#118): it goes by its units. */
+    private static PackageType packageType(String text, int unitsPerPackage) {
+        if (text == null) {
+            return PackageType.defaultFor(unitsPerPackage);
+        }
+        try {
+            return PackageType.valueOf(text);
         } catch (IllegalArgumentException e) {
             throw new MalformedException(e);
         }
@@ -126,12 +140,12 @@ class PushItemReader {
             String deletedAt) {
     }
 
-    record ProductPayload(String id, String supplierId, String name, String description, Integer unitsPerPackage,
-            Integer minStock, Integer targetStock, String updatedAt, String deletedAt) {
+    record ProductPayload(String id, String supplierId, String name, String description, String packageType,
+            Integer unitsPerPackage, Integer minStock, Integer targetStock, String updatedAt, String deletedAt) {
     }
 
-    record CountPayload(String id, String supplierId, String authorId, String countedAt,
-            List<CountItemPayload> items) {
+    /** A count queued before #118 also has a supplierId, which is ignored. */
+    record CountPayload(String id, String authorId, String countedAt, List<CountItemPayload> items) {
     }
 
     record CountItemPayload(String id, String productId, Integer quantity, String note) {

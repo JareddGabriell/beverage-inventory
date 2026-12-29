@@ -6,6 +6,7 @@ import static app.beverageinventory.api.sync.SyncRequests.now;
 import static app.beverageinventory.api.sync.SyncRequests.product;
 import static app.beverageinventory.api.sync.SyncRequests.push;
 import static app.beverageinventory.api.sync.SyncRequests.supplier;
+import static app.beverageinventory.api.sync.SyncRequests.with;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.beverageinventory.api.auth.TestUsers;
@@ -69,13 +70,13 @@ class SyncPushCountsIT {
         Instant countedAt = now().minusSeconds(30);
 
         Response response = push(actors.staffToken(),
-                List.of(count(count, supplier, actors.otherStaff(), countedAt, List.of(line(UUID.randomUUID(), product, 9)))));
+                List.of(count(count, actors.otherStaff(), countedAt, List.of(line(UUID.randomUUID(), product, 9)))));
 
         assertThat(results(response)).containsExactly("applied");
         assertThat(response.jsonPath().getList("results.type")).containsExactly("COUNT");
         assertThat(response.jsonPath().getList("results.id")).containsExactly(count.toString());
         Map<String, Object> stored = rows.row("stock_count", count);
-        assertThat(stored).containsEntry("supplier_id", supplier).containsEntry("author_id", actors.otherStaff())
+        assertThat(stored).containsEntry("supplier_id", null).containsEntry("author_id", actors.otherStaff())
                 .containsEntry("sender_id", actors.staff()).containsEntry("counted_at", countedAt);
         assertThat(rows.lines(count)).containsExactly(Map.entry(product, 9));
     }
@@ -87,7 +88,7 @@ class SyncPushCountsIT {
 
         // The count comes first in the batch; the server applies the product before it.
         Response response = push(actors.managerToken(), List.of(
-                count(count, supplier, actors.manager(), now(), List.of(line(UUID.randomUUID(), newProduct, 4))),
+                count(count, actors.manager(), now(), List.of(line(UUID.randomUUID(), newProduct, 4))),
                 product(newProduct, supplier, "Água Teste", now())));
 
         assertThat(results(response)).containsExactly("applied", "applied");
@@ -99,11 +100,11 @@ class SyncPushCountsIT {
     void aCountIsNeverOverwritten() throws SQLException {
         UUID count = rows.newCount();
         UUID line = UUID.randomUUID();
-        push(actors.staffToken(), List.of(count(count, supplier, actors.staff(), now(), List.of(line(line, product, 5)))))
+        push(actors.staffToken(), List.of(count(count, actors.staff(), now(), List.of(line(line, product, 5)))))
                 .then().statusCode(200);
 
         Response response = push(actors.staffToken(),
-                List.of(count(count, supplier, actors.staff(), now(), List.of(line(line, product, 50)))));
+                List.of(count(count, actors.staff(), now(), List.of(line(line, product, 50)))));
 
         assertThat(results(response)).containsExactly("duplicate");
         assertThat(response.jsonPath().getList("results.reason")).containsExactly("ALREADY_APPLIED");
@@ -115,7 +116,7 @@ class SyncPushCountsIT {
         UUID count = rows.newCount();
 
         Response response = push(actors.staffToken(),
-                List.of(count(count, supplier, UUID.randomUUID(), now(), List.of(line(UUID.randomUUID(), product, 1)))));
+                List.of(count(count, UUID.randomUUID(), now(), List.of(line(UUID.randomUUID(), product, 1)))));
 
         assertThat(results(response)).containsExactly("invalid");
         assertThat(response.jsonPath().getList("results.reason")).containsExactly("UNKNOWN_AUTHOR");
@@ -124,25 +125,66 @@ class SyncPushCountsIT {
 
     @Test
     void aCountThatBreaksARuleIsInvalidWithItsReason() throws SQLException {
-        UUID otherSupplier = rows.newSupplier();
-        UUID otherProduct = rows.newProduct();
-        push(actors.managerToken(), List.of(supplier(otherSupplier, "Outra Distribuidora", now(), null),
-                product(otherProduct, otherSupplier, "Cerveja Teste", now()))).then().statusCode(200);
         UUID author = actors.staff();
 
         Response response = push(actors.staffToken(), List.of(
-                count(rows.newCount(), UUID.randomUUID(), author, now(), List.of(line(UUID.randomUUID(), product, 1))),
-                count(rows.newCount(), supplier, author, now(), List.of(line(UUID.randomUUID(), UUID.randomUUID(), 1))),
-                count(rows.newCount(), supplier, author, now(), List.of(line(UUID.randomUUID(), otherProduct, 1))),
-                count(rows.newCount(), supplier, author, now(), List.of()),
-                count(rows.newCount(), supplier, author, now().plus(Duration.ofMinutes(6)),
+                count(rows.newCount(), author, now(), List.of(line(UUID.randomUUID(), UUID.randomUUID(), 1))),
+                count(rows.newCount(), author, now(), List.of()),
+                count(rows.newCount(), author, now().plus(Duration.ofMinutes(6)),
                         List.of(line(UUID.randomUUID(), product, 1))),
-                count(rows.newCount(), supplier, author, now(), List.of(line(UUID.randomUUID(), product, -1)))));
+                count(rows.newCount(), author, now(), List.of(line(UUID.randomUUID(), product, -1)))));
 
         assertThat(results(response)).containsOnly("invalid");
-        assertThat(response.jsonPath().getList("results.reason")).containsExactly("UNKNOWN_SUPPLIER",
-                "UNKNOWN_PRODUCT", "PRODUCT_OF_ANOTHER_SUPPLIER", "NO_ITEMS", "COUNTED_AT_IN_FUTURE",
-                "QUANTITY_NEGATIVE");
+        assertThat(response.jsonPath().getList("results.reason")).containsExactly("UNKNOWN_PRODUCT", "NO_ITEMS",
+                "COUNTED_AT_IN_FUTURE", "QUANTITY_NEGATIVE");
+    }
+
+    /** A count is of the whole stock (#118). */
+    @Test
+    void aCountHasProductsOfSeveralSuppliers() throws SQLException {
+        UUID otherProduct = productOfAnotherSupplier();
+        UUID count = rows.newCount();
+
+        Response response = push(actors.staffToken(), List.of(count(count, actors.staff(), now(),
+                List.of(line(UUID.randomUUID(), product, 9), line(UUID.randomUUID(), otherProduct, 4)))));
+
+        assertThat(results(response)).containsExactly("applied");
+        assertThat(rows.lines(count)).containsOnly(Map.entry(product, 9), Map.entry(otherProduct, 4));
+    }
+
+    /** The answer to the first push was lost, and a newer count arrived before the resend. */
+    @Test
+    void aResendAfterALaterCountIsADuplicateAndChangesNothing() throws SQLException {
+        UUID otherProduct = productOfAnotherSupplier();
+        UUID count = rows.newCount();
+        UUID later = rows.newCount();
+        Instant countedAt = now().minusSeconds(120);
+        List<Map<String, Object>> first = List.of(count(count, actors.staff(), countedAt,
+                List.of(line(UUID.randomUUID(), product, 9), line(UUID.randomUUID(), otherProduct, 4))));
+        push(actors.staffToken(), first).then().statusCode(200);
+        Map<String, Object> stored = rows.row("stock_count", count);
+        push(actors.managerToken(), List.of(count(later, actors.manager(), countedAt.plusSeconds(60),
+                List.of(line(UUID.randomUUID(), product, 2))))).then().statusCode(200);
+
+        Response response = push(actors.staffToken(), first);
+
+        assertThat(results(response)).containsExactly("duplicate");
+        // change_seq moves on every write: an equal row was not rewritten.
+        assertThat(rows.row("stock_count", count)).isEqualTo(stored);
+        assertThat(rows.lines(count)).containsOnly(Map.entry(product, 9), Map.entry(otherProduct, 4));
+        assertThat(rows.lines(later)).containsExactly(Map.entry(product, 2));
+    }
+
+    /** A queue filled by a build that counted one supplier at a time (#118). */
+    @Test
+    void theSupplierOfACountQueuedByAnOlderBuildIsIgnored() throws SQLException {
+        UUID count = rows.newCount();
+
+        Response response = push(actors.staffToken(), List.of(with(count(count, actors.staff(), now(),
+                List.of(line(UUID.randomUUID(), product, 9))), "supplierId", UUID.randomUUID().toString())));
+
+        assertThat(results(response)).containsExactly("applied");
+        assertThat(rows.row("stock_count", count)).containsEntry("supplier_id", null);
     }
 
     @Test
@@ -152,7 +194,7 @@ class SyncPushCountsIT {
                 .then().statusCode(200);
         UUID count = rows.newCount();
 
-        Response response = push(actors.staffToken(), List.of(count(count, supplier, actors.staff(),
+        Response response = push(actors.staffToken(), List.of(count(count, actors.staff(),
                 deleted.minusSeconds(60), List.of(line(UUID.randomUUID(), product, 3)))));
 
         assertThat(results(response)).containsExactly("applied");
@@ -161,16 +203,24 @@ class SyncPushCountsIT {
     @Test
     void aLineIdOfAnotherCountIsInvalid() throws SQLException {
         UUID line = UUID.randomUUID();
-        push(actors.staffToken(), List.of(count(rows.newCount(), supplier, actors.staff(), now(),
+        push(actors.staffToken(), List.of(count(rows.newCount(), actors.staff(), now(),
                 List.of(line(line, product, 2))))).then().statusCode(200);
         UUID second = rows.newCount();
 
         Response response = push(actors.staffToken(),
-                List.of(count(second, supplier, actors.staff(), now(), List.of(line(line, product, 3)))));
+                List.of(count(second, actors.staff(), now(), List.of(line(line, product, 3)))));
 
         assertThat(results(response)).containsExactly("invalid");
         assertThat(response.jsonPath().getList("results.reason")).containsExactly("ITEM_ID_IN_USE");
         assertThat(rows.rowsWithId("stock_count", second)).isZero();
+    }
+
+    private UUID productOfAnotherSupplier() {
+        UUID otherSupplier = rows.newSupplier();
+        UUID otherProduct = rows.newProduct();
+        push(actors.managerToken(), List.of(supplier(otherSupplier, "Outra Distribuidora", now(), null),
+                product(otherProduct, otherSupplier, "Cerveja Teste", now()))).then().statusCode(200);
+        return otherProduct;
     }
 
     private static List<String> results(Response response) {

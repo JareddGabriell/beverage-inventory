@@ -18,8 +18,8 @@ public sealed interface PulledChange {
 
     UUID id();
 
-    /** A line of the user directory: never the username, email, role or password (#58). */
-    record User(PullCursor position, UUID id, String name, boolean active) implements PulledChange {
+    /** A line of the user directory: never the email, role or password (#58). */
+    record User(PullCursor position, UUID id, String username, boolean active) implements PulledChange {
 
         @Override
         public String toString() {
@@ -37,8 +37,8 @@ public sealed interface PulledChange {
     }
 
     record Product(PullCursor position, UUID id, UUID supplierId, String name, String description,
-            int unitsPerPackage, Integer minStock, Integer targetStock, Instant updatedAt, Instant deletedAt)
-            implements PulledChange {
+            PackageType packageType, int unitsPerPackage, Integer minStock, Integer targetStock,
+            Instant updatedAt, Instant deletedAt) implements PulledChange {
 
         @Override
         public String toString() {
@@ -46,7 +46,7 @@ public sealed interface PulledChange {
         }
     }
 
-    record Count(PullCursor position, UUID id, UUID supplierId, UUID authorId, Instant countedAt, List<Line> lines)
+    record Count(PullCursor position, UUID id, UUID authorId, Instant countedAt, List<Line> lines)
             implements PulledChange {
 
         public Count {
@@ -55,7 +55,7 @@ public sealed interface PulledChange {
 
         @Override
         public String toString() {
-            return "Count[id=" + id + ", supplierId=" + supplierId + ", lines=" + lines.size() + "]";
+            return "Count[id=" + id + ", lines=" + lines.size() + "]";
         }
     }
 

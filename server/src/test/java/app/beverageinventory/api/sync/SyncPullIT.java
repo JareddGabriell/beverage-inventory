@@ -74,7 +74,7 @@ class SyncPullIT {
         Instant at = now();
         push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", at, null),
                 product(product, supplier, "Refrigerante Teste", 10, 24, at, null))).then().statusCode(200);
-        push(actors.staffToken(), List.of(count(count, supplier, actors.otherStaff(), at,
+        push(actors.staffToken(), List.of(count(count, actors.otherStaff(), at,
                 List.of(line(line, product, 6))))).then().statusCode(200);
 
         List<Map<String, Object>> changes = pullAll(actors.staffToken(), since).changes();
@@ -87,15 +87,15 @@ class SyncPullIT {
                 .hasSize(6);
         assertThat(last(changes, "PRODUCT", product)).containsAllEntriesOf(Map.of(
                 "id", product.toString(), "supplierId", supplier.toString(), "name", "Refrigerante Teste",
-                "description", "Lata 350 ml", "unitsPerPackage", 12, "minStock", 10, "targetStock", 24,
-                "updatedAt", at.toString()))
+                "description", "Lata 350 ml", "packageType", "BUNDLE", "unitsPerPackage", 12, "minStock", 10,
+                "targetStock", 24, "updatedAt", at.toString()))
                 .containsEntry("deletedAt", null)
-                .hasSize(9);
+                .hasSize(10);
         Map<String, Object> pulledCount = last(changes, "COUNT", count);
         assertThat(pulledCount).containsAllEntriesOf(Map.of(
-                "id", count.toString(), "supplierId", supplier.toString(),
+                "id", count.toString(),
                 "authorId", actors.otherStaff().toString(), "countedAt", at.toString()))
-                .hasSize(5);
+                .hasSize(4);
         assertThat(pulledCount.get("items")).asInstanceOf(InstanceOfAssertFactories.LIST)
                 .containsExactly(Map.of("id", line.toString(), "productId", product.toString(), "quantity", 6,
                         "note", "Duas latas amassadas"));
@@ -202,10 +202,10 @@ class SyncPullIT {
     }
 
     @Test
-    void theUserDirectoryHasTheIdNameAndActiveOnly() throws SQLException {
+    void theUserDirectoryHasTheIdUsernameAndActiveOnly() throws SQLException {
         String since = currentCursor(actors.staffToken());
         String username = TestUsers.uniqueUsername("gerente-diretorio");
-        String email = username + "@beverage-inventory.test";
+        String email = UUID.randomUUID() + "@beverage-inventory.test";
         UUID user = users.create(username, TestUsers.randomPassword(), "staff", true, email);
         users.deactivate(actors.otherStaff());
 
@@ -213,10 +213,10 @@ class SyncPullIT {
 
         assertThat(keys(page.changes())).containsExactly("USER:" + user, "USER:" + actors.otherStaff());
         assertThat(last(page.changes(), "USER", user)).containsExactlyInAnyOrderEntriesOf(Map.of(
-                "id", user.toString(), "name", TestUsers.NAME, "active", true));
+                "id", user.toString(), "username", username, "active", true));
         assertThat(last(page.changes(), "USER", actors.otherStaff())).containsEntry("active", false);
-        assertThat(page.body()).doesNotContain(username).doesNotContain(email).doesNotContain("$2")
-                .doesNotContainIgnoringCase("username").doesNotContainIgnoringCase("email")
+        assertThat(page.body()).doesNotContain(TestUsers.NAME).doesNotContain(email).doesNotContain("$2")
+                .doesNotContain("\"name\"").doesNotContainIgnoringCase("email")
                 .doesNotContainIgnoringCase("password").doesNotContainIgnoringCase("role");
     }
 }

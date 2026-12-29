@@ -5,6 +5,7 @@ import static app.beverageinventory.api.sync.SyncRequests.now;
 import static app.beverageinventory.api.sync.SyncRequests.product;
 import static app.beverageinventory.api.sync.SyncRequests.push;
 import static app.beverageinventory.api.sync.SyncRequests.supplier;
+import static app.beverageinventory.api.sync.SyncRequests.with;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.beverageinventory.api.auth.TestUsers;
@@ -69,7 +70,7 @@ class SyncPushCatalogIT {
 
         response.then().statusCode(200);
         JsonPath body = response.jsonPath();
-        assertThat(body.getString("version")).isEqualTo("v1");
+        assertThat(body.getString("version")).isEqualTo("v2");
         assertThat(body.getList("results.type")).containsExactly("SUPPLIER", "PRODUCT");
         assertThat(body.getList("results.id")).containsExactly(supplier.toString(), product.toString());
         assertThat(body.getList("results.result")).containsExactly("applied", "applied");
@@ -77,6 +78,7 @@ class SyncPushCatalogIT {
         Map<String, Object> stored = rows.row("product", product);
         assertThat(stored).containsEntry("supplier_id", supplier).containsEntry("name", "Refrigerante Teste")
                 .containsEntry("description", "Lata 350 ml").containsEntry("units_per_package", 12)
+                .containsEntry("package_type", "BUNDLE")
                 .containsEntry("min_stock", 10).containsEntry("target_stock", 24).containsEntry("updated_at", at);
         assertThat(rows.row("supplier", supplier)).containsEntry("name", "Distribuidora Teste")
                 .containsEntry("whatsapp", "+55 67 99999-0000").containsEntry("notes", "Entrega às terças");
@@ -120,7 +122,7 @@ class SyncPushCatalogIT {
 
         Response response = push(actors.staffToken(), List.of(
                 supplier(supplier, "Editado pela equipe", now(), null),
-                SyncRequests.count(count, supplier, actors.staff(), now(),
+                SyncRequests.count(count, actors.staff(), now(),
                         List.of(SyncRequests.line(UUID.randomUUID(), product, 7)))));
 
         assertThat(results(response)).containsExactly("forbidden", "applied");
@@ -213,6 +215,46 @@ class SyncPushCatalogIT {
         assertThat(results(response)).containsExactly("applied", "invalid", "applied");
         assertThat(reasons(response)).containsExactly(null, "MIN_STOCK_ABOVE_TARGET", null);
         assertThat(rows.rowsWithId("product", broken)).isZero();
+    }
+
+    @Test
+    void aSingleUnitIsAPackageOfOneAndAnUnknownPackageTypeIsMalformed() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID single = rows.newProduct();
+        UUID singleOfTwelve = rows.newProduct();
+        UUID unknown = rows.newProduct();
+        Instant at = now();
+
+        Response response = push(actors.managerToken(), List.of(
+                supplier(supplier, "Distribuidora Teste", at, null),
+                with(with(product(single, supplier, "Vinho Teste", at), "packageType", "UNIT"), "unitsPerPackage", 1),
+                with(product(singleOfTwelve, supplier, "Suco Teste", at), "packageType", "UNIT"),
+                with(product(unknown, supplier, "Refrigerante Teste", at), "packageType", "PALLET")));
+
+        assertThat(results(response)).containsExactly("applied", "applied", "invalid", "invalid");
+        assertThat(reasons(response)).containsExactly(null, null, "UNIT_HOLDS_ONE", "MALFORMED_ITEM");
+        assertThat(rows.row("product", single)).containsEntry("package_type", "UNIT")
+                .containsEntry("units_per_package", 1);
+        assertThat(rows.rowsWithId("product", singleOfTwelve)).isZero();
+        assertThat(rows.rowsWithId("product", unknown)).isZero();
+    }
+
+    /** A queue filled by a build from before the package types (#118): the same default as V7. */
+    @Test
+    void aProductQueuedWithoutAPackageTypeGetsTheDefaultOfItsUnits() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID twelve = rows.newProduct();
+        UUID one = rows.newProduct();
+        Instant at = now();
+
+        Response response = push(actors.managerToken(), List.of(
+                supplier(supplier, "Distribuidora Teste", at, null),
+                with(product(twelve, supplier, "Refrigerante Teste", at), "packageType", null),
+                with(with(product(one, supplier, "Vinho Teste", at), "packageType", null), "unitsPerPackage", 1)));
+
+        assertThat(results(response)).containsExactly("applied", "applied", "applied");
+        assertThat(rows.row("product", twelve)).containsEntry("package_type", "BOX");
+        assertThat(rows.row("product", one)).containsEntry("package_type", "UNIT");
     }
 
     @Test

@@ -33,8 +33,8 @@ public class StockCountRepository {
     // store it once. The second INSERT waits for the first transaction, then
     // meets the primary key and inserts nothing, without an error that would
     // abort its transaction; the service reports a duplicate.
-    private static final String INSERT_COUNT = "INSERT INTO stock_count (id, supplier_id, author_id, sender_id,"
-            + " counted_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING";
+    private static final String INSERT_COUNT = "INSERT INTO stock_count (id, author_id, sender_id, counted_at)"
+            + " VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING";
 
     private static final String INSERT_LINE = "INSERT INTO stock_count_item (id, stock_count_id, product_id,"
             + " quantity, note) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING";
@@ -80,10 +80,9 @@ public class StockCountRepository {
         try (Connection connection = dataSource.getConnection()) {
             try (PreparedStatement insert = connection.prepareStatement(INSERT_COUNT)) {
                 insert.setObject(1, count.id());
-                insert.setObject(2, count.supplierId());
-                insert.setObject(3, count.authorId());
-                insert.setObject(4, senderId);
-                insert.setTimestamp(5, Timestamp.from(count.countedAt()));
+                insert.setObject(2, count.authorId());
+                insert.setObject(3, senderId);
+                insert.setTimestamp(4, Timestamp.from(count.countedAt()));
                 if (insert.executeUpdate() == 0) {
                     return false;
                 }

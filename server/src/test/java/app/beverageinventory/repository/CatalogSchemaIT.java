@@ -14,6 +14,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Constraints of supplier and product (#44). Each test runs in a transaction that is rolled back. */
 @QuarkusTest
@@ -61,6 +63,35 @@ class CatalogSchemaIT {
         UUID supplier = rows.supplier();
 
         assertRejected(CHECK, "product_units_per_package_check", () -> rows.product(supplier, 0, null, null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BOX", "BUNDLE", "CRATE", "UNIT"})
+    void acceptsEveryPackageTypeWithOneUnit(String packageType) throws SQLException {
+        UUID supplier = rows.supplier();
+
+        assertThatCode(() -> rows.product(supplier, packageType, 1, null, null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsAnUnknownPackageType() throws SQLException {
+        UUID supplier = rows.supplier();
+
+        assertRejected(CHECK, "product_package_type_check", () -> rows.product(supplier, "PALLET", 6, null, null));
+    }
+
+    @Test
+    void rejectsAProductWithoutAPackageType() throws SQLException {
+        UUID supplier = rows.supplier();
+
+        assertRejected(NOT_NULL, "package_type", () -> rows.product(supplier, null, 6, null, null));
+    }
+
+    @Test
+    void rejectsASingleUnitThatHoldsMoreThanOne() throws SQLException {
+        UUID supplier = rows.supplier();
+
+        assertRejected(CHECK, "product_unit_holds_one_check", () -> rows.product(supplier, "UNIT", 6, null, null));
     }
 
     @Test

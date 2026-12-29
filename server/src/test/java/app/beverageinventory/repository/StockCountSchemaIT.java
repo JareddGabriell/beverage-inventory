@@ -5,6 +5,7 @@ import static app.beverageinventory.repository.SchemaRows.FOREIGN_KEY;
 import static app.beverageinventory.repository.SchemaRows.UNIQUE;
 import static app.beverageinventory.repository.SchemaRows.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -46,6 +47,12 @@ class StockCountSchemaIT {
         rows.stockCountItem(count, product, 0);
 
         assertThat(rows.longValue("SELECT count(*) FROM stock_count_item WHERE stock_count_id = ?", count)).isEqualTo(1);
+    }
+
+    /** A count is of the whole stock since V7. The counts made before it keep their supplier. */
+    @Test
+    void acceptsACountWithoutASupplier() {
+        assertThatCode(() -> rows.stockCount(null, staff, staff)).doesNotThrowAnyException();
     }
 
     @Test
