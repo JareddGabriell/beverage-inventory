@@ -3,7 +3,6 @@ package app.beverageinventory.data.local
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.Product
-import app.beverageinventory.domain.StockLevels
 import app.beverageinventory.domain.Supplier
 import app.cash.turbine.test
 import assertk.assertThat
@@ -43,7 +42,7 @@ class OrderRepositoryTest {
         assertThat(stock.lines.map { it.productId to it.units })
             .containsExactly(water.id to 30, soda.id to 0, juice.id to 7)
         assertThat(stock.lines.last().product).isEqualTo(
-            Product(juice.id, aurora.id, "Suco de uva", PackageType.BUNDLE, unitsPerPackage = 6, StockLevels(minimum = 10, target = 24)),
+            Product(juice.id, aurora.id, "Suco de uva", PackageType.BUNDLE, unitsPerPackage = 6),
         )
         assertThat(stock.suppliers).containsExactly(
             Supplier(aurora.id, "Aurora", whatsapp = "5500900000000"),

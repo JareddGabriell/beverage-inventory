@@ -143,6 +143,20 @@ class ChangePullerTest {
         assertThat(phone.database.productDao().observeBySupplier(supplier.id).first()).isEmpty()
     }
 
+    /** A server from before #123 still sends the minimum and the target stock. The columns stay unused. */
+    @Test
+    fun theStockLevelsOfAnOlderServerAreNotStored() = runTest {
+        phone.signIn()
+        val product = aProduct(UUID.randomUUID())
+        val levels = mapOf("minStock" to JsonPrimitive(10), "targetStock" to JsonPrimitive(24))
+        val pulled = PulledChange("PRODUCT", JsonObject(product.pulled().payload + levels))
+        phone.pullAnswer = { page(listOf(pulled), cursor = "c1") }
+
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.success())
+
+        assertThat(phone.database.productDao().find(product.id)).isEqualTo(product)
+    }
+
     @Test
     fun aCountFromAnotherPhoneIsStoredWithItsItems() = runTest {
         phone.signIn()
@@ -192,7 +206,7 @@ class ChangePullerTest {
     fun aPendingProductEditIsKeptAgainstAnOlderServerVersion() = runTest {
         phone.signIn(manager, role = "manager")
         val product = aProduct(UUID.randomUUID())
-        val edited = product.copy(targetStock = 36, updatedAt = EDITED_AT.plusSeconds(60))
+        val edited = product.copy(unitsPerPackage = 12, updatedAt = EDITED_AT.plusSeconds(60))
         phone.catalog.saveProduct(edited, manager)
         phone.losesAnswers = true
         phone.pullAnswer = { page(listOf(product.pulled()), cursor = "c1") }

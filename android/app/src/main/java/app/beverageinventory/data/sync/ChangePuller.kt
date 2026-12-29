@@ -261,8 +261,6 @@ private fun ProductPayload.toEntity() = ProductEntity(
     description = description,
     packageType = packageType ?: PackageType.defaultFor(unitsPerPackage),
     unitsPerPackage = unitsPerPackage,
-    minStock = minStock,
-    targetStock = targetStock,
     updatedAt = Instant.parse(updatedAt),
     deletedAt = deletedAt?.let(Instant::parse),
 )

@@ -62,8 +62,7 @@ final class SyncRequests {
         return item("SUPPLIER", payload);
     }
 
-    static Map<String, Object> product(UUID id, UUID supplierId, String name, Integer minStock, Integer targetStock,
-            Instant updatedAt, Instant deletedAt) {
+    static Map<String, Object> product(UUID id, UUID supplierId, String name, Instant updatedAt) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("id", id.toString());
         payload.put("supplierId", supplierId.toString());
@@ -71,15 +70,9 @@ final class SyncRequests {
         payload.put("description", "Lata 350 ml");
         payload.put("packageType", "BUNDLE");
         payload.put("unitsPerPackage", 12);
-        payload.put("minStock", minStock);
-        payload.put("targetStock", targetStock);
         payload.put("updatedAt", time(updatedAt));
-        payload.put("deletedAt", time(deletedAt));
+        payload.put("deletedAt", null);
         return item("PRODUCT", payload);
-    }
-
-    static Map<String, Object> product(UUID id, UUID supplierId, String name, Instant updatedAt) {
-        return product(id, supplierId, name, 10, 24, updatedAt, null);
     }
 
     static Map<String, Object> count(UUID id, UUID authorId, Instant countedAt, List<Map<String, Object>> lines) {

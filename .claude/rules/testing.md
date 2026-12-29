@@ -5,7 +5,7 @@
 | Layer | Server | Android |
 |---|---|---|
 | Unit | JUnit + AssertJ | JUnit + coroutines-test + Turbine + MockK + AssertK |
-| Property | jqwik (order math, idempotency) | jqwik on `:core:domain` |
+| Property | jqwik (package rules, idempotency) | jqwik on `:core:domain` |
 | Integration | `@QuarkusTest` + RestAssured + Testcontainers (real PostgreSQL) | Room in-memory + `MigrationTestHelper`, `work-testing` |
 | Architecture | ArchUnit (package boundaries, no cycles) | n/a |
 | UI | n/a | Compose UI Test on Robolectric |

@@ -43,7 +43,7 @@ class PushItemTest {
     }
 
     private static PushItem.Product product() {
-        return new PushItem.Product(ID, OTHER, "Refrigerante Teste", "Lata 350 ml", PackageType.BOX, 12, 10, 24, AT, null);
+        return new PushItem.Product(ID, OTHER, "Refrigerante Teste", "Lata 350 ml", PackageType.BOX, 12, AT, null);
     }
 
     private static PushItem.Count count() {

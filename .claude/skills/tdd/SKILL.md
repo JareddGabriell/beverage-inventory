@@ -43,49 +43,41 @@ Start with a test that reproduces the bug as reported, and confirm it fails the 
 
 ### Domain unit test (JUnit + AssertJ)
 
-Suggested order rule: when the last count is at or below the minimum, order `target - counted`, rounded up to whole packages.
+Package rule: a product sold by the unit (`UNIT`) holds exactly 1, and any other package holds 1 or more.
 
-Pure business rules live under `app.beverageinventory.domain` (here `domain.order`): that package may depend only on the JDK, and it is the one PIT mutates.
+Pure business rules live under `app.beverageinventory.domain`: that package may depend only on the JDK, and it is the one PIT mutates.
 
 ```java
-package app.beverageinventory.domain.order;
+package app.beverageinventory.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-class SuggestedQuantityTest {
+class PackageTypeTest {
 
     @Test
-    void roundsUpToWholePackages() {
-        // min 10, target 24, counted 7, 6 units per package -> needs 17 -> 3 packages
-        var quantity = SuggestedQuantity.packagesToOrder(7, 10, 24, 6);
-
-        assertThat(quantity).isEqualTo(3);
+    void aSingleUnitHoldsExactlyOne() {
+        assertThat(PackageType.UNIT.holds(1)).isTrue();
+        assertThat(PackageType.UNIT.holds(2)).isFalse();
     }
 
     @Test
-    void ordersNothingAboveTheMinimum() {
-        assertThat(SuggestedQuantity.packagesToOrder(11, 10, 24, 6)).isZero();
+    void aBoxHoldsOneOrMore() {
+        assertThat(PackageType.BOX.holds(0)).isFalse();
+        assertThat(PackageType.BOX.holds(12)).isTrue();
     }
 }
 ```
 
-Red: the first run fails because `packagesToOrder` returns a placeholder `0`, not because the class is missing. Create the method returning `0` first if needed, so the failure is on the assertion. Run it with `./gradlew unitTest --tests '*SuggestedQuantityTest'`.
+Red: the first run fails because `holds` returns a placeholder `false`, not because the class is missing. Create the method returning `false` first if needed, so the failure is on the assertion. Run it with `./gradlew unitTest --tests '*PackageTypeTest'`.
 
 ### Property test (jqwik)
 
 ```java
 @Property
-void neverOrdersLessThanTheGap(@ForAll @IntRange(min = 0, max = 500) int counted,
-                               @ForAll @IntRange(min = 1, max = 48) int unitsPerPackage) {
-    int min = 10, target = 24;
-    Assume.that(counted <= min);
-
-    int packages = SuggestedQuantity.packagesToOrder(counted, min, target, unitsPerPackage);
-
-    assertThat(packages * unitsPerPackage).isGreaterThanOrEqualTo(target - counted);
-    assertThat((packages - 1) * unitsPerPackage).isLessThan(target - counted);
+void theDefaultTypeHoldsTheUnitsItWasChosenFor(@ForAll @IntRange(min = 1, max = 1_000_000) int units) {
+    assertThat(PackageType.defaultFor(units).holds(units)).isTrue();
 }
 ```
 

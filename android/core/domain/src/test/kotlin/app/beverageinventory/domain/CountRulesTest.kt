@@ -2,9 +2,7 @@ package app.beverageinventory.domain
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
-import assertk.assertions.isFalse
 import assertk.assertions.isNull
-import assertk.assertions.isTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -48,14 +46,5 @@ class CountRulesTest {
     fun `a sum that does not fit in an Int is not made`() {
         assertThat(CountRules.plusPackage("${Int.MAX_VALUE - 6}", unitsPerPackage = 6)).isEqualTo(Int.MAX_VALUE)
         assertThat(CountRules.plusPackage("${Int.MAX_VALUE - 5}", unitsPerPackage = 6)).isNull()
-    }
-
-    @Test
-    fun `a product is low at its minimum and below`() {
-        val levels = StockLevels(minimum = 10, target = 24)
-
-        assertThat(levels.isLow(units = 9)).isTrue()
-        assertThat(levels.isLow(units = 10)).isTrue()
-        assertThat(levels.isLow(units = 11)).isFalse()
     }
 }

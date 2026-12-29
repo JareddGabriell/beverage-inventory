@@ -41,8 +41,7 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
     }
 
     public record ProductPayload(String id, String supplierId, String name, String description, String packageType,
-            int unitsPerPackage, Integer minStock, Integer targetStock, String updatedAt, String deletedAt)
-            implements Payload {
+            int unitsPerPackage, String updatedAt, String deletedAt) implements Payload {
     }
 
     public record CountPayload(String id, String authorId, String countedAt, List<CountItemPayload> items)
@@ -77,8 +76,7 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
             case PulledChange.Product product -> new Change("PRODUCT",
                     new ProductPayload(product.id().toString(), product.supplierId().toString(), product.name(),
                             product.description(), product.packageType().name(), product.unitsPerPackage(),
-                            product.minStock(), product.targetStock(), time(product.updatedAt()),
-                            time(product.deletedAt())));
+                            time(product.updatedAt()), time(product.deletedAt())));
             case PulledChange.Count count -> new Change("COUNT",
                     new CountPayload(count.id().toString(), count.authorId().toString(),
                             time(count.countedAt()),

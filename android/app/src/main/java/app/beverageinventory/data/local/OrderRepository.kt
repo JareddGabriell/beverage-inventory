@@ -35,5 +35,5 @@ class OrderRepository @Inject constructor(private val database: AppDatabase) {
     private fun SupplierEntity.toDomain() = Supplier(id, name, whatsapp, isDeleted = deletedAt != null)
 
     private fun ProductEntity.toDomain() =
-        Product(id, supplierId, name, packageType, unitsPerPackage, stockLevels(), isDeleted = deletedAt != null)
+        Product(id, supplierId, name, packageType, unitsPerPackage, isDeleted = deletedAt != null)
 }

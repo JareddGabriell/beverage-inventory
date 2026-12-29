@@ -139,6 +139,7 @@
     <string name="rejection_text_too_long">Um dos textos passa do tamanho máximo.</string>
     <string name="rejection_units_per_package_below_one">Cada conjunto precisa ter pelo menos 1 unidade.</string>
     <string name="rejection_unit_holds_one">Um produto vendido por unidade precisa ter exatamente 1 unidade.</string>
+    <!-- The next three are of before #123: the server no longer gives these reasons, but a queue can still hold them. -->
     <string name="rejection_stock_pair_incomplete">O estoque mínimo e o ideal precisam ser preenchidos juntos.</string>
     <string name="rejection_min_stock_negative">O estoque mínimo não pode ser negativo.</string>
     <string name="rejection_min_stock_above_target">O estoque mínimo não pode ser maior que o ideal.</string>

@@ -27,7 +27,6 @@ class CountOrderProperties {
                 name = "Produto $index",
                 packageType = PackageType.BOX,
                 unitsPerPackage = 6,
-                stockLevels = null,
                 isDeleted = line.isDeleted,
             )
         }

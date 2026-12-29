@@ -101,7 +101,7 @@ public class SyncPushService {
     private PushResult applyProduct(PushItem.Product product) {
         Optional<PushReason> problem = timeProblem(product.updatedAt(), product.deletedAt())
                 .or(() -> PushRules.product(product.name(), product.description(), product.packageType(),
-                        product.unitsPerPackage(), product.minStock(), product.targetStock()));
+                        product.unitsPerPackage()));
         if (problem.isPresent()) {
             return refused(product, PushStatus.INVALID, problem.get());
         }

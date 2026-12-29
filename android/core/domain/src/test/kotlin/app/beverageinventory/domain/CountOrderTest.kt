@@ -21,7 +21,6 @@ class CountOrderTest {
         name = name,
         packageType = PackageType.BOX,
         unitsPerPackage = 12,
-        stockLevels = null,
         isDeleted = isDeleted,
     )
 
