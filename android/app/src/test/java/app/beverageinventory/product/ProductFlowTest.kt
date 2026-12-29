@@ -20,7 +20,6 @@ import app.beverageinventory.data.local.AppDatabase
 import app.beverageinventory.data.local.DatabaseModule
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
@@ -30,6 +29,7 @@ import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.settings.InMemorySettings
 import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import assertk.assertThat
 import assertk.assertions.isEmpty
 import dagger.hilt.android.testing.BindValue
@@ -39,7 +39,6 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import java.time.Clock
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +55,9 @@ class ProductFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @BindValue
@@ -73,10 +75,7 @@ class ProductFlowTest {
     val store: DataStore<Session?> = sessions
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
-
-    @After
-    fun closeDatabase() = database.close()
+    val database: AppDatabase = room.database
 
     private val supplier = aSupplier(name = "Aurora")
 

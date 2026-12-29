@@ -16,7 +16,6 @@ import app.beverageinventory.MainActivity
 import app.beverageinventory.data.local.AppDatabase
 import app.beverageinventory.data.local.DatabaseModule
 import app.beverageinventory.data.local.anOutboxEntry
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
@@ -29,6 +28,7 @@ import app.beverageinventory.data.staff.FakeStaffApi
 import app.beverageinventory.data.staff.StaffApi
 import app.beverageinventory.data.staff.StaffModule
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -36,7 +36,6 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import java.time.Clock
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +58,9 @@ class SharedPhoneTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @BindValue
@@ -76,16 +78,13 @@ class SharedPhoneTest {
     val store: DataStore<Session?> = sessions
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
+    val database: AppDatabase = room.database
 
     @BindValue
     val staffApi: StaffApi = FakeStaffApi().apply {
         listed = { listOf(FakeStaffApi.bruno) }
         invited = { FakeStaffApi.invite }
     }
-
-    @After
-    fun closeDatabase() = database.close()
 
     @Test
     fun afterASignOutTheNextUserStartsOnTheFirstTab() {

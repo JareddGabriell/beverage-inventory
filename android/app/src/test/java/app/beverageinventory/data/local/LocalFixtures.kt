@@ -6,15 +6,17 @@ import androidx.test.core.app.ApplicationProvider
 import app.beverageinventory.domain.PackageType
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.Executor
 
 /** Invented rows for the tests of the local database. Ids are random unless a test names them. */
 
 val EDITED_AT: Instant = Instant.parse("2026-03-14T12:00:00Z")
 
-fun inMemoryDatabase(): AppDatabase = Room.inMemoryDatabaseBuilder(
+/** [queries] runs the queries and the transactions, or the threads of Room when it is null. */
+fun inMemoryDatabase(queries: Executor? = null): AppDatabase = Room.inMemoryDatabaseBuilder(
     ApplicationProvider.getApplicationContext<Context>(),
     AppDatabase::class.java,
-).build()
+).apply { if (queries != null) setQueryExecutor(queries) }.build()
 
 fun aSupplier(
     name: String = "Distribuidora Aurora",

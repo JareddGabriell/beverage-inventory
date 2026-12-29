@@ -17,7 +17,6 @@ import app.beverageinventory.data.local.AppDatabase
 import app.beverageinventory.data.local.DatabaseModule
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.anOutboxEntry
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
@@ -27,6 +26,7 @@ import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.settings.InMemorySettings
 import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import dagger.hilt.android.testing.BindValue
@@ -36,7 +36,6 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import java.time.Clock
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +55,9 @@ class SignOutFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     /** The session of the fakes is good at this time. */
@@ -72,10 +74,7 @@ class SignOutFlowTest {
     val store: DataStore<Session?> = InMemoryStore(SessionFakes.session())
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
-
-    @After
-    fun closeDatabase() = database.close()
+    val database: AppDatabase = room.database
 
     @Test
     fun withNothingToSendTheLoginShowsAtOnce() {

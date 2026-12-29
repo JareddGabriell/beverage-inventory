@@ -15,7 +15,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
 import app.beverageinventory.data.local.AppDatabase
 import app.beverageinventory.data.local.DatabaseModule
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
@@ -25,6 +24,7 @@ import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.settings.ThemeMode
 import app.beverageinventory.data.settings.ThemeRepository
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import dagger.hilt.android.testing.BindValue
@@ -36,7 +36,6 @@ import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +53,9 @@ class ThemeFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     /** The clock of the session, which would have expired on the real one. */
@@ -61,7 +63,7 @@ class ThemeFlowTest {
     val clock: Clock = SessionFakes.clock
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
+    val database: AppDatabase = room.database
 
     @BindValue
     val api: AuthApi = FakeAuthApi()
@@ -74,9 +76,6 @@ class ThemeFlowTest {
 
     @Before
     fun inject() = hilt.inject()
-
-    @After
-    fun closeDatabase() = database.close()
 
     @Test
     fun staffChoosesTheThemeInTheAccount() {

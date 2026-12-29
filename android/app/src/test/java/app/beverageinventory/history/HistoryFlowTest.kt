@@ -22,7 +22,6 @@ import app.beverageinventory.data.local.aCount
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
 import app.beverageinventory.data.local.anItem
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.network.NetworkModule
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
@@ -33,6 +32,7 @@ import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.settings.InMemorySettings
 import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -41,7 +41,6 @@ import dagger.hilt.android.testing.UninstallModules
 import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +58,9 @@ class HistoryFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @BindValue
@@ -76,7 +78,7 @@ class HistoryFlowTest {
     val store: DataStore<Session?> = InMemoryStore(session)
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
+    val database: AppDatabase = room.database
 
     private val supplier = aSupplier(name = "Aurora", deletedAt = SessionFakes.NOW)
     /** Deleted since the count, so its name shows in the history only. */
@@ -90,9 +92,6 @@ class HistoryFlowTest {
         CountRepository(database, OutboxWriter(database, clock), NetworkModule.json())
             .saveCount(count, listOf(anItem(count.id, juice.id, quantity = 9, note = "2 trincadas")))
     }
-
-    @After
-    fun closeDatabase() = database.close()
 
     @Test
     fun aTapOnACountShowsItsQuantitiesNotesAndStatusAndBackReturnsToTheHistory() {

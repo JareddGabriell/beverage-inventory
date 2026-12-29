@@ -16,7 +16,6 @@ import app.beverageinventory.data.local.OutboxWriter
 import app.beverageinventory.data.local.PullStuckEntity
 import app.beverageinventory.data.local.aCount
 import app.beverageinventory.data.local.anItem
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.network.NetworkModule
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
@@ -27,6 +26,7 @@ import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.settings.InMemorySettings
 import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -35,7 +35,6 @@ import dagger.hilt.android.testing.UninstallModules
 import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +51,9 @@ class DeviceQueueFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @BindValue
@@ -69,10 +71,7 @@ class DeviceQueueFlowTest {
     val store: DataStore<Session?> = InMemoryStore(session)
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
-
-    @After
-    fun closeDatabase() = database.close()
+    val database: AppDatabase = room.database
 
     /** A count the server rejected and a stuck pull: the queue is empty, and yet it is not synced. */
     @Test

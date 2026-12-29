@@ -34,7 +34,6 @@ import app.beverageinventory.data.local.aCount
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
 import app.beverageinventory.data.local.anItem
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
@@ -45,6 +44,7 @@ import app.beverageinventory.data.settings.InMemorySettings
 import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
 import app.beverageinventory.domain.PackageType
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import app.beverageinventory.testing.MovableClock
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -56,7 +56,6 @@ import dagger.hilt.android.testing.UninstallModules
 import java.time.Clock
 import java.time.Duration
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,6 +74,9 @@ class OrderFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @BindValue
@@ -92,7 +94,7 @@ class OrderFlowTest {
     val store: DataStore<Session?> = InMemoryStore(SessionFakes.session(role = "manager"))
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
+    val database: AppDatabase = room.database
 
     private val aurora = aSupplier(name = "Aurora").copy(whatsapp = "5511900000000")
     private val boreal = aSupplier(name = "Boreal").copy(whatsapp = null)
@@ -109,9 +111,6 @@ class OrderFlowTest {
         val items = listOf(anItem(count.id, juice.id, quantity = 7), anItem(count.id, wine.id, quantity = 3))
         database.countDao().insertIfAbsent(count, items)
     }
-
-    @After
-    fun closeDatabase() = database.close()
 
     @Test
     fun theManagerSendsTheOrderToTwoSuppliersInARow() {

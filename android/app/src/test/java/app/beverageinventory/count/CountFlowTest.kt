@@ -24,7 +24,6 @@ import app.beverageinventory.data.local.AppDatabase
 import app.beverageinventory.data.local.DatabaseModule
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
@@ -34,6 +33,7 @@ import app.beverageinventory.data.session.SessionModule
 import app.beverageinventory.data.settings.InMemorySettings
 import app.beverageinventory.data.settings.SettingsDataStoreModule
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
@@ -47,7 +47,6 @@ import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -65,6 +64,9 @@ class CountFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @BindValue
@@ -84,7 +86,7 @@ class CountFlowTest {
     val store: DataStore<Session?> = sessions
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
+    val database: AppDatabase = room.database
 
     private val supplier = aSupplier(name = "Aurora")
 
@@ -99,9 +101,6 @@ class CountFlowTest {
         listOf(supplier, another).forEach { database.supplierDao().upsert(it) }
         listOf(juice, water).forEach { database.productDao().upsert(it) }
     }
-
-    @After
-    fun closeDatabase() = database.close()
 
     @Test
     fun staffSavesAPartialCountAndSeesItAsTheLastOne() {
