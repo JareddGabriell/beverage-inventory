@@ -35,13 +35,13 @@ data class ProductEditorKey(val supplierId: String, val productId: String?) : Na
 @Serializable
 data object CountKey : NavKey
 
-/** The tab of the suggested orders, for the manager only (#67). */
+/** The tab of the orders, for the manager only: the counts, since an order starts from one (#121). */
 @Serializable
 data object OrdersKey : NavKey
 
-/** The suggested order of the supplier [supplierId], opened from the orders tab. */
+/** The order from the count [countId], opened from the orders tab. */
 @Serializable
-data class SupplierOrderKey(val supplierId: String) : NavKey
+data class OrderKey(val countId: String) : NavKey
 
 /** The tab of the count history (#66). */
 @Serializable

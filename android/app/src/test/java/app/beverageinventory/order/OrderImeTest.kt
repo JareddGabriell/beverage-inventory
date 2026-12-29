@@ -13,46 +13,45 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.domain.PackageType
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import assertk.assertThat
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThanOrEqualTo
 import java.util.UUID
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** The keyboard (IME) covers neither the message being edited nor the buttons below it. */
+/** The keyboard (IME) covers neither the field being typed in nor the buttons, in both steps of an order. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h891dp")
-class SupplierOrderImeTest {
+class OrderImeTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var keyboardTop = 0.dp
 
-    @Before
-    fun showAnOrder() {
-        val lines = List(4) { OrderLine(UUID.randomUUID(), "Suco $it", countedUnits = 7, target = 24, unitsPerPackage = 6, packages = 3) }
-        val order = SupplierOrderUiState("Aurora", whatsapp = null, lines, message = "Olá!\n• Suco: 18 un\nObrigado!")
+    private fun show(state: OrderUiState) {
         compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
         compose.setContent {
             BeverageInventoryTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
                     Box(Modifier.padding(padding)) {
-                        SupplierOrderScreen(order, SupplierOrderActions())
+                        OrderScreen(state, OrderActions())
                     }
                 }
             }
@@ -62,9 +61,46 @@ class SupplierOrderImeTest {
     }
 
     @Test
+    fun thePackagesBeingTypedScrollAboveTheKeyboard() {
+        show(products)
+        val fields = compose.onAllNodes(hasSetTextAction())
+        // One where the keyboard comes up. The list also composes items below the screen, which have no bounds.
+        val covered = fields.fetchSemanticsNodes().indices.last { fields[it].getBoundsInRoot().bottom > keyboardTop }
+        fields[covered].performClick()
+
+        assertTheFocusedFieldEndsAboveTheKeyboard()
+    }
+
+    @Test
+    fun theKeyboardDoesNotCoverTheButtonOfTheReview() {
+        show(products)
+        openTheKeyboard()
+
+        assertAboveTheKeyboard("Revisar pedido")
+    }
+
+    @Test
     fun theMessageBeingEditedScrollsAboveTheKeyboard() {
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction())
-        compose.onNode(hasSetTextAction()).performClick()
+        show(review)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Boreal"))
+        compose.onAllNodes(hasSetTextAction()).onLast().performClick()
+
+        assertTheFocusedFieldEndsAboveTheKeyboard()
+    }
+
+    @Test
+    fun theKeyboardDoesNotCoverTheButtonsOfAMessage() {
+        show(review.copy(messages = review.messages.takeLast(1)))
+        openTheKeyboard()
+
+        compose.onNodeWithText("Copiar mensagem").performScrollTo()
+
+        for (button in listOf("Enviar no WhatsApp", "Copiar mensagem")) {
+            assertThat(compose.onNodeWithText(button).getBoundsInRoot().bottom.value).isLessThanOrEqualTo(keyboardTop.value + 1)
+        }
+    }
+
+    private fun assertTheFocusedFieldEndsAboveTheKeyboard() {
         assertThat(compose.onNode(isFocused()).getBoundsInRoot().bottom.value).isGreaterThan(keyboardTop.value)
 
         openTheKeyboard()
@@ -72,14 +108,9 @@ class SupplierOrderImeTest {
         assertThat(compose.onNode(isFocused()).getBoundsInRoot().bottom.value).isLessThanOrEqualTo(keyboardTop.value + 1)
     }
 
-    @Test
-    fun theKeyboardDoesNotCoverTheButtons() {
-        openTheKeyboard()
-
-        for (button in listOf("Enviar no WhatsApp", "Copiar mensagem")) {
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(button))
-            assertThat(compose.onNodeWithText(button).getBoundsInRoot().bottom.value).isLessThanOrEqualTo(keyboardTop.value + 1)
-        }
+    private fun assertAboveTheKeyboard(button: String) {
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(button))
+        assertThat(compose.onNodeWithText(button).getBoundsInRoot().bottom.value).isLessThanOrEqualTo(keyboardTop.value + 1)
     }
 
     private fun openTheKeyboard() {
@@ -98,5 +129,17 @@ class SupplierOrderImeTest {
     private companion object {
         /** Half the screen. */
         val KEYBOARD_HEIGHT = 440.dp
+
+        val products = OrderUiState(
+            loaded = true,
+            lines = List(12) { OrderLine(UUID.randomUUID(), "Suco $it", "Aurora", SoldAs(PackageType.BUNDLE, 6), countedUnits = 7) },
+        )
+        val review = OrderUiState(
+            loaded = true,
+            reviewing = true,
+            messages = listOf("Aurora", "Boreal").map {
+                SupplierMessage(UUID.randomUUID(), it, whatsapp = null, "Olá!\n• Suco: 3 fardos (18 un)\nObrigado!")
+            },
+        )
     }
 }

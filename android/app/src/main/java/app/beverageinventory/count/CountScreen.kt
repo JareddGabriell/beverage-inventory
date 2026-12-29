@@ -55,6 +55,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.beverageinventory.R
 import app.beverageinventory.domain.PackageType
+import app.beverageinventory.ui.form.DiscardDialog
 import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.theme.AppButton
 import app.beverageinventory.ui.theme.AppOutlinedButton
@@ -364,12 +365,11 @@ internal fun IncompleteCountDialog(leftOut: Int, onConfirm: () -> Unit, onDismis
 /** Asks before going back loses a count that is not saved. */
 @Composable
 internal fun DiscardCountDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.count_discard_title)) },
-        text = { Text(stringResource(R.string.count_discard_message)) },
-        confirmButton = { AppTextButton(onClick = onConfirm) { Text(stringResource(R.string.count_discard_confirm)) } },
-        dismissButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    DiscardDialog(
+        title = stringResource(R.string.count_discard_title),
+        message = stringResource(R.string.count_discard_message),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
 }
 

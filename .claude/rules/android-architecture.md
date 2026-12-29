@@ -28,7 +28,7 @@ Applies to everything under `android/`. Package: `app.beverageinventory`. minSdk
 
 ## Modules
 
-- `:core:domain` is pure Kotlin/JVM with no Android dependency: entities, value objects, the suggested-order calculation and validation rules.
+- `:core:domain` is pure Kotlin/JVM with no Android dependency: entities, value objects, the order built from a count and validation rules.
 - NEVER import `android.*`, `androidx.*` or any Android library in `:core:domain`.
 - `:app` depends on `:core:domain`, never the other way around.
 

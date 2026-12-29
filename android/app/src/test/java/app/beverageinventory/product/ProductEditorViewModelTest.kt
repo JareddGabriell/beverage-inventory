@@ -258,7 +258,7 @@ class ProductEditorViewModelTest {
         editor.onSave()
         editor.uiState.first { it.finished }
 
-        // The stock levels stay: the alert of the count (until #119) and the suggested order (until #121) read them.
+        // The stock levels stay as they were until #123 removes them.
         assertThat(products()).containsExactly(stored.copy(name = "Suco de uva integral", updatedAt = SessionFakes.NOW))
     }
 

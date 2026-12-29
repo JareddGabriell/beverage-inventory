@@ -74,8 +74,8 @@ class ProductEditorViewModel @AssistedInject constructor(
 
     /**
      * The product as it was read, null for a new one. Its stock levels are
-     * saved again as they are: the editor does not show them, but the alert
-     * of the count (until #119) and the suggested order (until #121) read them.
+     * saved again as they are: the editor does not show them, and nothing
+     * reads them any more (#123 removes them).
      */
     private var stored: ProductEntity? = null
 

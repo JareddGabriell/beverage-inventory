@@ -42,18 +42,18 @@ import app.beverageinventory.navigation.CountDetailKey
 import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.HistoryKey
+import app.beverageinventory.navigation.OrderKey
 import app.beverageinventory.navigation.OrdersKey
 import app.beverageinventory.navigation.ProductEditorKey
 import app.beverageinventory.navigation.StaffKey
 import app.beverageinventory.navigation.SupplierEditorKey
-import app.beverageinventory.navigation.SupplierOrderKey
 import app.beverageinventory.navigation.SupplierProductsKey
 import app.beverageinventory.navigation.SuppliersKey
 import app.beverageinventory.navigation.TabNavigation
 import app.beverageinventory.navigation.ThemeKey
 import app.beverageinventory.navigation.rememberTabNavigation
+import app.beverageinventory.order.OrderRoute
 import app.beverageinventory.order.OrdersRoute
-import app.beverageinventory.order.SupplierOrderRoute
 import app.beverageinventory.product.ProductEditorRoute
 import app.beverageinventory.product.SupplierProductsActions
 import app.beverageinventory.product.SupplierProductsRoute
@@ -203,12 +203,14 @@ private fun EntryProviderScope<NavKey>.countEntries(navigation: TabNavigation) {
     }
 }
 
-/** The suggested orders and the review of each one. Only the manager has the tab that leads here. */
+/** The counts, and the order from each one. Only the manager has the tab that leads here. */
 private fun EntryProviderScope<NavKey>.orderEntries(navigation: TabNavigation) {
     entry<OrdersKey> {
-        OrdersRoute(onOpen = { navigation.open(SupplierOrderKey(it.toString())) })
+        OrdersRoute(onOpen = { navigation.open(OrderKey(it.toString())) })
     }
-    entry<SupplierOrderKey> { key -> SupplierOrderRoute(supplierId = UUID.fromString(key.supplierId)) }
+    entry<OrderKey> { key ->
+        OrderRoute(countId = UUID.fromString(key.countId), onLeave = { navigation.finish(key) })
+    }
 }
 
 /** The history of the counts and each count of it, the same for both roles. */
@@ -228,7 +230,7 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
     StaffKey -> R.string.staff_title
     is SupplierEditorKey -> if (key.supplierId == null) R.string.supplier_new else R.string.supplier_edit
     is SupplierProductsKey -> R.string.products_title
-    is SupplierOrderKey -> R.string.order_title
+    is OrderKey -> R.string.order_title
     is CountDetailKey -> R.string.history_detail_title
     is ProductEditorKey -> if (key.productId == null) R.string.product_new else R.string.product_edit
     else -> null

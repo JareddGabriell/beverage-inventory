@@ -90,8 +90,9 @@ private fun CountHeader(count: CountDetail) {
     }
 }
 
+/** What happened to something: an [icon] and its [text]. */
 @Composable
-private fun Status(@DrawableRes icon: Int, text: String, color: Color) {
+internal fun Status(@DrawableRes icon: Int, text: String, color: Color) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), contentDescription = null, tint = color)
         Text(text = text, style = MaterialTheme.typography.labelLarge, color = color)

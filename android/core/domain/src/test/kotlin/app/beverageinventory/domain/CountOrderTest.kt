@@ -4,7 +4,9 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
@@ -85,5 +87,26 @@ class CountOrderTest {
         assertFailure {
             CountOrder.of(listOf(supplier), listOf(water), mapOf(water.id to 5), packages = mapOf(water.id to -1))
         }.isInstanceOf<IllegalArgumentException>()
+    }
+
+    @Test
+    fun `the packages typed are a whole number, and an empty field is none`() {
+        assertThat(CountOrder.packagesOf("12")).isEqualTo(12)
+        assertThat(CountOrder.packagesOf(" 3 ")).isEqualTo(3)
+        assertThat(CountOrder.packagesOf("0")).isEqualTo(0)
+        assertThat(CountOrder.packagesOf("")).isEqualTo(0)
+        assertThat(CountOrder.packagesOf("  ")).isEqualTo(0)
+    }
+
+    @Test
+    fun `packages that cannot be read are not taken for another number`() {
+        for (typed in listOf("1,5", "1.5", "-1", "2 caixas", "99999999999")) {
+            assertThat(CountOrder.packagesOf(typed), name = typed).isNull()
+        }
+    }
+
+    @Test
+    fun `an item of an order has at least one package`() {
+        assertFailure { OrderItem(water, countedUnits = 5, packages = 0) }.isInstanceOf<IllegalArgumentException>()
     }
 }

@@ -4,7 +4,9 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.UUID
+
+/** How a message names packages of one type: [one] of them ("caixa") or [many] ("caixas"). */
+data class PackageNames(val one: String, val many: String)
 
 /**
  * The user-facing texts of an order message, as format strings. They live in
@@ -12,33 +14,44 @@ import java.util.UUID
  * user-facing text.
  *
  * @property header the first line; `%1$s` is the date, dd/mm/yyyy
- * @property itemLine one line per item; `%1$s` is the product name, `%2$d` the total in units
+ * @property itemLine one line per item; `%1$s` is the product name, `%2$s` how much of it
+ * @property packages how much of a product sold in packages; `%1$d` is how many, `%2$s` their name, `%3$d` the total in units
+ * @property units how much of a product sold by the unit; `%1$d` is the total in units
+ * @property names the names of every package type but [PackageType.UNIT]
  * @property closing the last line
  */
-data class OrderMessageTexts(val header: String, val itemLine: String, val closing: String)
+data class OrderMessageTexts(
+    val header: String,
+    val itemLine: String,
+    val packages: String,
+    val units: String,
+    val names: Map<PackageType, PackageNames>,
+    val closing: String,
+) {
+    init {
+        require(names.keys.containsAll(PackageType.entries - PackageType.UNIT)) { "every package needs its names" }
+    }
+}
 
 /** Builds the WhatsApp text of a [SupplierOrder], dated by [clock] in its zone. */
 class OrderMessage(private val texts: OrderMessageTexts, private val clock: Clock) {
 
-    /**
-     * Returns the text of [order].
-     *
-     * @param adjustedPackages packages that replace the suggested ones, by product id
-     */
-    fun textOf(order: SupplierOrder, adjustedPackages: Map<UUID, Int> = emptyMap()): String {
-        for (packages in adjustedPackages.values) {
-            require(packages >= 0) { "adjusted packages must not be negative" }
-        }
+    /** The text of [order]: the first line with the date of today, the [linesOf] it and the last line. */
+    fun textOf(order: SupplierOrder): String {
         val date = LocalDate.now(clock).format(DATE)
-        val itemLines = order.items.mapNotNull { item ->
-            val packages = adjustedPackages[item.product.id] ?: item.packages
-            if (packages == 0) {
-                null
-            } else {
-                texts.itemLine.formatRoot(item.product.name, packages.toLong() * item.product.unitsPerPackage)
-            }
-        }
-        return (listOf(texts.header.formatRoot(date)) + itemLines + texts.closing).joinToString("\n")
+        return (listOf(texts.header.formatRoot(date)) + linesOf(order) + texts.closing).joinToString("\n")
+    }
+
+    /** One line per item. They change only with the order, and not with the day. */
+    fun linesOf(order: SupplierOrder): List<String> = order.items.map { item ->
+        texts.itemLine.formatRoot(item.product.name, quantityOf(item))
+    }
+
+    /** "2 fardos (24 un)", or only "5 un" for a product sold by the unit, where the packages are the units. */
+    private fun quantityOf(item: OrderItem): String {
+        val units = item.packages.toLong() * item.product.unitsPerPackage
+        val names = texts.names[item.product.packageType] ?: return texts.units.formatRoot(units)
+        return texts.packages.formatRoot(item.packages, if (item.packages == 1) names.one else names.many, units)
     }
 
     // Locale.ROOT: ASCII digits and no grouping, whatever the device locale.

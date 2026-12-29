@@ -1,35 +1,36 @@
 package app.beverageinventory.data.local
 
 import app.beverageinventory.domain.Product
-import app.beverageinventory.domain.SuggestedOrder
 import app.beverageinventory.domain.Supplier
-import app.beverageinventory.domain.SupplierOrder
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
-/** The suggested orders, from the catalog and the counts on this device. Nothing of an order is stored. */
+/** The units of a product in a count. [product] is what it is now, deleted or not, or null when this phone does not have it. */
+data class CountedLine(val productId: UUID, val units: Int, val product: Product?)
+
+/**
+ * A count as an order starts from it: its products by name, and the suppliers
+ * of now by name, the deleted ones marked. A supplier that is missing has not
+ * reached this phone yet: a pull can bring a product before its supplier.
+ */
+data class CountedStock(val lines: List<CountedLine>, val suppliers: List<Supplier>)
+
+/** What an order is built from: a count and the catalog on this device. Nothing of an order is stored. */
 class OrderRepository @Inject constructor(private val database: AppDatabase) {
 
-    /** One order per supplier with something to order, by name, each with its products by name. */
-    fun observeOrders(): Flow<List<SupplierOrder>> = combine(
-        database.supplierDao().observeAll(),
-        database.productDao().observeAll(),
-        database.countDao().observeLastCounts(),
-    ) { suppliers, products, lastCounts ->
-        SuggestedOrder.of(
+    /** The count [countId], which never changes, with its products and suppliers as they change. */
+    fun observeCount(countId: UUID): Flow<CountedStock> = combine(
+        database.countDao().observeItems(countId),
+        database.supplierDao().observeAllWithDeleted(),
+    ) { items, suppliers ->
+        CountedStock(
+            lines = items.map { CountedLine(it.item.productId, it.item.quantity, it.product?.toDomain()) },
             suppliers = suppliers.map { it.toDomain() },
-            products = products.map { it.toDomain() },
-            lastCountedUnits = lastCounts.associate { it.productId to it.quantity },
         )
     }.distinctUntilChanged()
-
-    /** The order of one supplier, or null while there is nothing to order from it. */
-    fun observeOrder(supplierId: UUID): Flow<SupplierOrder?> =
-        observeOrders().map { orders -> orders.find { it.supplier.id == supplierId } }.distinctUntilChanged()
 
     private fun SupplierEntity.toDomain() = Supplier(id, name, whatsapp, isDeleted = deletedAt != null)
 

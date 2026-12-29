@@ -82,3 +82,10 @@ data class CountWithItems(
     @Relation(parentColumn = "id", entityColumn = "stock_count_id")
     val items: List<StockCountItemEntity>,
 )
+
+/** The units of one product in a count, with the product as it is now: null when this phone does not have it. */
+data class CountItemWithProduct(
+    @Embedded val item: StockCountItemEntity,
+    @Relation(parentColumn = "product_id", entityColumn = "id")
+    val product: ProductEntity?,
+)

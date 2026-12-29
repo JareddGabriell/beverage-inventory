@@ -1,5 +1,5 @@
 // :core:domain is pure Kotlin/JVM (android-architecture.md): entities, value
-// objects, the suggested-order calculation and validation rules. It has no
+// objects, the order built from a count and validation rules. It has no
 // Android dependency, so it is unit-tested, property-tested and
 // mutation-tested on the plain JVM.
 plugins {
