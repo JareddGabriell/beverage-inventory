@@ -35,6 +35,10 @@ interface SupplierDao {
     @Query("SELECT * FROM supplier WHERE deleted_at IS NULL ORDER BY name COLLATE LOCALIZED, id")
     fun observeAll(): Flow<List<SupplierEntity>>
 
+    /** Every supplier this phone has, the deleted ones too, by name. The LANDMINE of [observeAll] applies. */
+    @Query("SELECT * FROM supplier ORDER BY name COLLATE LOCALIZED, id")
+    fun observeAllWithDeleted(): Flow<List<SupplierEntity>>
+
     /** The supplier, or null when it is deleted or not on this device. */
     @Query("SELECT * FROM supplier WHERE id = :id AND deleted_at IS NULL")
     suspend fun find(id: UUID): SupplierEntity?

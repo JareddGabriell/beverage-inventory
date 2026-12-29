@@ -62,6 +62,14 @@ interface CountDao {
             "ORDER BY p.name IS NULL, p.name COLLATE LOCALIZED, i.id",
     )
     fun observeLines(countId: UUID): Flow<List<CountLine>>
+
+    /** The items of a count in the same order, each with its product, a deleted one included. */
+    @Transaction
+    @Query(
+        "SELECT i.* FROM stock_count_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.stock_count_id = :countId " +
+            "ORDER BY p.name IS NULL, p.name COLLATE LOCALIZED, i.id",
+    )
+    fun observeItems(countId: UUID): Flow<List<CountItemWithProduct>>
 }
 
 /**

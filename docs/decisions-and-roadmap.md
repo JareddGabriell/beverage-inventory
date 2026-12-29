@@ -65,8 +65,8 @@ Decided on 2026-12-29, after a test of the app on an emulator showed that the mo
 2. **A package is a type and a number of units.** The type is picked from a list: Caixa (`BOX`), Fardo (`BUNDLE`), Engradado (`CRATE`) or Unidade (`UNIT`). Unidade fixes the units at 1; the other types hold 1 or more (#120).
    - **In the editor** (built in #120): a new product has no type until the manager picks one, and is not saved without it. Unidade fills the units with 1 and locks the field. Leaving Unidade empties it, because the app set that 1 and nobody typed it; a change between the other types keeps the units.
    - **In the list:** "Caixa com 12", and only "Unidade" for a product sold by the unit.
-3. **Minimum and target stock leave the screens.** The columns may stay in the databases, unused (#120 for the editor, #119 for the alert of the count, #123 for the payloads and the code that is left). Since #120 the editor saves the stored values again as they are, because the alert of the count (until #119) and the suggested order (until #121) still read them. A new product has none, so it has no alert and is not suggested.
-4. **The order starts from a count.** The manager sees each product with its counted units and types how many packages to order. The order comes out grouped by supplier, with one WhatsApp message for each (#121).
+3. **Minimum and target stock leave the screens.** The columns may stay in the databases, unused (#120 for the editor, #119 for the alert of the count, #123 for the payloads and the code that is left). Since #121 nothing reads them. Until #123 the editor saves the stored values again as they are, and a new product has none.
+4. **The order starts from a count.** The manager sees each product with its counted units and types how many packages to order. The order comes out grouped by supplier, with one WhatsApp message for each (#121, see Orders).
 5. **The sign-ups ask only for a username**, not for a name: the manager's and the one with an invite. The username shows in the history and in the staff list (#122).
    - **In the server** (built in #122): no request or response of the accounts has a name. One sent by an older app is ignored, new accounts store none, and the columns stay, unused.
    - **In the app:** a session stored by an older build has no username. It stays signed in, shows a person in the avatar and only the role in Conta, and gets the username with its next refresh.
@@ -82,7 +82,7 @@ The base is #118: the V7 migration, version 2 of the sync payloads, version 3 of
 ## Stock rules
 - **Per product:** a package type and the units per package (see Data model).
 - **Counting** is always done in units.
-- **Order:** whole packages, typed by the manager from a count, grouped by supplier. `CountOrder` in `:core:domain` is the rule. Until #121, the app still builds the suggested order from the minimum and the target (`SuggestedOrder`).
+- **Order:** whole packages, typed by the manager from a count, grouped by supplier. `CountOrder` in `:core:domain` is the rule.
 
 ## MVP
 Decided in the planning session of 2026-12-08. The work is planned in the [MVP milestone](https://github.com/JareddGabriell/beverage-inventory/milestone/1).
@@ -121,32 +121,32 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
   - What is typed, the search included, survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. When the process ends after a save, what was saved does not come back as typed.
   - Another tab, or a screen opened over the tabs, keeps what is typed and asks nothing. What would lose it asks "Descartar esta contagem?" first: the back of the system on the tab, and signing out. Back on the first tab, which leaves the app, returns to the count that is not saved.
 
-### Suggested order
-Replaced by the order that starts from a count (#121), which keeps the message, the link and the hand-off below. Until then the app works as described here.
+### Orders
+Built from a count since #121 (2026-12-29). Before, the app suggested an order from the minimum and the target stock.
 
 - Manager only.
-- Includes the products whose last count is at or below the minimum. Products never counted, or without minimum and target, are left out.
-- Quantity: whole packages up to the target, adjustable before sending. The adjustment is not saved.
-- Message, verbatim:
-  - first line: "Olá! Segue o pedido de bebidas do restaurante (dd/mm/aaaa):"
-  - one line per item: "• produto: N un", where N is the total in units (packages x units per package)
-  - last line: "Obrigado!"
+- Quantity: whole packages, typed by the manager. Nothing is suggested. An empty field or zero leaves the product out.
+- Message, one for each supplier:
+  - first line, verbatim: "Olá! Segue o pedido de bebidas do restaurante (dd/mm/aaaa):"
+  - one line per item, with the packages and the total in units: "• produto: 2 fardos (24 un)". The name follows the type and the number: "1 caixa", "2 caixas", "1 fardo", "2 fardos", "1 engradado", "2 engradados". A product sold by Unidade shows only the total, "• produto: 5 un".
+  - last line, verbatim: "Obrigado!"
 - The text is editable before sending and has a copy button.
 - When the supplier has no WhatsApp number, `wa.me` opens without a number.
-- **In `:core:domain`** (decided in #46, 2026-12-24):
-  - `SuggestedOrder.of` takes the suppliers, the products and the units of each product in its latest count; the app picks that latest count. It keeps the order of the suppliers and products it is given.
-  - A product whose shortfall needs no package (count, minimum and target equal) is left out of the order: its stock is already at the target.
-  - An adjustment replaces the suggested packages of a product. An item adjusted to zero packages is left out of the text.
-  - `OrderMessage` takes the three texts as format strings from `strings.xml` (`%1$s` the date; `%1$s` the product and `%2$d` the units) and formats them with `Locale.ROOT`. The date is the day of the injected clock in its zone.
+- **In `:core:domain`** (decided in #46, 2026-12-24; from a count since #118 and #121):
+  - `CountOrder.of` takes the suppliers, the products, the units of the count and the packages by product. It keeps the order of the suppliers and products it is given, and leaves out what is deleted, was not counted or has no packages. `CountOrder.packagesOf` reads the packages as typed: "1,5" is refused and never read as 15.
+  - `OrderMessage` takes its texts as format strings from `strings.xml` and formats them with `Locale.ROOT`. The date is the day of the injected clock in its zone.
+  - LANDMINE: the names of the packages are pairs of strings ("caixa", "caixas") and not a `plurals` resource. Android picks the form of a plural by the language of the phone, and the message is in pt-BR on every phone.
   - `WhatsAppLink` keeps only the digits of the number and percent-encodes the UTF-8 text, leaving only the RFC 3986 unreserved characters, so a space is `%20`. It is not `java.net.URLEncoder`, which writes a space as `+`.
-- **Order screens** (decided in #67, 2026-12-28):
-  - The Pedidos tab lists the suppliers with something to order, and a tap opens the order of one. The latest count of each product is the one the count screen shows, by any phone, counts not sent yet included. Suppliers and products are by name.
-  - The packages change one at a time. A product at zero stays on the screen as "Fora do pedido" and leaves the message.
-  - The message follows the quantities until the manager edits it. After that it never changes by itself: once a quantity changes, a notice says that the two differ, with a button that builds the message again and drops the edit.
-  - The message has the date of the day it is sent or copied, also when the screen was opened the day before. An edited text keeps the date it has.
-  - A count that arrives during the review changes the suggestion of the products the manager did not adjust. When nothing is left to order, the screen says so.
-  - An order without any package, or with a blank message, can be neither sent nor copied.
-  - The adjustments and the edited text survive the end of the process by Android (saved state), since sending leaves for another app. They end with the screen and never reach the database.
+- **Order screens** (decided in #67, 2026-12-28, and #121, 2026-12-29):
+  - The Pedidos tab lists every count on this phone, the same list as the history, and a tap starts an order from one.
+  - The order is one screen with two steps, the products and the review, so that it lasts until the last supplier. Back in the review returns to the products with what was typed; back in the products ends the order, without a question.
+  - The products of the count are by name, each with its supplier, the counted units and how it is sold. The field has the name of the package ("Fardos"). A number that cannot be read is refused at the review, and the list goes to the first one.
+  - A product that was deleted, whose supplier was deleted, or that this phone does not have stays in the list, without a field, and says why it cannot be ordered. So does one whose supplier has not reached this phone yet, which says to sync and not that the supplier was deleted. One deleted during the order leaves the messages.
+  - The review has the suppliers by name, each with its message and its buttons. A supplier whose link was opened shows "Já aberto no WhatsApp"; the app cannot know whether the message was sent, and it can be opened again. The mark stays when the order of that supplier changes after that.
+  - A message follows the order until the manager edits it. After that it never changes by itself: once a line of its order changes, a notice says that the two differ, with a button that builds the message again and drops the edit.
+  - A message has the date of the day it is sent or copied, also when the screen was opened the day before. An edited text keeps the date it has.
+  - A blank message can be neither sent nor copied.
+  - The packages, the edited texts, the step and the suppliers already opened survive the end of the process by Android (saved state), since sending leaves for another app. They end with the screen and never reach the database.
   - A phone with neither WhatsApp nor a browser says so, and the copy still works.
 
 ### History

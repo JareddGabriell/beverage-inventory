@@ -2,8 +2,24 @@ package app.beverageinventory.domain
 
 import java.util.UUID
 
+/**
+ * One line of an order: [packages] whole packages of [product], which was
+ * counted at [countedUnits]. An item has at least one package.
+ */
+data class OrderItem(val product: Product, val countedUnits: Int, val packages: Int) {
+    init {
+        require(packages >= 1) { "an item needs at least one package" }
+    }
+}
+
+/** The items to order from one supplier. */
+data class SupplierOrder(val supplier: Supplier, val items: List<OrderItem>)
+
 /** The order the manager builds from one count (#118). Nothing is suggested: the manager types the packages. */
 object CountOrder {
+
+    /** Reads the packages as typed: none for an empty field, and null for what is not a whole number from 0. */
+    fun packagesOf(typed: String): Int? = if (typed.isBlank()) 0 else wholeNumber(typed)
 
     /**
      * Returns one [SupplierOrder] per supplier that has a product to order,

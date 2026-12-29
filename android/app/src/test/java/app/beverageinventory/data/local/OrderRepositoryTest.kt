@@ -1,18 +1,14 @@
 package app.beverageinventory.data.local
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.beverageinventory.domain.OrderItem
 import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.Product
 import app.beverageinventory.domain.StockLevels
 import app.beverageinventory.domain.Supplier
-import app.beverageinventory.domain.SupplierOrder
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
-import assertk.assertions.isNull
-import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -20,7 +16,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The suggested orders on an in-memory Room database (#67). The rules themselves are in SuggestedOrderTest. */
+/** What an order starts from, on an in-memory Room database (#121). The rules of the order are in CountOrderTest. */
 @RunWith(AndroidJUnit4::class)
 class OrderRepositoryTest {
 
@@ -29,8 +25,6 @@ class OrderRepositoryTest {
 
     private val aurora = aSupplier(name = "Aurora")
     private val boreal = aSupplier(name = "Boreal")
-
-    /** Each with 6 units per package, minimum 10 and target 24. */
     private val juice = aProduct(aurora.id, name = "Suco de uva")
     private val water = aProduct(aurora.id, name = "Água com gás")
     private val soda = aProduct(boreal.id, name = "Refrigerante")
@@ -38,68 +32,58 @@ class OrderRepositoryTest {
     @After
     fun closeDatabase() = database.close()
 
+    /** By name, as the language of the phone sorts: "Água" comes before "Refrigerante". */
     @Test
-    fun aLowProductIsOrderedFromItsSupplierUpToTheTarget() = runTest {
-        store(listOf(aurora), listOf(juice))
-        count(juice to 7)
+    fun aCountHasItsProductsAndTheSuppliersByName() = runTest {
+        store(listOf(boreal, aurora), listOf(soda, juice, water))
+        val count = count(juice to 7, soda to 0, water to 30)
 
-        // 24 - 7 = 17 units: two packages hold 12, so three.
-        val product = Product(juice.id, aurora.id, "Suco de uva", PackageType.BUNDLE, unitsPerPackage = 6, StockLevels(minimum = 10, target = 24))
-        assertThat(orders.observeOrders().first()).containsExactly(
-            SupplierOrder(
-                Supplier(aurora.id, "Aurora", whatsapp = "5500900000000"),
-                listOf(OrderItem(product, countedUnits = 7, packages = 3)),
-            ),
+        val stock = orders.observeCount(count).first()
+
+        assertThat(stock.lines.map { it.productId to it.units })
+            .containsExactly(water.id to 30, soda.id to 0, juice.id to 7)
+        assertThat(stock.lines.last().product).isEqualTo(
+            Product(juice.id, aurora.id, "Suco de uva", PackageType.BUNDLE, unitsPerPackage = 6, StockLevels(minimum = 10, target = 24)),
+        )
+        assertThat(stock.suppliers).containsExactly(
+            Supplier(aurora.id, "Aurora", whatsapp = "5500900000000"),
+            Supplier(boreal.id, "Boreal", whatsapp = "5500900000000"),
         )
     }
 
-    /** By name, as the language of the phone sorts: "Água" comes before "Suco". */
     @Test
-    fun theSuppliersAndTheirProductsAreByName() = runTest {
-        store(listOf(boreal, aurora), listOf(soda, juice, water))
-        count(soda to 0)
-        count(juice to 0, water to 0)
-
-        assertThat(orders.observeOrders().first().map { order -> order.supplier.name to order.items.map { it.product.name } })
-            .containsExactly("Aurora" to listOf("Água com gás", "Suco de uva"), "Boreal" to listOf("Refrigerante"))
-    }
-
-    /** The count of another phone arrives in a pull, sometimes after a newer one of this phone. */
-    @Test
-    fun theLatestCountOfAnyPhoneDecidesWhateverTheOrderOfArrival() = runTest {
+    fun onlyTheProductsOfThatCountAreThere() = runTest {
         store(listOf(aurora), listOf(juice, water))
-        count(juice to 20, at = EDITED_AT.plusSeconds(60))
-        count(juice to 0, water to 9, at = EDITED_AT)
+        val count = count(juice to 7)
+        count(juice to 1, water to 2)
 
-        val items = orders.observeOrders().first().single().items
-        assertThat(items.map { it.product.id to it.countedUnits }).containsExactly(water.id to 9)
+        assertThat(orders.observeCount(count).first().lines.map { it.productId to it.units }).containsExactly(juice.id to 7)
     }
 
+    /** A count may also name a product that was refused by the server and removed from this phone (#60). */
     @Test
-    fun whatIsDeletedOrHasNoLevelsOrWasNeverCountedIsLeftOut() = runTest {
-        val gone = aSupplier(name = "Cristal", deletedAt = EDITED_AT)
-        val ofGone = aProduct(gone.id)
-        val deleted = aProduct(aurora.id, name = "Chá", deletedAt = EDITED_AT)
-        val noLevels = aProduct(aurora.id, name = "Café").copy(minStock = null, targetStock = null)
-        store(listOf(aurora, gone), listOf(ofGone, deleted, noLevels, water, juice))
-        count(ofGone to 0, deleted to 0, noLevels to 0, juice to 0)
+    fun aProductThatIsGoneStaysInTheCountMarkedAndTheUnknownOnesAreLast() = runTest {
+        val deleted = aProduct(aurora.id, name = "Chá gelado", deletedAt = EDITED_AT)
+        val neverSynced = aProduct(aurora.id, name = "Absinto")
+        store(listOf(aurora), listOf(juice, deleted))
+        val count = count(neverSynced to 3, deleted to 2, juice to 7)
 
-        assertThat(orders.observeOrders().first().flatMap { it.items }.map { it.product.id }).containsExactly(juice.id)
+        assertThat(orders.observeCount(count).first().lines.map { Triple(it.productId, it.units, it.product?.isDeleted) })
+            .containsExactly(Triple(deleted.id, 2, true), Triple(juice.id, 7, false), Triple(neverSynced.id, 3, null))
     }
 
+    /** Marked and not left out: a supplier that is missing has not reached this phone yet, which is another thing. */
     @Test
-    fun theOrderOfASupplierFollowsTheCountsAndEndsWhenTheStockIsBack() = runTest {
-        store(listOf(aurora, boreal), listOf(juice, soda))
-        count(soda to 0)
+    fun aSupplierDeletedAfterTheCountStaysMarked() = runTest {
+        store(listOf(aurora), listOf(juice))
+        val count = count(juice to 7)
 
-        orders.observeOrder(aurora.id).test {
-            assertThat(awaitItem()).isNull()
+        orders.observeCount(count).test {
+            assertThat(awaitItem().suppliers.map { it.id to it.isDeleted }).containsExactly(aurora.id to false)
 
-            count(juice to 7)
-            assertThat(awaitItem()?.items?.map { it.product.id to it.packages }).isEqualTo(listOf(juice.id to 3))
+            database.supplierDao().upsert(aurora.copy(deletedAt = EDITED_AT))
 
-            count(juice to 24, at = EDITED_AT.plusSeconds(60))
-            assertThat(awaitItem()).isNull()
+            assertThat(awaitItem().suppliers.map { it.id to it.isDeleted }).containsExactly(aurora.id to true)
         }
     }
 
@@ -109,8 +93,9 @@ class OrderRepositoryTest {
     }
 
     /** A count made by some phone. */
-    private suspend fun count(vararg units: Pair<ProductEntity, Int>, at: Instant = EDITED_AT) {
-        val count = aCount(countedAt = at, authorId = UUID.randomUUID())
+    private suspend fun count(vararg units: Pair<ProductEntity, Int>): UUID {
+        val count = aCount()
         database.countDao().insertIfAbsent(count, units.map { (product, quantity) -> anItem(count.id, product.id, quantity) })
+        return count.id
     }
 }

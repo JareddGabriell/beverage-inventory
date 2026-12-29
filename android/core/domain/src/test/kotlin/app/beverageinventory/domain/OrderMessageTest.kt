@@ -13,10 +13,17 @@ import java.util.UUID
 
 class OrderMessageTest {
 
-    /** The approved template (docs/decisions-and-roadmap.md, Suggested order), as in strings.xml. */
+    /** The approved template (docs/decisions-and-roadmap.md, Orders), as in strings.xml. */
     private val texts = OrderMessageTexts(
         header = "Olá! Segue o pedido de bebidas do restaurante (%1\$s):",
-        itemLine = "• %1\$s: %2\$d un",
+        itemLine = "• %1\$s: %2\$s",
+        packages = "%1\$d %2\$s (%3\$d un)",
+        units = "%1\$d un",
+        names = mapOf(
+            PackageType.BOX to PackageNames(one = "caixa", many = "caixas"),
+            PackageType.BUNDLE to PackageNames(one = "fardo", many = "fardos"),
+            PackageType.CRATE to PackageNames(one = "engradado", many = "engradados"),
+        ),
         closing = "Obrigado!",
     )
 
@@ -28,14 +35,14 @@ class OrderMessageTest {
 
     private val supplier = Supplier(id = UUID.randomUUID(), name = "Distribuidora Exemplo", whatsapp = null)
 
-    private fun item(name: String, unitsPerPackage: Int, packages: Int) = OrderItem(
+    private fun item(name: String, unitsPerPackage: Int, packages: Int, type: PackageType = PackageType.BOX) = OrderItem(
         product = Product(
             id = UUID.randomUUID(),
             supplierId = supplier.id,
             name = name,
-            packageType = PackageType.BOX,
+            packageType = type,
             unitsPerPackage = unitsPerPackage,
-            stockLevels = StockLevels(minimum = 10, target = 30),
+            stockLevels = null,
         ),
         countedUnits = 0,
         packages = packages,
@@ -49,8 +56,8 @@ class OrderMessageTest {
     fun `the message follows the approved template`() {
         assertThat(message.textOf(order)).isEqualTo(
             "Olá! Segue o pedido de bebidas do restaurante (24/12/2026):\n" +
-                "• Agua sem gas 500 ml: 36 un\n" +
-                "• Suco de uva 1 l: 6 un\n" +
+                "• Agua sem gas 500 ml: 3 caixas (36 un)\n" +
+                "• Suco de uva 1 l: 1 caixa (6 un)\n" +
                 "Obrigado!",
         )
     }
@@ -73,55 +80,47 @@ class OrderMessageTest {
     }
 
     @Test
-    fun `an adjusted quantity replaces the suggested packages`() {
-        val text = message.textOf(order, adjustedPackages = mapOf(water.product.id to 1))
+    fun `the packages are named by their type and number, with the total in units`() {
+        fun line(type: PackageType, packages: Int) = lineOf(item("Suco", unitsPerPackage = 12, packages = packages, type = type))
 
-        assertThat(text).isEqualTo(
-            "Olá! Segue o pedido de bebidas do restaurante (24/12/2026):\n" +
-                "• Agua sem gas 500 ml: 12 un\n" +
-                "• Suco de uva 1 l: 6 un\n" +
-                "Obrigado!",
-        )
+        assertThat(line(PackageType.BOX, packages = 1)).isEqualTo("• Suco: 1 caixa (12 un)")
+        assertThat(line(PackageType.BOX, packages = 2)).isEqualTo("• Suco: 2 caixas (24 un)")
+        assertThat(line(PackageType.BUNDLE, packages = 1)).isEqualTo("• Suco: 1 fardo (12 un)")
+        assertThat(line(PackageType.BUNDLE, packages = 2)).isEqualTo("• Suco: 2 fardos (24 un)")
+        assertThat(line(PackageType.CRATE, packages = 1)).isEqualTo("• Suco: 1 engradado (12 un)")
+        assertThat(line(PackageType.CRATE, packages = 2)).isEqualTo("• Suco: 2 engradados (24 un)")
+    }
+
+    /** "5 unidades (5 un)" would say the same thing twice. */
+    @Test
+    fun `a product sold by the unit shows only the total`() {
+        fun line(packages: Int) = lineOf(item("Vinho", unitsPerPackage = 1, packages = packages, type = PackageType.UNIT))
+
+        assertThat(line(packages = 1)).isEqualTo("• Vinho: 1 un")
+        assertThat(line(packages = 5)).isEqualTo("• Vinho: 5 un")
     }
 
     @Test
-    fun `an item adjusted to zero is left out of the text`() {
-        val text = message.textOf(order, adjustedPackages = mapOf(water.product.id to 0))
-
-        assertThat(text).isEqualTo(
-            "Olá! Segue o pedido de bebidas do restaurante (24/12/2026):\n" +
-                "• Suco de uva 1 l: 6 un\n" +
-                "Obrigado!",
-        )
+    fun `a package that holds a single unit is still named`() {
+        assertThat(lineOf(item("Barril", unitsPerPackage = 1, packages = 2))).isEqualTo("• Barril: 2 caixas (2 un)")
     }
 
     @Test
-    fun `an item of zero packages is left out of the text`() {
-        // SuggestedOrder never builds one, but OrderItem is public: the text still leaves it out.
-        val none = SupplierOrder(supplier, listOf(item("Agua tonica lata", unitsPerPackage = 6, packages = 0), juice))
-
-        assertThat(message.textOf(none)).isEqualTo(
-            "Olá! Segue o pedido de bebidas do restaurante (24/12/2026):\n" +
-                "• Suco de uva 1 l: 6 un\n" +
-                "Obrigado!",
-        )
+    fun `a large number of packages does not overflow the total in units`() {
+        assertThat(lineOf(item("Suco", unitsPerPackage = 6, packages = Int.MAX_VALUE)))
+            .isEqualTo("• Suco: 2147483647 caixas (12884901882 un)")
     }
 
     @Test
-    fun `a large adjusted quantity does not overflow the total in units`() {
-        val text = message.textOf(order, adjustedPackages = mapOf(juice.product.id to Int.MAX_VALUE))
-
-        assertThat(text.lines()).containsExactly(
-            "Olá! Segue o pedido de bebidas do restaurante (24/12/2026):",
-            "• Agua sem gas 500 ml: 36 un",
-            "• Suco de uva 1 l: 12884901882 un",
-            "Obrigado!",
-        )
+    fun `the lines of an order do not have its date`() {
+        assertThat(message.linesOf(order))
+            .containsExactly("• Agua sem gas 500 ml: 3 caixas (36 un)", "• Suco de uva 1 l: 1 caixa (6 un)")
     }
 
     @Test
-    fun `a negative adjusted quantity is rejected`() {
-        assertFailure { message.textOf(order, adjustedPackages = mapOf(water.product.id to -1)) }
-            .isInstanceOf<IllegalArgumentException>()
+    fun `the texts must name every type that is a package`() {
+        assertFailure { texts.copy(names = texts.names - PackageType.CRATE) }.isInstanceOf<IllegalArgumentException>()
     }
+
+    private fun lineOf(item: OrderItem): String = message.linesOf(SupplierOrder(supplier, listOf(item))).single()
 }

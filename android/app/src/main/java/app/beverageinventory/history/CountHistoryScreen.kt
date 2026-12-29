@@ -52,8 +52,9 @@ fun CountHistoryScreen(state: CountHistoryUiState, onOpen: (UUID) -> Unit) {
     }
 }
 
+/** A count in a list: when it was made, by whom and how much it has. */
 @Composable
-private fun HistoryListItem(count: HistoryItem, onClick: () -> Unit) {
+internal fun HistoryListItem(count: HistoryItem, onClick: () -> Unit) {
     val items = pluralStringResource(R.plurals.history_items, count.itemCount, count.itemCount)
     ListItem(
         onClick = onClick,
