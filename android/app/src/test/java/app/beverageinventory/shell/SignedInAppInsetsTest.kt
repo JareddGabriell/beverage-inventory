@@ -46,7 +46,7 @@ class SignedInAppInsetsTest {
         compose.setContent {
             BeverageInventoryTheme {
                 SignedInApp(
-                    name = SessionFakes.NAME,
+                    username = SessionFakes.USERNAME,
                     isManager = true,
                     sync = SyncIndicatorUiState.Synced,
                     onSignOut = {},

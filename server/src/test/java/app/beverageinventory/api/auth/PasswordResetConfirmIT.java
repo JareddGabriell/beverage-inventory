@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -100,9 +101,8 @@ class PasswordResetConfirmIT {
         JsonWebToken token = parser.parse(body.getString("accessToken"));
         assertThat(token.getSubject()).isEqualTo(managerId.toString());
         assertThat(token.getGroups()).containsExactly("manager");
-        assertThat(body.getString("user.id")).isEqualTo(managerId.toString());
-        assertThat(body.getString("user.name")).isEqualTo(TestUsers.NAME);
-        assertThat(body.getString("user.role")).isEqualTo("manager");
+        assertThat(body.getMap("user")).isEqualTo(
+                Map.of("id", managerId.toString(), "username", username, "role", "manager"));
         AuthRequests.refresh(body.getString("refreshToken")).then().statusCode(200);
         AuthRequests.login(username, newPassword).then().statusCode(200);
         AuthRequests.login(username, oldPassword).then().statusCode(401);

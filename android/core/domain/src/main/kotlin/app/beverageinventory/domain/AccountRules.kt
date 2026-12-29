@@ -11,8 +11,8 @@ object AccountRules {
 
     val PASSWORD_LENGTH = 8..128
 
-    /** The most characters of a name or a username that the server takes. */
-    const val NAME_MAX_LENGTH = 100
+    /** The most characters of a username that the server takes. */
+    const val USERNAME_MAX_LENGTH = 100
 
     /** Whether [password] can be chosen as a new password: not blank, 8 to 128 characters. */
     fun isValidNewPassword(password: String): Boolean =

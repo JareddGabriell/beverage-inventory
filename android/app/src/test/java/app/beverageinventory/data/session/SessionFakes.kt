@@ -25,7 +25,7 @@ object SessionFakes {
     const val THIRTY_DAYS = 30L * 24 * 60 * 60
 
     /** Invented data (security.md). */
-    const val NAME = "Ana Souza"
+    const val USERNAME = "ana.souza"
 
     val json = Json { ignoreUnknownKeys = true }
 
@@ -45,7 +45,7 @@ object SessionFakes {
         expiresIn = 900,
         refreshToken = refresh,
         refreshExpiresIn = THIRTY_DAYS,
-        user = UserResponse(id = userId, name = NAME, role = role),
+        user = UserResponse(id = userId, username = USERNAME, role = role),
     )
 
     /** A session as a login at [NOW] stores it. */
@@ -57,7 +57,7 @@ object SessionFakes {
         refreshToken = secret(),
         refreshExpiresAtEpochSecond = refreshExpiresAt.epochSecond,
         userId = UUID.randomUUID().toString(),
-        name = NAME,
+        username = USERNAME,
         role = role,
     )
 

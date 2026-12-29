@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The logs of the sign-up (#50): the install code line is the one secret
  * written to the log, only while no manager exists, and no other line
- * carries an email, a username, a name, a password, a code or a token.
+ * carries an email, a username, a password, a code or a token.
  */
 @QuarkusTest
 class SignUpLogsIT {
@@ -67,7 +67,7 @@ class SignUpLogsIT {
         Applicant applicant = Applicant.invented();
         users.deleteAfterwards(applicant.id());
         List<String> secrets = new ArrayList<>(List.of(install, install.replace("-", ""), applicant.email(),
-                applicant.username(), applicant.name(), applicant.password()));
+                applicant.username(), applicant.password()));
 
         List<CapturedLogs.Line> lines;
         try (CapturedLogs logs = CapturedLogs.install()) {

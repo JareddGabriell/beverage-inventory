@@ -26,14 +26,14 @@ import app.beverageinventory.R
 
 /** The avatar of the signed-in user, which opens the panel with Conta and Sair. */
 @Composable
-fun AccountPanel(name: String, onAccount: () -> Unit, onSignOut: () -> Unit) {
+fun AccountPanel(username: String, onAccount: () -> Unit, onSignOut: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     fun closeAnd(action: () -> Unit): () -> Unit = {
         expanded = false
         action()
     }
     Box {
-        IconButton(onClick = { expanded = true }) { Avatar(name) }
+        IconButton(onClick = { expanded = true }) { Avatar(username) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             AccountPanelItems(onAccount = closeAnd(onAccount), onSignOut = closeAnd(onSignOut))
         }
@@ -54,9 +54,13 @@ internal fun AccountPanelItems(onAccount: () -> Unit, onSignOut: () -> Unit) {
     )
 }
 
-/** The first letter of the [name]; a screen reader hears what the button opens instead. */
+/**
+ * The first letter of the [username], or a person for a session of an older
+ * build, which has none until its next refresh. A screen reader hears what
+ * the button opens instead.
+ */
 @Composable
-private fun Avatar(name: String) {
+private fun Avatar(username: String) {
     val description = stringResource(R.string.account_panel)
     Surface(
         modifier = Modifier.size(32.dp).clearAndSetSemantics { contentDescription = description },
@@ -64,7 +68,11 @@ private fun Avatar(name: String) {
         color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
+            if (username.isEmpty()) {
+                Icon(painterResource(R.drawable.ic_person), contentDescription = null, modifier = Modifier.size(20.dp))
+            } else {
+                Text(username.take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

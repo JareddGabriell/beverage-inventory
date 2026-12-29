@@ -60,7 +60,6 @@ data class RefreshRequest(val refreshToken: String) {
 data class SignUpStartRequest(
     val id: String,
     val installCode: String,
-    val name: String,
     val email: String,
     val username: String,
     val password: String,
@@ -106,15 +105,14 @@ data class InviteCheckResponse(val kind: String, val username: String? = null) {
 
 /**
  * The redeem of an invite code. A new-staff invite also needs the [id] the app
- * generated for the account, the [name] and the [username]; a reset invite
- * leaves them null, and null fields are not sent.
+ * generated for the account and the [username]; a reset invite leaves them
+ * null, and null fields are not sent.
  */
 @Serializable
 data class RedeemInviteRequest(
     val code: String,
     val password: String,
     val id: String? = null,
-    val name: String? = null,
     val username: String? = null,
 ) {
     /** Leaves the code, the password and the personal data out (security.md). */
@@ -131,12 +129,12 @@ data class TokenResponse(
     val refreshExpiresIn: Long,
     val user: UserResponse,
 ) {
-    /** Leaves the tokens and the user's name out (security.md). */
+    /** Leaves the tokens and the username out (security.md). */
     override fun toString(): String = "TokenResponse(userId=${user.id}, role=${user.role})"
 }
 
 @Serializable
-data class UserResponse(val id: String, val name: String, val role: String) {
-    /** Leaves the name out (security.md). */
+data class UserResponse(val id: String, val username: String, val role: String) {
+    /** Leaves the username out (security.md). */
     override fun toString(): String = "UserResponse(id=$id, role=$role)"
 }

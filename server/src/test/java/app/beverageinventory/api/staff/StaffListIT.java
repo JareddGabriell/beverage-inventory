@@ -51,10 +51,10 @@ class StaffListIT {
 
     @Test
     void theListHasEveryStaffMemberWithTheirUsernameAndStateAndNotTheManager() throws SQLException {
-        String activeName = TestUsers.uniqueUsername("ativo");
-        String inactiveName = TestUsers.uniqueUsername("inativo");
-        UUID active = users.create(activeName, TestUsers.randomPassword(), "staff", true);
-        UUID inactive = users.create(inactiveName, TestUsers.randomPassword(), "staff", false);
+        String activeUsername = TestUsers.uniqueUsername("ativo");
+        String inactiveUsername = TestUsers.uniqueUsername("inativo");
+        UUID active = users.create(activeUsername, TestUsers.randomPassword(), "staff", true);
+        UUID inactive = users.create(inactiveUsername, TestUsers.randomPassword(), "staff", false);
         UUID manager = users.create(TestUsers.uniqueUsername("gerente"), TestUsers.randomPassword(), "manager", true);
 
         Response response = StaffRequests.list(StaffRequests.managerToken());
@@ -62,9 +62,23 @@ class StaffListIT {
         response.then().statusCode(200).contentType(ContentType.JSON);
         List<Map<String, Object>> staff = response.jsonPath().getList("$");
         assertThat(staff).contains(
-                Map.of("id", active.toString(), "name", TestUsers.NAME, "username", activeName, "active", true),
-                Map.of("id", inactive.toString(), "name", TestUsers.NAME, "username", inactiveName, "active", false));
+                Map.of("id", active.toString(), "username", activeUsername, "active", true),
+                Map.of("id", inactive.toString(), "username", inactiveUsername, "active", false));
         assertThat(staff).extracting(member -> member.get("id")).doesNotContain(manager.toString());
+    }
+
+    @Test
+    void theListIsByUsernameWhateverItsCase() throws SQLException {
+        String last = TestUsers.uniqueUsername("zeca");
+        String middle = TestUsers.uniqueUsername("Bruno");
+        String first = TestUsers.uniqueUsername("ana");
+        for (String username : List.of(last, middle, first)) {
+            users.create(username, TestUsers.randomPassword(), "staff", true);
+        }
+
+        List<String> usernames = StaffRequests.list(StaffRequests.managerToken()).jsonPath().getList("username");
+
+        assertThat(usernames).containsSubsequence(first, middle, last);
     }
 
     @Test

@@ -16,7 +16,7 @@ import retrofit2.http.Path
 
 /** The staff management endpoints of the server (#52). They take the manager's token only: staff gets a 403. */
 interface StaffApi {
-    /** Every staff member, active or not, by name. */
+    /** Every staff member, active or not, by username. */
     @GET("staff")
     suspend fun list(): List<StaffResponse>
 
@@ -30,8 +30,8 @@ interface StaffApi {
 }
 
 @Serializable
-data class StaffResponse(val id: String, val name: String, val username: String, val active: Boolean) {
-    /** Leaves the name and the username out, so a log line cannot carry them (security.md). */
+data class StaffResponse(val id: String, val username: String, val active: Boolean) {
+    /** Leaves the username out, so a log line cannot carry it (security.md). */
     override fun toString(): String = "StaffResponse(id=$id, active=$active)"
 }
 

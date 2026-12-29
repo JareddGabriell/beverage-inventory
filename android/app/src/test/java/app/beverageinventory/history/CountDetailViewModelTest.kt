@@ -81,7 +81,7 @@ class CountDetailViewModelTest {
         viewModel(count).uiState.test {
             val pending = awaitLoaded()
             assertThat(pending.status).isEqualTo(SendStatus.Pending)
-            assertThat(pending.author).isEqualTo(SessionFakes.NAME)
+            assertThat(pending.author).isEqualTo(SessionFakes.USERNAME)
 
             phone.losesAnswers = true
             assertThat(phone.sender.send()).isEqualTo(SendResult.TryAgain)

@@ -76,7 +76,7 @@ fun SignedInRoute(
 ) {
     val syncState by sync.uiState.collectAsStateWithLifecycle()
     val signOutState by signOut.uiState.collectAsStateWithLifecycle()
-    SignedInApp(name = user.name, isManager = user.isManager, sync = syncState, onSignOut = signOut::onSignOut)
+    SignedInApp(username = user.username, isManager = user.isManager, sync = syncState, onSignOut = signOut::onSignOut)
     signOutState.pendingToConfirm?.let {
         SignOutDialog(pending = it, onConfirm = signOut::onConfirm, onDismiss = signOut::onDismiss)
     }
@@ -91,7 +91,7 @@ fun SignedInRoute(
  */
 @Composable
 fun SignedInApp(
-    name: String,
+    username: String,
     isManager: Boolean,
     sync: SyncIndicatorUiState,
     onSignOut: () -> Unit,
@@ -117,7 +117,7 @@ fun SignedInApp(
         topBar = {
             if (openedTitle == null) {
                 TabTopBar(
-                    name = name,
+                    username = username,
                     sync = sync,
                     onQueue = { navigation.open(DeviceQueueKey) },
                     onAccount = { navigation.open(AccountKey) },
@@ -137,7 +137,7 @@ fun SignedInApp(
                     dataEntries(navigation)
                     entry<AccountKey> {
                         AccountScreen(
-                            name = name,
+                            username = username,
                             isManager = isManager,
                             onTheme = { navigation.open(ThemeKey) },
                             onStaff = { navigation.open(StaffKey) },
@@ -237,7 +237,7 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TabTopBar(
-    name: String,
+    username: String,
     sync: SyncIndicatorUiState,
     onQueue: () -> Unit,
     onAccount: () -> Unit,
@@ -246,7 +246,7 @@ private fun TabTopBar(
     TopAppBar(
         // The tab bar already names the screen, so the indicator gets the room of the title.
         title = { SyncIndicator(sync, onClick = onQueue) },
-        actions = { AccountPanel(name, onAccount, onSignOut) },
+        actions = { AccountPanel(username, onAccount, onSignOut) },
     )
 }
 

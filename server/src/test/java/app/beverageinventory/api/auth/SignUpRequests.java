@@ -14,12 +14,12 @@ final class SignUpRequests {
     }
 
     /** A sign-up with invented, unique values; the password is random (testing.md). */
-    record Applicant(UUID id, String name, String email, String username, String password) {
+    record Applicant(UUID id, String email, String username, String password) {
 
         static Applicant invented() {
             String unique = UUID.randomUUID().toString().substring(0, 8);
-            return new Applicant(UUID.randomUUID(), "Gerente Teste " + unique, "gerente-" + unique + "@example.com",
-                    "gerente-" + unique, TestUsers.randomPassword());
+            return new Applicant(UUID.randomUUID(), "gerente-" + unique + "@example.com", "gerente-" + unique,
+                    TestUsers.randomPassword());
         }
     }
 
@@ -27,7 +27,6 @@ final class SignUpRequests {
         return AuthRequests.post(START, Map.of(
                 "id", applicant.id().toString(),
                 "installCode", installCode,
-                "name", applicant.name(),
                 "email", applicant.email(),
                 "username", applicant.username(),
                 "password", applicant.password()));

@@ -20,7 +20,7 @@ import javax.sql.DataSource;
 public class StaffRepository {
 
     private static final String LIST =
-            "SELECT id, name, username, active FROM app_user WHERE role = 'staff' ORDER BY name, id";
+            "SELECT id, username, active FROM app_user WHERE role = 'staff' ORDER BY lower(username)";
 
     private static final String ACTIVE_STATE = "SELECT active FROM app_user WHERE id = ? AND role = 'staff'";
 
@@ -40,15 +40,15 @@ public class StaffRepository {
         this.dataSource = dataSource;
     }
 
-    /** Every staff member, active or not, by name; never the manager. */
+    /** Every staff member, active or not, by username whatever its case; never the manager. */
     public List<StaffMember> list() {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement select = connection.prepareStatement(LIST);
                 ResultSet row = select.executeQuery()) {
             List<StaffMember> staff = new ArrayList<>();
             while (row.next()) {
-                staff.add(new StaffMember(row.getObject("id", UUID.class), row.getString("name"),
-                        row.getString("username"), row.getBoolean("active")));
+                staff.add(new StaffMember(row.getObject("id", UUID.class), row.getString("username"),
+                        row.getBoolean("active")));
             }
             return staff;
         } catch (SQLException e) {

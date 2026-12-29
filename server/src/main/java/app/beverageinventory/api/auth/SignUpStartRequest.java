@@ -15,7 +15,6 @@ import java.util.UUID;
 public record SignUpStartRequest(
         @NotNull UUID id,
         @NotBlank @Size(max = 64) String installCode,
-        @NotBlank @Size(max = 100) String name,
         @NotBlank @Email @Size(max = 254) String email,
         @NotBlank @Size(max = 100) String username,
         @NotBlank @Size(min = 8, max = 128) String password) {

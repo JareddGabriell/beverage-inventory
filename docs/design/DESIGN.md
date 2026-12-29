@@ -305,7 +305,7 @@ wrap sooner. Check long labels in screenshots when the theme is applied.
 | Code to hand over, such as an invite: in `titleLarge`, centered, with its expiry below. Neither back nor a tap outside closes it | `AlertDialog` with two `AppTextButton`s, the share on the right and "Fechar" on its left | M3 default |
 | Tabs of the signed-in app | `NavigationBar` with an outlined Material Symbol per tab. The longest label shrinks down to 10sp instead of being cut, because Montserrat is wide | M3 default |
 | Bar over the tabs: the sync indicator at the start, the avatar at the end, no title (the tab bar names the screen) | `TopAppBar` with an `AppTextButton` (icon and text) in the place of the title | M3 default |
-| Avatar: the first letter of the name on `primaryContainer`; a tap opens a menu with Conta and Sair | 32dp circle in an `IconButton`, `DropdownMenu` | M3 default |
+| Avatar: the first letter of the username on `primaryContainer`, or the person icon (20dp) while a session has no username; a tap opens a menu with Conta and Sair | 32dp circle in an `IconButton`, `DropdownMenu` | M3 default |
 | Choice of one option that applies at once, such as the theme: one line per option, the whole line takes the tap | `ListItem` with a `RadioButton` at the start, in a `selectableGroup` | M3 default |
 | Choice of one option in a form, such as the type of a package: a field that opens a list, with its hint or its refusal below like the other fields. A field that the choice decides is filled and disabled, and its hint says why | `ExposedDropdownMenuBox` with a read-only `OutlinedTextField` | M3 default |
 | Screen opened over the tabs, such as Conta | `TopAppBar` with the title and a back arrow, in the place of both bars | M3 default |

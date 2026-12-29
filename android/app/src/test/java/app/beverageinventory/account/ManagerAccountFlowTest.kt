@@ -211,7 +211,6 @@ class ManagerAccountFlowTest {
     private fun fillSignUp() {
         click("Criar conta de gerente")
         type("Código de instalação", "ABCD")
-        type("Nome", "Ana")
         type("E-mail", "ana@example.com")
         type("Usuário", "ana")
         type("Senha", password)

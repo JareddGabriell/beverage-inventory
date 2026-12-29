@@ -33,8 +33,8 @@ class FakeStaffApi : StaffApi {
         /** An invented invite code. */
         const val CODE = "ABCD-EFGH-IJKL"
 
-        val bruno = StaffResponse("5b0e8f7a-1c2d-4e3f-8a9b-0c1d2e3f4a5b", "Bruno Lima", "bruno.lima", active = true)
-        val carla = StaffResponse("6c1f9a8b-2d3e-4f5a-9b0c-1d2e3f4a5b6c", "Carla Dias", "carla.dias", active = false)
+        val bruno = StaffResponse("5b0e8f7a-1c2d-4e3f-8a9b-0c1d2e3f4a5b", "bruno.lima", active = true)
+        val carla = StaffResponse("6c1f9a8b-2d3e-4f5a-9b0c-1d2e3f4a5b6c", "carla.dias", active = false)
         val invite = CreatedInviteResponse(CODE, "2026-03-17T12:00:00Z")
     }
 }

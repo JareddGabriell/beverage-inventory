@@ -82,7 +82,7 @@ fun StaffRoute(viewModel: StaffViewModel = hiltViewModel()) {
 }
 
 /**
- * The staff by name, with who still has access. The menu of an active member
+ * The staff by username, with who still has access. The menu of an active member
  * gives an invite for a new password or takes the access away; the button
  * invites someone new. Nothing shows without a connection but the reason and
  * a retry.
@@ -180,11 +180,11 @@ private fun MemberListItem(
     val menu: (@Composable () -> Unit)? =
         if (member.active) ({ MemberMenu(member, menuEnabled, onInvite, onDeactivate) }) else null
     ListItem(
-        supportingContent = { Text(stringResource(details, member.username)) },
+        supportingContent = { Text(stringResource(details)) },
         trailingContent = menu,
     ) {
         Text(
-            text = member.name,
+            text = member.username,
             color = with(MaterialTheme.colorScheme) { if (member.active) onSurface else onSurfaceVariant },
         )
     }
@@ -201,7 +201,7 @@ private fun MemberMenu(member: StaffMember, enabled: Boolean, onInvite: () -> Un
         IconButton(onClick = { expanded = true }, enabled = enabled) {
             Icon(
                 painter = painterResource(R.drawable.ic_more_vert),
-                contentDescription = stringResource(R.string.staff_member_options, member.name),
+                contentDescription = stringResource(R.string.staff_member_options, member.username),
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

@@ -26,8 +26,8 @@ sealed interface StaffAnswer<out T> {
 }
 
 /** A staff member as the manager sees it. */
-data class StaffMember(val id: String, val name: String, val username: String, val active: Boolean) {
-    /** Leaves the name and the username out, so a log line cannot carry them (security.md). */
+data class StaffMember(val id: String, val username: String, val active: Boolean) {
+    /** Leaves the username out, so a log line cannot carry it (security.md). */
     override fun toString(): String = "StaffMember(id=$id, active=$active)"
 }
 
@@ -40,8 +40,7 @@ data class StaffInvite(val code: String, val expiresAt: Instant) {
 /**
  * The staff accounts as the manager manages them (#68). Unlike the rest of the
  * app this needs a connection and nothing is kept in Room or in the outbox:
- * the server decides who has access, the usernames are not part of the synced
- * user directory, and a code must not be stored.
+ * the server decides who has access, and a code must not be stored.
  *
  * A request may be tried again with the token of whoever signed in meanwhile
  * (the LANDMINE of SessionRepository.refresh). There is one manager, and the
@@ -50,7 +49,7 @@ data class StaffInvite(val code: String, val expiresAt: Instant) {
 class StaffRepository @Inject constructor(private val api: StaffApi) {
     /** Every staff member, active or not, in the order of the server. */
     suspend fun list(): StaffAnswer<List<StaffMember>> =
-        answer { api.list().map { StaffMember(it.id, it.name, it.username, it.active) } }
+        answer { api.list().map { StaffMember(it.id, it.username, it.active) } }
 
     /**
      * Takes the member's access away. Null once done, or why it failed.

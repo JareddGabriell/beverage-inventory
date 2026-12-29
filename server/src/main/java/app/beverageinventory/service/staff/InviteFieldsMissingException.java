@@ -4,9 +4,9 @@ import java.io.Serial;
 import java.util.List;
 
 /**
- * A new-staff invite was redeemed without the id, the name or the username
- * of the account. The request is checked against the kind of the invite, which
- * only the code tells, so Bean Validation cannot catch it.
+ * A new-staff invite was redeemed without the id or the username of the
+ * account. The request is checked against the kind of the invite, which only
+ * the code tells, so Bean Validation cannot catch it.
  */
 public class InviteFieldsMissingException extends RuntimeException {
 

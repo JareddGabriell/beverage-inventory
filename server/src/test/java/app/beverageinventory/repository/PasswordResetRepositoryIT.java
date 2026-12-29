@@ -49,7 +49,7 @@ class PasswordResetRepositoryIT {
         UUID id = users.create(TestUsers.uniqueUsername("gerente"), TestUsers.randomPassword(), "manager", true, email);
 
         assertThat(repository.findActiveManager(email.toUpperCase(Locale.ROOT)))
-                .hasValue(new ManagerContact(id, TestUsers.NAME, email));
+                .hasValue(new ManagerContact(id, email));
     }
 
     @Test

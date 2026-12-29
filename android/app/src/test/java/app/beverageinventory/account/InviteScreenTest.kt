@@ -38,7 +38,7 @@ class InviteScreenTest {
     private val events = mutableListOf<String>()
     private val password = SessionFakes.secret()
     private val fullCode = InviteUiState(code = CODE)
-    private val fullNewStaff = fullCode.copy(invite = Invite.NewStaff, name = "Ana", username = "ana", password = password)
+    private val fullNewStaff = fullCode.copy(invite = Invite.NewStaff, username = "ana", password = password)
     private val fullReset = fullCode.copy(invite = Invite.Reset("ana"), password = password)
 
     @Test
@@ -107,9 +107,10 @@ class InviteScreenTest {
     fun aNewStaffInviteAsksForTheAccount() {
         show(fullCode.copy(invite = Invite.NewStaff))
 
-        assertShown("Criar sua conta", "Nome", "Usuário", "Senha", "De 8 a 128 caracteres.", "Criar conta e entrar", "Voltar")
+        assertShown("Criar sua conta", "Usuário", "Senha", "De 8 a 128 caracteres.", "Criar conta e entrar", "Voltar")
         compose.onNodeWithText("Criar conta e entrar").assertIsNotEnabled()
         compose.onNodeWithText("Código do convite").assertDoesNotExist()
+        compose.onNodeWithText("Nome").assertDoesNotExist()
     }
 
     @Test
@@ -118,13 +119,11 @@ class InviteScreenTest {
         show {
             InviteForm(
                 state,
-                onNameChange = { state = state.copy(name = it) },
                 onUsernameChange = { state = state.copy(username = it) },
                 onPasswordChange = { state = state.copy(password = it) },
             )
         }
 
-        type("Nome", "Ana")
         type("Usuário", "ana")
         type("Senha", password)
 
@@ -232,13 +231,11 @@ class InviteScreenTest {
     private fun InviteForm(
         state: InviteUiState,
         onCodeChange: (String) -> Unit = {},
-        onNameChange: (String) -> Unit = {},
         onUsernameChange: (String) -> Unit = {},
         onPasswordChange: (String) -> Unit = {},
     ) = InviteScreen(
         state = state,
         onCodeChange = onCodeChange,
-        onNameChange = onNameChange,
         onUsernameChange = onUsernameChange,
         onPasswordChange = onPasswordChange,
         onSubmit = { events += "submit" },

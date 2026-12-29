@@ -30,8 +30,8 @@ public class SignUpResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     public void start(@Valid @NotNull SignUpStartRequest request) {
-        service.start(new NewManager(request.id(), request.name(), request.email(), request.username(),
-                request.password()), request.installCode());
+        service.start(new NewManager(request.id(), request.email(), request.username(), request.password()),
+                request.installCode());
     }
 
     /** Creates the manager and returns its session, as a login does. */

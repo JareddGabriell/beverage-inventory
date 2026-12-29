@@ -54,5 +54,5 @@ class CountHistoryRepository @Inject constructor(
     }
 
     private fun CountSummary.withAuthor(session: Session?): CountSummary =
-        copy(authorName = authorName ?: session?.nameOf(authorId))
+        copy(authorName = authorName ?: session?.usernameOf(authorId))
 }

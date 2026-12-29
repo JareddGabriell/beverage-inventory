@@ -38,7 +38,7 @@ public class StaffInviteRepository {
             + " AND (i.staff_id IS NULL OR EXISTS (SELECT 1 FROM app_user u"
             + " WHERE u.id = i.staff_id AND u.role = 'staff' AND u.active))"
             + " RETURNING i.id, i.secret_hash, i.expires_at, i.staff_id)"
-            + " SELECT c.id, c.secret_hash, c.expires_at, c.staff_id, u.name, u.username"
+            + " SELECT c.id, c.secret_hash, c.expires_at, c.staff_id, u.username"
             + " FROM counted c LEFT JOIN app_user u ON u.id = c.staff_id";
 
     private static final String GIVE_BACK_ATTEMPT =
@@ -56,8 +56,8 @@ public class StaffInviteRepository {
     // A username is taken whatever its case, by the unique index
     // app_user_username_key on lower(username), the arbiter here.
     private static final String INSERT_STAFF = "INSERT INTO app_user"
-            + " (id, username, name, role, active, password_hash, created_at, updated_at)"
-            + " VALUES (?, ?, ?, 'staff', true, ?, ?, ?) ON CONFLICT ((lower(username))) DO NOTHING";
+            + " (id, username, role, active, password_hash, created_at, updated_at)"
+            + " VALUES (?, ?, 'staff', true, ?, ?, ?) ON CONFLICT ((lower(username))) DO NOTHING";
 
     private static final String STORE_NEW_HASH = "UPDATE app_user SET password_hash = ?, updated_at = ?"
             + " WHERE id = ? AND role = 'staff' AND active";
@@ -125,7 +125,7 @@ public class StaffInviteRepository {
                 }
                 return Optional.of(new PendingInvite(row.getObject("id", UUID.class), row.getString("secret_hash"),
                         row.getTimestamp("expires_at").toInstant(), row.getObject("staff_id", UUID.class),
-                        row.getString("name"), row.getString("username")));
+                        row.getString("username")));
             }
         } catch (SQLException e) {
             throw failure("count a staff invite attempt", e);
@@ -153,8 +153,7 @@ public class StaffInviteRepository {
      * @throws UsernameInUseException when the username is taken, and nothing changed
      */
     @Transactional
-    public boolean redeemNewStaff(PendingInvite invite, UUID id, String name, String username, String passwordHash,
-            Instant now) {
+    public boolean redeemNewStaff(PendingInvite invite, UUID id, String username, String passwordHash, Instant now) {
         try (Connection connection = dataSource.getConnection()) {
             try (PreparedStatement delete = connection.prepareStatement(DELETE_USED_NEW)) {
                 delete.setObject(1, invite.id());
@@ -165,10 +164,9 @@ public class StaffInviteRepository {
             try (PreparedStatement insert = connection.prepareStatement(INSERT_STAFF)) {
                 insert.setObject(1, id);
                 insert.setString(2, username);
-                insert.setString(3, name);
-                insert.setString(4, passwordHash);
+                insert.setString(3, passwordHash);
+                insert.setTimestamp(4, Timestamp.from(now));
                 insert.setTimestamp(5, Timestamp.from(now));
-                insert.setTimestamp(6, Timestamp.from(now));
                 if (insert.executeUpdate() == 0) {
                     // Rolls the transaction back, so the invite is pending again.
                     throw new UsernameInUseException();

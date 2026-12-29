@@ -46,7 +46,7 @@ class AccountScreensScreenshotTest {
 
     @Test
     fun signUpClosed() = capture(darkTheme = false) {
-        val typed = SignUpUiState(installCode = "ABCD", name = "Ana", email = "ana@example.com", username = "ana")
+        val typed = SignUpUiState(installCode = "ABCD", email = "ana@example.com", username = "ana")
         SignUp(typed.copy(error = AccountError.SignUpClosed), it)
     }
 
@@ -97,7 +97,7 @@ class AccountScreensScreenshotTest {
 
     @Test
     fun inviteNewStaffUsernameTaken() = capture(darkTheme = false) {
-        InviteForm(inviteNewStaff.copy(name = "Ana", username = "ana", error = AccountError.UsernameTaken), it)
+        InviteForm(inviteNewStaff.copy(username = "ana", error = AccountError.UsernameTaken), it)
     }
 
     @Test
@@ -120,7 +120,6 @@ class AccountScreensScreenshotTest {
     private fun SignUp(state: SignUpUiState, modifier: Modifier) = SignUpScreen(
         state = state,
         onInstallCodeChange = {},
-        onNameChange = {},
         onEmailChange = {},
         onUsernameChange = {},
         onPasswordChange = {},
@@ -165,7 +164,6 @@ class AccountScreensScreenshotTest {
     private fun InviteForm(state: InviteUiState, modifier: Modifier) = InviteScreen(
         state = state,
         onCodeChange = {},
-        onNameChange = {},
         onUsernameChange = {},
         onPasswordChange = {},
         onSubmit = {},

@@ -87,9 +87,8 @@ final class StaffRequests implements AutoCloseable {
         return post(CHECK, Map.of("code", code));
     }
 
-    static Response redeemNew(String code, UUID id, String name, String username, String password) {
-        return post(REDEEM, Map.of("code", code, "id", id.toString(), "name", name, "username", username,
-                "password", password));
+    static Response redeemNew(String code, UUID id, String username, String password) {
+        return post(REDEEM, Map.of("code", code, "id", id.toString(), "username", username, "password", password));
     }
 
     static Response redeemReset(String code, String password) {

@@ -54,7 +54,6 @@ sealed interface AccountError {
 /** The manager-to-be, as typed in the sign-up. */
 data class NewManager(
     val id: String,
-    val name: String,
     val email: String,
     val username: String,
     val password: String,
@@ -64,14 +63,14 @@ data class NewManager(
 }
 
 /** A new staff member's account, as typed when redeeming a new-staff invite. */
-data class NewStaffAccount(val id: String, val name: String, val username: String) {
+data class NewStaffAccount(val id: String, val username: String) {
     /** Leaves the personal data out, so a log line cannot carry it (security.md). */
     override fun toString(): String = "NewStaffAccount(id=$id)"
 }
 
 /** What a valid staff invite code is for. */
 sealed interface Invite {
-    /** Creates a staff account with the name, username and password the redeem gives. */
+    /** Creates a staff account with the username and password the redeem gives. */
     data object NewStaff : Invite
 
     /** Sets a new password for the staff member whose login is [username], which stays. */
@@ -116,7 +115,6 @@ class AccountRepository @Inject constructor(
                 SignUpStartRequest(
                     id = manager.id,
                     installCode = installCode.trim(),
-                    name = manager.name.trim(),
                     email = manager.email.trim(),
                     username = manager.username.trim(),
                     password = manager.password,
@@ -192,7 +190,6 @@ class AccountRepository @Inject constructor(
                     code = code,
                     password = password,
                     id = newStaff?.id,
-                    name = newStaff?.name?.trim(),
                     username = newStaff?.username?.trim(),
                 ),
             )

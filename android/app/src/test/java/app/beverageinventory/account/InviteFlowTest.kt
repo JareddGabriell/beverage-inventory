@@ -71,7 +71,6 @@ class InviteFlowTest {
     fun aNewStaffInviteEndsSignedIn() {
         enterCode()
 
-        type("Nome", "Ana Souza")
         type("Usuário", "ana")
         type("Senha", password)
         click("Criar conta e entrar")
@@ -79,7 +78,7 @@ class InviteFlowTest {
         compose.onNodeWithText("Fornecedores").assertIsDisplayed()
         assertThat(server.inviteChecks).containsExactly(InviteCodeRequest(CODE))
         val sent = server.inviteRedeems.single()
-        assertThat(sent).isEqualTo(RedeemInviteRequest(CODE, password, sent.id, "Ana Souza", "ana"))
+        assertThat(sent).isEqualTo(RedeemInviteRequest(CODE, password, sent.id, "ana"))
     }
 
     @Test

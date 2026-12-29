@@ -21,16 +21,16 @@ public class ManagerSignUpRepository {
 
     // The single slot of the table: a new start replaces the pending sign-up,
     // and two concurrent starts cannot leave two rows.
-    private static final String REPLACE_PENDING = "INSERT INTO manager_sign_up (slot, id, name, email, username,"
+    private static final String REPLACE_PENDING = "INSERT INTO manager_sign_up (slot, id, email, username,"
             + " password_hash, code_hash, started_at, expires_at, attempts)"
-            + " VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, 0)"
-            + " ON CONFLICT (slot) DO UPDATE SET id = EXCLUDED.id, name = EXCLUDED.name, email = EXCLUDED.email,"
+            + " VALUES (1, ?, ?, ?, ?, ?, ?, ?, 0)"
+            + " ON CONFLICT (slot) DO UPDATE SET id = EXCLUDED.id, email = EXCLUDED.email,"
             + " username = EXCLUDED.username, password_hash = EXCLUDED.password_hash,"
             + " code_hash = EXCLUDED.code_hash, started_at = EXCLUDED.started_at,"
             + " expires_at = EXCLUDED.expires_at, attempts = 0";
 
     private static final String COLUMNS =
-            "id, name, email, username, password_hash, code_hash, started_at, expires_at, attempts";
+            "id, email, username, password_hash, code_hash, started_at, expires_at, attempts";
 
     // Counts the attempt before the code is checked, in one statement, so
     // parallel confirmations cannot try more codes than the limit.
@@ -44,9 +44,9 @@ public class ManagerSignUpRepository {
     // transaction, then meets app_user_one_manager (V1) and inserts nothing,
     // without an error that would abort its transaction. It also inserts
     // nothing when the pending row is already gone.
-    private static final String CREATE_MANAGER = "INSERT INTO app_user (id, username, email, name, role, active,"
+    private static final String CREATE_MANAGER = "INSERT INTO app_user (id, username, email, role, active,"
             + " password_hash, created_at, updated_at)"
-            + " SELECT id, username, email, name, 'manager', true, password_hash, ?, ? FROM manager_sign_up"
+            + " SELECT id, username, email, 'manager', true, password_hash, ?, ? FROM manager_sign_up"
             + " WHERE id = ? ON CONFLICT DO NOTHING";
 
     private static final String DELETE_PENDING = "DELETE FROM manager_sign_up WHERE id = ?";
@@ -74,13 +74,12 @@ public class ManagerSignUpRepository {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement insert = connection.prepareStatement(REPLACE_PENDING)) {
             insert.setObject(1, signUp.id());
-            insert.setString(2, signUp.name());
-            insert.setString(3, signUp.email());
-            insert.setString(4, signUp.username());
-            insert.setString(5, signUp.passwordHash());
-            insert.setString(6, signUp.codeHash());
-            insert.setTimestamp(7, Timestamp.from(signUp.startedAt()));
-            insert.setTimestamp(8, Timestamp.from(signUp.expiresAt()));
+            insert.setString(2, signUp.email());
+            insert.setString(3, signUp.username());
+            insert.setString(4, signUp.passwordHash());
+            insert.setString(5, signUp.codeHash());
+            insert.setTimestamp(6, Timestamp.from(signUp.startedAt()));
+            insert.setTimestamp(7, Timestamp.from(signUp.expiresAt()));
             insert.executeUpdate();
         } catch (SQLException e) {
             throw failure("store the pending sign-up", e);
@@ -149,8 +148,8 @@ public class ManagerSignUpRepository {
             if (!row.next()) {
                 return Optional.empty();
             }
-            return Optional.of(new PendingSignUp(row.getObject("id", UUID.class), row.getString("name"),
-                    row.getString("email"), row.getString("username"), row.getString("password_hash"),
+            return Optional.of(new PendingSignUp(row.getObject("id", UUID.class), row.getString("email"),
+                    row.getString("username"), row.getString("password_hash"),
                     row.getString("code_hash"), row.getTimestamp("started_at").toInstant(),
                     row.getTimestamp("expires_at").toInstant(), row.getInt("attempts")));
         }

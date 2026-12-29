@@ -43,7 +43,6 @@ class SignUpScreenImeTest {
                     SignUpScreen(
                         state = SignUpUiState(),
                         onInstallCodeChange = {},
-                        onNameChange = {},
                         onEmailChange = {},
                         onUsernameChange = {},
                         onPasswordChange = {},

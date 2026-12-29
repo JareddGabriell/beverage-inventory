@@ -99,7 +99,7 @@ class StaffFlowTest {
     @Test
     fun theManagerSharesANewStaffInvite() {
         openStaffManagement()
-        waitFor("Bruno Lima")
+        waitFor("bruno.lima")
 
         compose.onNodeWithText("Novo convite").performClick()
         waitFor("ABCD-EFGH-IJKL")
@@ -120,13 +120,13 @@ class StaffFlowTest {
     @Test
     fun theManagerDeactivatesAMember() {
         openStaffManagement()
-        waitFor("Bruno Lima")
+        waitFor("bruno.lima")
 
-        compose.onNodeWithContentDescription("Opções de Bruno Lima").performClick()
+        compose.onNodeWithContentDescription("Opções de bruno.lima").performClick()
         compose.onNodeWithText("Desativar acesso").performClick()
         compose.onNodeWithText("Desativar").performClick()
 
-        waitFor("bruno.lima · Acesso desativado")
+        waitFor("Acesso desativado")
         assertThat(server.deactivations).containsExactly(FakeStaffApi.bruno.id)
     }
 
@@ -139,8 +139,8 @@ class StaffFlowTest {
             throw IOException("offline")
         }
         openStaffManagement()
-        waitFor("Bruno Lima")
-        compose.onNodeWithContentDescription("Opções de Bruno Lima").performClick()
+        waitFor("bruno.lima")
+        compose.onNodeWithContentDescription("Opções de bruno.lima").performClick()
         compose.onNodeWithText("Desativar acesso").performClick()
         compose.onNodeWithText("Desativar").performClick()
 
@@ -148,7 +148,7 @@ class StaffFlowTest {
         compose.runOnUiThread { answered.complete(Unit) }
 
         waitFor("Sem conexão.")
-        compose.onNodeWithText("bruno.lima · Acesso ativo").assertIsDisplayed()
+        compose.onNodeWithText("Acesso ativo").assertIsDisplayed()
         compose.onNodeWithContentDescription("Voltar").performClick()
         waitFor("Tema")
     }
@@ -157,7 +157,7 @@ class StaffFlowTest {
     @Test
     fun theSystemBackDoesNotCloseTheInvite() {
         openStaffManagement()
-        waitFor("Bruno Lima")
+        waitFor("bruno.lima")
         compose.onNodeWithText("Novo convite").performClick()
         waitFor("ABCD-EFGH-IJKL")
 
@@ -177,7 +177,7 @@ class StaffFlowTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
 
-        waitFor("Bruno Lima")
+        waitFor("bruno.lima")
     }
 
     @Test
@@ -189,7 +189,7 @@ class StaffFlowTest {
         server.listed = { listOf(FakeStaffApi.bruno) }
         compose.onNodeWithText("Tentar de novo").performClick()
 
-        waitFor("Bruno Lima")
+        waitFor("bruno.lima")
     }
 
     private fun openStaffManagement() {

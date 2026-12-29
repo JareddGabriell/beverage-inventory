@@ -22,7 +22,7 @@ public class StaffService {
         this.clock = clock;
     }
 
-    /** Every staff member, active or not, by name. */
+    /** Every staff member, active or not, by username. */
     public List<StaffMember> list() {
         return repository.list();
     }

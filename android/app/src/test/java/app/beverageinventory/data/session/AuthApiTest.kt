@@ -101,13 +101,13 @@ class AuthApiTest {
         server.enqueue(MockResponse.Builder().code(204).build())
 
         val response = api().startSignUp(
-            SignUpStartRequest(USER_ID, "ABCD-EFGH", SessionFakes.NAME, "ana@example.com", "ana", password),
+            SignUpStartRequest(USER_ID, "ABCD-EFGH", "ana@example.com", "ana", password),
         )
 
         assertThat(response.code()).isEqualTo(204)
         assertPosted(
             "/auth/sign-up",
-            """{"id":"$USER_ID","installCode":"ABCD-EFGH","name":"${SessionFakes.NAME}",""" +
+            """{"id":"$USER_ID","installCode":"ABCD-EFGH",""" +
                 """"email":"ana@example.com","username":"ana","password":"$password"}""",
         )
     }
@@ -169,13 +169,13 @@ class AuthApiTest {
         server.enqueue(json(responseBody(SessionFakes.secret(), SessionFakes.secret())))
 
         val response = api().redeemInvite(
-            RedeemInviteRequest("ABCDEFGHIJKL", password, USER_ID, SessionFakes.NAME, "ana"),
+            RedeemInviteRequest("ABCDEFGHIJKL", password, USER_ID, "ana"),
         )
 
         assertThat(response.user.id).isEqualTo(USER_ID)
         assertPosted(
             "/auth/invite/redeem",
-            """{"code":"ABCDEFGHIJKL","password":"$password","id":"$USER_ID","name":"${SessionFakes.NAME}",""" +
+            """{"code":"ABCDEFGHIJKL","password":"$password","id":"$USER_ID",""" +
                 """"username":"ana"}""",
         )
     }
@@ -206,7 +206,7 @@ class AuthApiTest {
     private fun responseBody(access: String, refresh: String) =
         """{"accessToken":"$access","tokenType":"Bearer","expiresIn":900,"refreshToken":"$refresh",""" +
             """"refreshExpiresIn":${SessionFakes.THIRTY_DAYS},"addedLater":1,""" +
-            """"user":{"id":"$USER_ID","name":"${SessionFakes.NAME}","role":"manager"}}"""
+            """"user":{"id":"$USER_ID","username":"${SessionFakes.USERNAME}","role":"manager"}}"""
 
     private fun json(body: String): MockResponse =
         MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()

@@ -131,7 +131,7 @@ class SessionRepository @Inject constructor(
         refreshToken = refreshToken,
         refreshExpiresAtEpochSecond = clock.instant().epochSecond + refreshExpiresIn,
         userId = user.id,
-        name = user.name,
+        username = user.username,
         role = user.role,
     )
 

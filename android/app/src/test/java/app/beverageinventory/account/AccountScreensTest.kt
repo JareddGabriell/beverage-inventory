@@ -39,7 +39,7 @@ class AccountScreensTest {
 
     private val events = mutableListOf<String>()
     private val password = SessionFakes.secret()
-    private val fullSignUp = SignUpUiState("ABCD", "Ana", "ana@example.com", "ana", password)
+    private val fullSignUp = SignUpUiState("ABCD", "ana@example.com", "ana", password)
     private val fullResetCode = PasswordResetCodeUiState(code = "012345", newPassword = password)
 
     @Test
@@ -48,8 +48,9 @@ class AccountScreensTest {
 
         assertShown(
             "Criar conta de gerente", "Código de instalação", "Aparece no registro do servidor enquanto não há gerente.",
-            "Nome", "E-mail", "Usuário", "Senha", "De 8 a 128 caracteres.", "Continuar", "Voltar",
+            "E-mail", "Usuário", "Senha", "De 8 a 128 caracteres.", "Continuar", "Voltar",
         )
+        compose.onNodeWithText("Nome").assertDoesNotExist()
         compose.onNodeWithText("Continuar").assertIsNotEnabled()
     }
 
@@ -60,7 +61,6 @@ class AccountScreensTest {
             SignUpScreen(
                 state = state,
                 onInstallCodeChange = { state = state.copy(installCode = it) },
-                onNameChange = { state = state.copy(name = it) },
                 onEmailChange = { state = state.copy(email = it) },
                 onUsernameChange = { state = state.copy(username = it) },
                 onPasswordChange = { state = state.copy(password = it) },
@@ -70,7 +70,6 @@ class AccountScreensTest {
         }
 
         type("Código de instalação", "ABCD")
-        type("Nome", "Ana")
         type("E-mail", "ana@example.com")
         type("Usuário", "ana")
         type("Senha", password)
@@ -194,7 +193,7 @@ class AccountScreensTest {
     fun theFormKeepsAReadableWidthOnATablet() {
         show { SignUp(fullSignUp) }
 
-        compose.onNodeWithText("Nome").assertWidthIsEqualTo(480.dp)
+        compose.onNodeWithText("E-mail").assertWidthIsEqualTo(480.dp)
         compose.onNodeWithText("Continuar").assertWidthIsEqualTo(480.dp)
     }
 
@@ -239,7 +238,6 @@ class AccountScreensTest {
     private fun SignUp(state: SignUpUiState) = SignUpScreen(
         state = state,
         onInstallCodeChange = {},
-        onNameChange = {},
         onEmailChange = {},
         onUsernameChange = {},
         onPasswordChange = {},

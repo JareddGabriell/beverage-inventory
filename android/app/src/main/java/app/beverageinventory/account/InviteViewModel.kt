@@ -21,7 +21,6 @@ data class InviteUiState(
     val code: String = "",
     /** Null while the code is asked; what the code is for once the server checked it. */
     val invite: Invite? = null,
-    val name: String = "",
     val username: String = "",
     val password: String = "",
     val submitting: Boolean = false,
@@ -30,7 +29,7 @@ data class InviteUiState(
     val canSubmit: Boolean
         get() = !submitting && when (invite) {
             null -> code.length == AccountRules.INVITE_CODE_LENGTH
-            Invite.NewStaff -> name.isNotBlank() && username.isNotBlank() && AccountRules.isValidNewPassword(password)
+            Invite.NewStaff -> username.isNotBlank() && AccountRules.isValidNewPassword(password)
             is Invite.Reset -> AccountRules.isValidNewPassword(password)
         }
 
@@ -60,10 +59,8 @@ class InviteViewModel @Inject constructor(private val accounts: AccountRepositor
     fun onCodeChange(typed: String) =
         state.update { if (it.submitting) it else it.copy(code = AccountRules.inviteCodeOf(typed)) }
 
-    fun onNameChange(name: String) = state.update { it.copy(name = name.take(AccountRules.NAME_MAX_LENGTH)) }
-
     fun onUsernameChange(username: String) =
-        state.update { it.copy(username = username.take(AccountRules.NAME_MAX_LENGTH)) }
+        state.update { it.copy(username = username.take(AccountRules.USERNAME_MAX_LENGTH)) }
 
     fun onPasswordChange(password: String) = state.update { it.copy(password = password) }
 
@@ -93,7 +90,7 @@ class InviteViewModel @Inject constructor(private val accounts: AccountRepositor
     }
 
     private suspend fun redeem(current: InviteUiState, invite: Invite) {
-        val newStaff = if (invite == Invite.NewStaff) NewStaffAccount(id, current.name, current.username) else null
+        val newStaff = if (invite == Invite.NewStaff) NewStaffAccount(id, current.username) else null
         val error = accounts.redeemInvite(current.code, current.password, newStaff)
         // Neither the code nor the password stays in memory once it served.
         state.update { if (error == null) InviteUiState() else it.copy(submitting = false, error = error) }

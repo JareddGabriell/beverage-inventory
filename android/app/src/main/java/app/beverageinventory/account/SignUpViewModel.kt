@@ -23,7 +23,6 @@ data class SentSignUpCode(val signUpId: String, val email: String) {
 
 data class SignUpUiState(
     val installCode: String = "",
-    val name: String = "",
     val email: String = "",
     val username: String = "",
     val password: String = "",
@@ -33,7 +32,7 @@ data class SignUpUiState(
     val sentCode: SentSignUpCode? = null,
 ) {
     val canSubmit: Boolean
-        get() = listOf(installCode, name, email, username).all { it.isNotBlank() } &&
+        get() = listOf(installCode, email, username).all { it.isNotBlank() } &&
             AccountRules.isValidNewPassword(password) && !submitting
 
     /** Leaves the typed values out, so a log line cannot carry them (security.md). */
@@ -52,8 +51,6 @@ class SignUpViewModel @Inject constructor(private val accounts: AccountRepositor
 
     fun onInstallCodeChange(installCode: String) = state.update { it.copy(installCode = installCode) }
 
-    fun onNameChange(name: String) = state.update { it.copy(name = name) }
-
     fun onEmailChange(email: String) = state.update { it.copy(email = email) }
 
     fun onUsernameChange(username: String) = state.update { it.copy(username = username) }
@@ -66,7 +63,7 @@ class SignUpViewModel @Inject constructor(private val accounts: AccountRepositor
         state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
             val error = accounts.startSignUp(
-                NewManager(id, current.name, current.email, current.username, current.password),
+                NewManager(id, current.email, current.username, current.password),
                 current.installCode,
             )
             state.update {

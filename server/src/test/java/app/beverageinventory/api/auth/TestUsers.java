@@ -24,7 +24,7 @@ import javax.sql.DataSource;
  */
 public final class TestUsers implements AutoCloseable {
 
-    /** The name of every user created here. */
+    /** The name of every user created here, as an account from before #122 has one. No answer may carry it. */
     public static final String NAME = "Test User";
 
     private final DataSource dataSource;

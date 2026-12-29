@@ -26,7 +26,7 @@ data class QueuedChange(
     val name: String?,
     /** Whether the change deletes the supplier or the product. */
     val deletion: Boolean,
-    /** From the user directory, or the signed-in user's own name; null when this phone does not know the author. */
+    /** From the user directory, or the username of the session; null when this phone does not know the author. */
     val authorName: String?,
     val createdAt: Instant,
     /** The code of the server's reason; null while the change waits to be sent. */
@@ -94,8 +94,8 @@ class DeviceQueueRepository @Inject constructor(
         OutboxEntityType.COUNT -> null to false
     }
 
-    /** The names this phone knows. The signed-in user may not be in the directory yet: the session has their name. */
+    /** The usernames this phone knows. The signed-in user may not be in the directory yet: the session has theirs. */
     private class Names(val authors: Map<UUID, String>, val session: Session?) {
-        fun authorOf(id: UUID): String? = authors[id] ?: session?.nameOf(id)
+        fun authorOf(id: UUID): String? = authors[id] ?: session?.usernameOf(id)
     }
 }

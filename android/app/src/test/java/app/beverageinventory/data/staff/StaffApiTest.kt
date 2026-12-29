@@ -39,8 +39,8 @@ class StaffApiTest {
     fun theListIsReadWithTheManagersToken() = runTest {
         auth.answer = {
             json(
-                """[{"id":"${FakeStaffApi.bruno.id}","name":"Bruno Lima","username":"bruno.lima","active":true,"addedLater":1},""" +
-                    """{"id":"${FakeStaffApi.carla.id}","name":"Carla Dias","username":"carla.dias","active":false}]""",
+                """[{"id":"${FakeStaffApi.bruno.id}","username":"bruno.lima","active":true,"addedLater":1},""" +
+                    """{"id":"${FakeStaffApi.carla.id}","username":"carla.dias","active":false}]""",
             )
         }
 
@@ -84,7 +84,7 @@ class StaffApiTest {
             refreshToken = tokens.refreshToken,
             refreshExpiresAtEpochSecond = SessionFakes.NOW.epochSecond + SessionFakes.THIRTY_DAYS,
             userId = tokens.user.id,
-            name = tokens.user.name,
+            username = tokens.user.username,
             role = "manager",
         )
         val plain = NetworkModule.okHttpClient()

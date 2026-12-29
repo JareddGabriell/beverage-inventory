@@ -23,7 +23,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -103,13 +105,31 @@ class SignUpConfirmIT {
         JsonWebToken token = parser.parse(body.getString("accessToken"));
         assertThat(token.getSubject()).isEqualTo(applicant.id().toString());
         assertThat(token.getGroups()).containsExactly("manager");
-        assertThat(body.getString("user.id")).isEqualTo(applicant.id().toString());
-        assertThat(body.getString("user.name")).isEqualTo(applicant.name());
-        assertThat(body.getString("user.role")).isEqualTo("manager");
+        assertThat(body.getMap("user")).isEqualTo(Map.of(
+                "id", applicant.id().toString(), "username", applicant.username(), "role", "manager"));
         assertThat(managerRow(applicant.id())).containsExactly(
-                applicant.username(), applicant.email(), applicant.name(), "manager", "true");
+                applicant.username(), applicant.email(), null, "manager", "true");
         AuthRequests.login(applicant.username(), applicant.password()).then().statusCode(200);
         AuthRequests.refresh(body.getString("refreshToken")).then().statusCode(200);
+    }
+
+    /** An app from before #122 still sends one. */
+    @Test
+    void aNameSentByAnOlderAppIsIgnoredAndNotStored() throws SQLException {
+        Applicant applicant = Applicant.invented();
+        users.deleteAfterwards(applicant.id());
+        AuthRequests.post(SignUpRequests.START, Map.of(
+                "id", applicant.id().toString(),
+                "installCode", OpenSignUp.openAndReadCode(installCode),
+                "name", "Gerente Teste",
+                "email", applicant.email(),
+                "username", applicant.username(),
+                "password", applicant.password())).then().statusCode(204);
+
+        SignUpRequests.confirm(applicant.id(), lastCodeSentTo(applicant)).then().statusCode(200);
+
+        assertThat(managerRow(applicant.id())).containsExactly(
+                applicant.username(), applicant.email(), null, "manager", "true");
     }
 
     @Test
@@ -225,7 +245,11 @@ class SignUpConfirmIT {
         SignUpRequests.start(applicant, installCodeValue).then().statusCode(204);
         List<MailMessage> received = mailbox.getMailMessagesSentTo(applicant.email());
         assertThat(received).hasSize(before + 1);
-        Matcher digits = SIX_DIGITS.matcher(received.getLast().getText());
+        return lastCodeSentTo(applicant);
+    }
+
+    private String lastCodeSentTo(Applicant applicant) {
+        Matcher digits = SIX_DIGITS.matcher(mailbox.getMailMessagesSentTo(applicant.email()).getLast().getText());
         assertThat(digits.find()).isTrue();
         return digits.group();
     }
@@ -243,7 +267,7 @@ class SignUpConfirmIT {
                 if (!row.next()) {
                     throw new AssertionError("no manager row with the id of the sign-up");
                 }
-                return List.of(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
+                return Arrays.asList(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
                         Boolean.toString(row.getBoolean(5)));
             }
         }
