@@ -1,10 +1,12 @@
 # beverage-inventory
 
-Offline-first beverage inventory app for a single restaurant. The manager registers suppliers and products, each with units per package and an optional minimum and target stock, set together. Staff count the stock on Android phones, often without a connection. From the latest counts, the app builds a suggested order per supplier and opens WhatsApp with the text ready (a `wa.me` link, not the WhatsApp API).
+Offline-first beverage inventory app for a single restaurant. The manager registers suppliers and products, each with a package type (Caixa, Fardo, Engradado or Unidade) and its units. Staff count the whole stock on Android phones, often without a connection. From a count, the manager types how many packages to order, and the app opens WhatsApp once per supplier with the text ready (a `wa.me` link, not the WhatsApp API).
 
 Users: one manager (admin) and 4 to 6 staff. Everyone uses the same login screen, and the role decides the permissions.
 
-Suggested order: for each product whose last count is at or below its minimum, order `target - counted`, rounded up to whole packages, grouped by supplier.
+Order: the manager sees each product of a count with its counted units and types the packages; the items are grouped by supplier.
+
+This model was decided on 2026-12-29 and is being built in #118 to #123. `docs/decisions-and-roadmap.md` ("Whole-stock model") says which screens still work the old way: one count per supplier, and an order suggested from a minimum and a target stock.
 
 ## Stack
 

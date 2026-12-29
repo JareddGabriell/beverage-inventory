@@ -2,7 +2,7 @@
 
 Offline-first beverage inventory app for restaurants.
 
-The manager registers suppliers and products, each with a minimum and a target stock level. Staff count the stock with the Android app, which keeps working without a connection. From the counts, the app builds a suggested order for each supplier and sends it through WhatsApp.
+The manager registers suppliers and products, each with its package type and units. Staff count the whole stock with the Android app, which keeps working without a connection. From a count, the manager chooses how many packages to order, and the app sends one WhatsApp message to each supplier.
 
 ## Structure
 

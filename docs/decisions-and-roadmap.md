@@ -22,23 +22,23 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
 - **Sync:**
   - The app generates UUIDs, and the server drops duplicate submissions.
   - Endpoints: `POST /sync/push` and `GET /sync/pull?since=`.
-  - **Push:** `POST /sync/push` takes `{"version": "v1", "items": [{"type": "SUPPLIER" | "PRODUCT" | "COUNT", "payload": ...}]}`, where each payload is the JSON of the app's outbox (`OutboxPayloads.kt`), and at most 200 items. It answers `{"version": "v1", "results": [{"type", "id", "result", "reason"}]}`, one result per item in the order of the items. The result is `applied`, `duplicate`, `stale`, `forbidden` or `invalid`. `reason` is a stable code (`PushReason`) that the app turns into its own text, and is null when the item applied. Another version, a missing token or more than 200 items refuse the whole request; an item that cannot be read is `invalid` with `MALFORMED_ITEM`, so one bad entry never blocks a queue (decided in #57, 2026-12-24).
+  - **Push:** `POST /sync/push` takes `{"version": "v2", "items": [{"type": "SUPPLIER" | "PRODUCT" | "COUNT", "payload": ...}]}`, where each payload is the JSON of the app's outbox (`OutboxPayloads.kt`), and at most 200 items. It answers `{"version": "v2", "results": [{"type", "id", "result", "reason"}]}`, one result per item in the order of the items. The result is `applied`, `duplicate`, `stale`, `forbidden` or `invalid`. `reason` is a stable code (`PushReason`) that the app turns into its own text, and is null when the item applied. Another version, a missing token or more than 200 items refuse the whole request; an item that cannot be read is `invalid` with `MALFORMED_ITEM`, so one bad entry never blocks a queue (decided in #57, 2026-12-24).
     - Each item is applied on its own, in its own transaction. Catalog items go first, in batch order, then the counts, so a count can refer to a product of the same batch.
     - Permissions come from the sender's token: a staff member's catalog edit is `forbidden`, also when the manager made it on a shared phone. The author in a count's payload only attributes it, and must be a user.
     - Catalog edits use last-write-wins on the device's `updated_at`: the same `updated_at` is a `duplicate`, an older one is `stale`. A device time (`updated_at`, `deleted_at`, `counted_at`) more than 5 minutes after the server's is `invalid`.
     - Deleting a supplier soft-deletes its products, and moves their `updated_at` up to the supplier's, so older queued edits of them are `stale`. A product that is not deleted, under a deleted supplier, is `invalid`.
-    - A count needs at least one line, products of its own supplier and line ids of its own. A supplier or product deleted since the count is accepted, because the count is history. A count already received is a `duplicate` and is never changed.
-    - The field rules repeat the V1 constraints, plus bounds on text: a name up to 200 characters, a WhatsApp number up to 32, notes, descriptions and line notes up to 2000.
-  - **Pull:** `GET /sync/pull?version=v1&since=<cursor>` answers `{"version": "v1", "changes": [{"type": "USER" | "SUPPLIER" | "PRODUCT" | "COUNT", "payload": ...}], "cursor": "...", "hasMore": true | false}`. Each payload has the shape of the push payload of its type, deleted rows included; a count comes with its `items`. `USER` is the user directory: `id`, `name` and `active` only, never the username, email, role or password. Every signed-in user pulls every change. The first pull has no `since`; the app pulls again at once while `hasMore` is true, and an empty page returns the cursor it got. Pages hold at most 200 changes (`sync.pull.page-size`), a count with its items being one. A cursor the server did not issue, an empty one included, and a missing or unknown `version` are a 400 problem; the app recovers from a refused cursor by pulling again without one (decided in #58, 2026-12-24).
+    - A count needs at least one line, products the server has, of any supplier, and line ids of its own. A product deleted since the count is accepted, because the count is history. A count already received is a `duplicate` and is never changed.
+    - The field rules repeat the V1 and V7 constraints (a `UNIT` with more than one unit is `UNIT_HOLDS_ONE`), plus bounds on text: a name up to 200 characters, a WhatsApp number up to 32, notes, descriptions and line notes up to 2000.
+  - **Pull:** `GET /sync/pull?version=v2&since=<cursor>` answers `{"version": "v2", "changes": [{"type": "USER" | "SUPPLIER" | "PRODUCT" | "COUNT", "payload": ...}], "cursor": "...", "hasMore": true | false}`. Each payload has the shape of the push payload of its type, deleted rows included; a count comes with its `items`. `USER` is the user directory: `id`, `username` and `active` only, never the email, role or password (the username since #118). Every signed-in user pulls every change. The first pull has no `since`; the app pulls again at once while `hasMore` is true, and an empty page returns the cursor it got. Pages hold at most 200 changes (`sync.pull.page-size`), a count with its items being one. A cursor the server did not issue, an empty one included, and a missing or unknown `version` are a 400 problem; the app recovers from a refused cursor by pulling again without one (decided in #58, 2026-12-24).
     - The cursor is opaque: the base64url text of a position in the change order, which is the transaction that wrote a change (`change_xid`, V5), then its `change_seq`. A page holds only changes of transactions older than every transaction still in progress (`pg_snapshot_xmin`), and is read in one repeatable-read snapshot, so no change can appear behind a cursor already handed out. This resolves the LANDMINE of the change sequence below.
     - LANDMINE: a transaction that stays open holds back the pull of every change written after it started, in every table, until it ends. It delays the devices; it does not lose data. Keep write transactions short.
   - **Sending the queue:** `SyncWorker` (WorkManager) pushes the outbox oldest first, in batches of 200. A sync is asked for on every new change, on every login and when the app opens (`SyncTrigger`), plus every 15 minutes, always with a network constraint. An entry answered `applied`, `duplicate` or `stale` is deleted after the answer; `forbidden` and `invalid` stay as rejected with the reason. No answer, an error status or a result that does not match its entry leaves the entry pending (decided in #59, 2026-12-24).
     - **Retries:** 10 seconds after a failure, then twice as long each time. The first one has to come well within the 60 seconds in which the server takes a used refresh token again, so a refresh waits 10 seconds for its answer, not the 30 of the other calls. After 6 retries the queue waits for the next periodic sync, instead of waits that grow up to 5 hours.
     - **Catalog edits on a shared phone:** the manager's edits wait in the queue while staff is signed in, instead of being sent and rejected, and go once the manager signs in on that phone. A catalog edit made by anyone but the signed-in user counts as the manager's, because the app offers those edits to the manager only; the outbox keeps the author's id, not the role.
-    - A count refused as `UNKNOWN_SUPPLIER`, `UNKNOWN_PRODUCT` or `PRODUCT_OF_ANOTHER_SUPPLIER` stays pending, not rejected, while an edit of its supplier or of one of its products waits for the manager on the same phone.
+    - A count refused as `UNKNOWN_PRODUCT` stays pending, not rejected, while an edit of one of its products waits for the manager on the same phone.
     - **State for the indicator** (`SyncStateRepository`): synced, sending N, offline with N queued, or not receiving: nothing left to send, but the pull is stuck (#62). Edits that wait for the manager, and the counts that need them, are part of N while offline. When they are all that is left for staff, the state is synced and says how many there are.
     - LANDMINE: the network constraint asks for validated internet access. If the server ends up on the restaurant's LAN (#71), the queue would wait whenever the internet is down, even with the server in reach.
-  - **Pulling the changes** (`ChangePuller`, decided in #60, 2026-12-24): the same `SyncWorker` run pulls after the push, whatever the push ended with, and pages until `hasMore` is false. Each page and its cursor go in one Room transaction, and only when the stored cursor is still the one the page was asked with: the immediate and the periodic work can run at once, and a cursor another run moved or cleared must not be written over. A page that cannot be read or written keeps nothing and leaves the cursor on the page before; the run tries again, and so does a page that says there is more with the cursor it was asked with. A 400 problem that names no invalid field refuses the cursor: it is dropped and the pull starts again from the beginning. A 400 that lists invalid fields (a payload version the server no longer takes), or a 400 without a cursor, keeps the cursor and tries again later. With nobody signed in there is no pull. A change of a type v1 does not have is left out.
+  - **Pulling the changes** (`ChangePuller`, decided in #60, 2026-12-24): the same `SyncWorker` run pulls after the push, whatever the push ended with, and pages until `hasMore` is false. Each page and its cursor go in one Room transaction, and only when the stored cursor is still the one the page was asked with: the immediate and the periodic work can run at once, and a cursor another run moved or cleared must not be written over. A page that cannot be read or written keeps nothing and leaves the cursor on the page before; the run tries again, and so does a page that says there is more with the cursor it was asked with. A 400 problem that names no invalid field refuses the cursor: it is dropped and the pull starts again from the beginning. A 400 that lists invalid fields (a payload version the server no longer takes), or a 400 without a cursor, keeps the cursor and tries again later. With nobody signed in there is no pull. A change of a type v2 does not have is left out.
     - Users are upserted; suppliers and products too, deletes included (`deleted_at`). A count already stored (one this phone sent) is left as it is.
     - A pulled supplier or product does not replace a stored version that is newer: that is an edit still to be sent, or one the server took after the page was read, which a later page brings. A stored version that is an edit the server rejected does not count, and an older one gives way: the server answers it stale.
     - **A refused catalog edit:** when the server answers `stale`, `forbidden` or `invalid` to a supplier or product edit that the phone still shows (the stored row has the edit's `updated_at`), the sender clears the pull cursor in the transaction that settles the entry. The server's version did not change, so it is behind the old cursor; the pull of the same cycle starts from the beginning and brings it back. The row stays until then, because the server may have it (offline-sync.md). When a pull from the beginning ends, a row that still shows a rejected edit is one the server does not have: it was created here and never synced, so it is deleted. The rejected entry stays in the queue with its reason, and a count made against it stays too (counts are append-only).
@@ -58,15 +58,27 @@ The restaurant tracks its beverage stock by hand, in a WhatsApp list split by su
   - **Signing keys:** an RSA key pair from the environment in production (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`); the server does not start without either. Dev and test generate a key pair in memory (decided in #47, 2026-12-23).
 - **Monorepo:** `android/`, `server/`, `infra/`, `docs/` and `.github/workflows/`.
 
+## Whole-stock model
+Decided on 2026-12-29, after a test of the app on an emulator showed that the model was wrong. These decisions replace what the MVP section says about the same subjects; the parts they replace are marked there until their issue is done.
+
+1. **A count is of the whole stock**, not of one supplier: a single list of every product, in alphabetical order, with a search by name (#119).
+2. **A package is a type and a number of units.** The type is picked from a list: Caixa (`BOX`), Fardo (`BUNDLE`), Engradado (`CRATE`) or Unidade (`UNIT`). Unidade fixes the units at 1; the other types hold 1 or more (#120).
+3. **Minimum and target stock leave the screens.** The columns may stay in the databases, unused (#120 for the editor, #119 for the alert of the count, #123 for the payloads and the code that is left).
+4. **The order starts from a count.** The manager sees each product with its counted units and types how many packages to order. The order comes out grouped by supplier, with one WhatsApp message for each (#121).
+5. **The sign-ups ask only for a username**, not for a name: the manager's and the one with an invite. The username shows in the history and in the staff list (#122).
+
+The base is #118: the V7 migration, version 2 of the sync payloads, version 3 of the Room database and the domain, without the screens. Its own decisions:
+
+- **Older products:** a product with 1 unit per package becomes Unidade, and any other becomes Caixa. The manager corrects the type in the editor (#120). A queued edit without a type gets the same default on the server.
+- **Older counts:** the server keeps the supplier of the counts made before, but nothing reads it, and new counts have none.
+- **The username becomes visible to everyone signed in**, through the user directory. It was left out before because it is half of a login; now it is what identifies an author. Email, role and password stay out.
+- **Payload v1 is refused.** No build was ever released, so no phone reads it. From v2 on, the rule of `offline-sync.md` holds: a breaking change adds a version and keeps the old one.
+- A new package type is a breaking change, because an installed app cannot read a type it does not know.
+
 ## Stock rules
-- **Per product:**
-  - Minimum stock: when a count reaches it, the product raises an alert.
-  - Target stock: the level an order brings the product back up to.
-  - Units per package (see Data model).
+- **Per product:** a package type and the units per package (see Data model).
 - **Counting** is always done in units.
-- **Suggested order:**
-  - Quantity: target − counted, rounded up to whole packages.
-  - Items are grouped by supplier.
+- **Order:** whole packages, typed by the manager from a count, grouped by supplier. `CountOrder` in `:core:domain` is the rule. Until #121, the app still builds the suggested order from the minimum and the target (`SuggestedOrder`).
 
 ## MVP
 Decided in the planning session of 2026-12-08. The work is planned in the [MVP milestone](https://github.com/JareddGabriell/beverage-inventory/milestone/1).
@@ -74,7 +86,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 ### Navigation
 - **Tabs:** Fornecedores, Contar, Pedidos (manager only) and Histórico.
 - **Sync indicator** at the top: "Sincronizado", "Enviando 3…", "Offline · 2 na fila", "2 na fila" when all that is left waits for the manager, or "Sem receber alterações" when nothing is left to send but the pull is stuck (#62). It opens the device queue screen, which also lists the items the server rejected.
-- **Device queue screen** (decided in #62, 2026-12-25): read-only, nothing leaves the queue from it. Two sections, "Aguardando envio" and "Recusados pelo servidor", each in the order the changes were made. An entry shows what it is (count, supplier, product, or the deletion of one), its name (for a count, its supplier's name on this phone), its author from the user directory (or the session's name for the signed-in user) and when it was made, on the phone's clock. A rejected entry adds the server's reason in pt-BR; a reason code this build does not know gets a general text. A stuck pull shows a notice above both sections, with the time it got stuck, also when the queue is empty.
+- **Device queue screen** (decided in #62, 2026-12-25): read-only, nothing leaves the queue from it. Two sections, "Aguardando envio" and "Recusados pelo servidor", each in the order the changes were made. An entry shows what it is (count, supplier, product, or the deletion of one), its name ("Estoque" for a count), its author from the user directory (or the session's name for the signed-in user) and when it was made, on the phone's clock. A rejected entry adds the server's reason in pt-BR; a reason code this build does not know gets a general text. A stuck pull shows a notice above both sections, with the time it got stuck, also when the queue is empty.
 - **Avatar panel:** Conta and Sair. Conta holds the theme setting and, for the manager only, staff management.
 - **Theme setting** (decided in #69, 2026-12-28): Sistema (the default), Claro or Escuro, for each phone and not for each user; it is not synced. The screen, the window behind it, the splash and the system bar icons follow it. From Android 12 (API 31) on, Android keeps the mode of the app, so the splash is right too. On Android 8 to 11 the window that opens the app follows the system until the app reads the setting, which was accepted: AppCompat would not change it, because its mode exists only while the app runs.
 - A screen opened over a tab, such as Conta or the device queue, hides the tabs. Back returns to the tab, then to the first tab, then leaves the app. Each tab keeps its state while another one shows (decided in #61, 2026-12-24).
@@ -88,7 +100,9 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - Signing out with a pending queue shows a warning, and the queue stays on the device.
 
 ### Counts
-- One count per supplier.
+Replaced by the whole-stock model where they differ: until #119, the screen still counts one supplier at a time and shows the alert of the minimum.
+
+- One count for the whole stock.
 - Partial counts are allowed: items without a quantity are left out, after a confirmation.
 - An optional note per item.
 - Always in units, with a "+1 conjunto (N)" button that adds one package.
@@ -102,6 +116,8 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
   - What is typed survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. Going back with units or a note typed asks "Descartar esta contagem?", with the arrow of the bar and with the back of the system.
 
 ### Suggested order
+Replaced by the order that starts from a count (#121), which keeps the message, the link and the hand-off below. Until then the app works as described here.
+
 - Manager only.
 - Includes the products whose last count is at or below the minimum. Products never counted, or without minimum and target, are left out.
 - Quantity: whole packages up to the target, adjustable before sending. The adjustment is not saved.
@@ -128,15 +144,17 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
   - A phone with neither WhatsApp nor a browser says so, and the copy still works.
 
 ### History
-- A read-only list of counts: supplier, author, date, items and notes.
+- A read-only list of counts: date, author, items and notes.
 - A detail screen: quantities, notes and send status.
 - **History screens** (built in #66):
   - Every count on this phone, newest first by `counted_at`; counts made in the same millisecond follow their ids, the order the last count of a product uses too. Both roles see the counts of everyone.
   - The list says how many items a count has and whether any has a note. The detail lists the products by name, with the units and the note of each.
-  - A count keeps the names of a deleted supplier or product and of an inactive author. What this phone does not have shows as unknown, and the signed-in user's name comes from the session until the directory has it.
+  - A count keeps the names of a deleted product and of an inactive author. What this phone does not have shows as unknown, and the signed-in user's name comes from the session until the directory has it.
   - Send status: "Aguardando envio" or "Recusada pelo servidor", with the reason, while the count is in this phone's outbox; "Enviada ao servidor" otherwise. A push whose answer was lost stays "Aguardando envio" until the resend is acknowledged.
 
 ### Accounts
+The sign-ups stop asking for a name in #122. Until then they work as described here.
+
 - **Manager:** exactly one.
   - Signs up in the app with an email code and a one-time install code generated by the server. Sign-up closes once the manager exists.
     - `POST /auth/sign-up` takes the id the app generated for the manager, the install code, name, email, username and password (8 to 128 characters), and answers 204 once the email code is sent. `POST /auth/sign-up/confirm` takes the id and the code, creates the manager and returns a session, as a login does. Once the manager exists, both answer 409 (decided in #50, 2026-12-23).
@@ -206,15 +224,17 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 ## Data model
 - **Supplier:** name, optional WhatsApp number, notes. Deleting a supplier soft-deletes its products.
   - The WhatsApp number is Brazilian: the area code and 8 or 9 digits, typed with or without `+55`, spaces, parentheses and hyphens. The app stores its digits always with the 55, because a `wa.me` link needs the country code, and shows it as `(11) 90000-0000`. A number of another country is refused. `SupplierRules` in `:core:domain` holds the rule; the server only bounds the length (decided in #63, 2026-12-24).
-- **Product:** name, description, supplier, units per package (at least 1), minimum and target stock. Minimum and target are optional but set together, with minimum <= target. No sku, unit or package name.
+- **Product:** name, description, supplier, package type (`BOX`, `BUNDLE`, `CRATE` or `UNIT`) and units per package (at least 1, and exactly 1 for `UNIT`). The minimum and target stock are optional, set together, with minimum <= target, and go out of use (#123). No sku.
   - `ProductRules` in `:core:domain` reads the three numbers as typed: whole numbers without a sign or a decimal separator, so "1,5" is refused and not read as 15. In the pt-BR UI the minimum is "Estoque mínimo" and the target "Estoque ideal" (decided in #64, 2026-12-25).
-- **Count:** supplier, author (who counted), sender (who sent), counted at.
+- **Count:** author (who counted), sender (who sent), counted at.
 - **CountItem:** product, quantity in units, optional note.
-- **User:** username, optional email (the manager), name, role, active.
+- **User:** username, optional email (the manager), role, active. The name is optional since V7 and goes out of use (#122).
 - **Schema:** the first Flyway migration, `V1__create_users_catalog_and_counts.sql` (#44), creates `app_user`, `supplier`, `product`, `stock_count` and `stock_count_item` with client UUIDs as ids, named constraints for the rules above, a case-insensitive unique username and email, one line per product in a count, and a partial unique index that allows one manager. Count and CountItem are stored as `stock_count` and `stock_count_item`, so the tables do not read as the SQL aggregate `count()`.
+- **Whole-stock migration:** `V7__whole_stock_counts_and_package_types.sql` (#118) adds `product.package_type` and makes `stock_count.supplier_id`, `app_user.name` and `manager_sign_up.name` optional. It drops nothing. It writes every product once, so that each one moves in the change sequence and the phones pull its type; `updated_at` stays, so an edit still queued on a phone wins.
 - **Change sequence:** every synced table has a `change_seq` from one global PostgreSQL sequence, set by a trigger on every insert and update, whatever the client sent. Pull pages and the pull cursor are built on it (decided in #44, 2026-12-22).
   - LANDMINE: the number is taken when the row is written, not when its transaction commits, so a cursor on `change_seq` alone skips a change that commits late. Resolved in #58: V5 records the writing transaction in `change_xid` on every synced table, and the pull orders by `(change_xid, change_seq)` below the oldest transaction still in progress (see Pull above). A new synced table needs both columns.
-- **Local database:** Room (`AppDatabase`, version 1) has the synced tables under the server's names, `app_user` as a directory of id, name and active, `outbox` and the single-row `sync_cursor` (decided in #45, 2026-12-23).
+- **Local database:** Room (`AppDatabase`, version 3) has the synced tables under the server's names, `app_user` as a directory of id, username and active, `outbox` and the single-row `sync_cursor` (decided in #45, 2026-12-23).
+  - Version 3 (#118) is migrated by hand (`Migration2To3.kt`). It keeps the queue as it was written and clears the pull cursor, because the usernames did not change on the server and only a pull from the start brings them.
   - An outbox entry holds one changed entity as JSON, a count with its items, copied when the change is made. Entries are sent in the order of a local id that is never reused, not by the clock of the phone.
   - Ids are stored as 16-byte BLOBs (Room's default for `UUID`), which a hand-written migration or raw query must follow.
   - Times are kept in milliseconds, in the rows and in the outbox JSON alike.
