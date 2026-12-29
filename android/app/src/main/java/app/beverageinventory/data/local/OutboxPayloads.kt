@@ -1,5 +1,6 @@
 package app.beverageinventory.data.local
 
+import app.beverageinventory.domain.PackageType
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.Serializable
@@ -27,17 +28,19 @@ internal data class ProductPayload(
     val supplierId: String,
     val name: String,
     val description: String?,
+    /** Null only in an entry queued before the types (#118): the server then goes by the units. */
+    val packageType: PackageType? = null,
     val unitsPerPackage: Int,
-    val minStock: Int?,
-    val targetStock: Int?,
+    val minStock: Int? = null,
+    val targetStock: Int? = null,
     val updatedAt: String,
     val deletedAt: String?,
 )
 
+/** An entry queued before #118 also has a supplierId, which is ignored here and by the server. */
 @Serializable
 internal data class CountPayload(
     val id: String,
-    val supplierId: String,
     val authorId: String,
     val countedAt: String,
     val items: List<CountItemPayload>,
@@ -65,6 +68,7 @@ internal fun ProductEntity.toPayload() = ProductPayload(
     supplierId = supplierId.toString(),
     name = name,
     description = description,
+    packageType = packageType,
     unitsPerPackage = unitsPerPackage,
     minStock = minStock,
     targetStock = targetStock,
@@ -74,7 +78,6 @@ internal fun ProductEntity.toPayload() = ProductPayload(
 
 internal fun StockCountEntity.toPayload(items: List<StockCountItemEntity>) = CountPayload(
     id = id.toString(),
-    supplierId = supplierId.toString(),
     authorId = authorId.toString(),
     countedAt = countedAt.toPayload(),
     items = items.map {

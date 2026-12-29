@@ -62,7 +62,7 @@ class HistoryScreensScreenshotTest {
 
     @Composable
     private fun Detail(status: SendStatus) =
-        CountDetailScreen(CountDetailUiState(CountDetail(LONG_SUPPLIER, LONG_AUTHOR, AT, status, products)))
+        CountDetailScreen(CountDetailUiState(CountDetail(LONG_AUTHOR, AT, status, products)))
 
     private fun capture(darkTheme: Boolean, content: @Composable () -> Unit) {
         compose.setContent { BeverageInventoryTheme(darkTheme = darkTheme) { Surface { content() } } }
@@ -72,16 +72,15 @@ class HistoryScreensScreenshotTest {
     /** Invented data (security.md). */
     private companion object {
         const val AT = "28/12/2026 18:45"
-        const val LONG_SUPPLIER = "Distribuidora de Bebidas e Refrigerantes Irmãos Conceição da Chapada"
-        const val LONG_AUTHOR = "Maria Aparecida dos Santos Albuquerque"
+        const val LONG_AUTHOR = "maria.aparecida.santos.albuquerque"
 
-        val rejected = SendStatus.Rejected("PRODUCT_OF_ANOTHER_SUPPLIER")
+        val rejected = SendStatus.Rejected("UNKNOWN_PRODUCT")
 
         val history = CountHistoryUiState(
             listOf(
-                HistoryItem(UUID(0, 1), LONG_SUPPLIER, LONG_AUTHOR, AT, itemCount = 12, hasNotes = true),
-                HistoryItem(UUID(0, 2), "Empório São João", "Ana Souza", "27/12/2026 09:10", itemCount = 1, hasNotes = false),
-                HistoryItem(UUID(0, 3), supplier = null, author = null, "26/12/2026 22:05", itemCount = 4, hasNotes = false),
+                HistoryItem(UUID(0, 1), LONG_AUTHOR, AT, itemCount = 12, hasNotes = true),
+                HistoryItem(UUID(0, 2), "ana", "27/12/2026 09:10", itemCount = 1, hasNotes = false),
+                HistoryItem(UUID(0, 3), author = null, "26/12/2026 22:05", itemCount = 4, hasNotes = false),
             ),
         )
 

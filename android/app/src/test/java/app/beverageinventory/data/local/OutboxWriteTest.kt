@@ -86,6 +86,7 @@ class OutboxWriteTest {
               "supplierId": "6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01",
               "name": "Suco de uva",
               "description": "Garrafa de 1 litro",
+              "packageType": "BUNDLE",
               "unitsPerPackage": 6,
               "minStock": 10,
               "targetStock": 24,
@@ -98,7 +99,7 @@ class OutboxWriteTest {
 
     @Test
     fun savingACountQueuesItInOneEntryWithItsItems() = runTest {
-        val count = StockCountEntity(id = countId, supplierId = supplierId, authorId = userId, countedAt = EDITED_AT)
+        val count = StockCountEntity(id = countId, authorId = userId, countedAt = EDITED_AT)
         val item = anItem(countId, productId = productId, quantity = 7, note = "1 trincada", id = itemId)
 
         counts.saveCount(count, listOf(item))
@@ -110,7 +111,6 @@ class OutboxWriteTest {
             """
             {
               "id": "0b6f6c1e-4a52-4a8e-9a0c-6d1f1f7c2a03",
-              "supplierId": "6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01",
               "authorId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c05",
               "countedAt": "2026-03-14T12:00:00Z",
               "items": [
@@ -253,7 +253,7 @@ class OutboxWriteTest {
         val supplier = aSupplier(id = supplierId)
         val juice = aProduct(supplierId, id = productId, name = "Suco de uva")
         val water = aProduct(supplierId, name = "Água com gás")
-        val count = StockCountEntity(id = countId, supplierId = supplierId, authorId = userId, countedAt = EDITED_AT)
+        val count = StockCountEntity(id = countId, authorId = userId, countedAt = EDITED_AT)
         val item = anItem(countId, productId = productId)
         database.supplierDao().upsert(supplier)
         listOf(juice, water).forEach { database.productDao().upsert(it) }

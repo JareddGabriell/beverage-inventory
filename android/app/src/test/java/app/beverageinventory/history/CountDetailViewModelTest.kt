@@ -45,13 +45,13 @@ class CountDetailViewModelTest {
     @Test
     fun aCountOfAnotherPhoneShowsItsProductsAndIsSent() = runTest {
         phone.signIn(me)
-        val bruno = UserEntity(UUID.randomUUID(), "Bruno Lima", active = true)
+        val bruno = UserEntity(UUID.randomUUID(), "bruno", active = true)
         val aurora = aSupplier(name = "Distribuidora Aurora")
         val juice = aProduct(aurora.id, name = "Suco de uva")
         phone.database.userDao().upsert(bruno)
         phone.database.supplierDao().upsert(aurora)
         phone.database.productDao().upsert(juice)
-        val count = StockCountEntity(UUID.randomUUID(), aurora.id, bruno.id, SessionFakes.NOW)
+        val count = StockCountEntity(UUID.randomUUID(), bruno.id, SessionFakes.NOW)
         val known = anItem(count.id, juice.id, quantity = 12, note = "2 trincadas")
         val unknown = anItem(count.id, quantity = 0)
         phone.database.countDao().insertIfAbsent(count, listOf(unknown, known))
@@ -59,8 +59,7 @@ class CountDetailViewModelTest {
         viewModel(count.id).uiState.test {
             assertThat(awaitLoaded()).isEqualTo(
                 CountDetail(
-                    supplier = "Distribuidora Aurora",
-                    author = "Bruno Lima",
+                    author = "bruno",
                     time = "14/03/2026 09:00",
                     status = SendStatus.Sent,
                     products = listOf(

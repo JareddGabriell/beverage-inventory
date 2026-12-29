@@ -39,8 +39,9 @@ public sealed interface PushItem {
         }
     }
 
-    record Product(UUID id, UUID supplierId, String name, String description, int unitsPerPackage, Integer minStock,
-            Integer targetStock, Instant updatedAt, Instant deletedAt) implements PushItem {
+    record Product(UUID id, UUID supplierId, String name, String description, PackageType packageType,
+            int unitsPerPackage, Integer minStock, Integer targetStock, Instant updatedAt, Instant deletedAt)
+            implements PushItem {
 
         @Override
         public String type() {
@@ -58,7 +59,8 @@ public sealed interface PushItem {
         }
     }
 
-    record Count(UUID id, UUID supplierId, UUID authorId, Instant countedAt, List<Line> lines) implements PushItem {
+    /** A count of the whole stock (#118): its products can be of any supplier. */
+    record Count(UUID id, UUID authorId, Instant countedAt, List<Line> lines) implements PushItem {
 
         public Count {
             lines = List.copyOf(lines);
@@ -76,7 +78,7 @@ public sealed interface PushItem {
 
         @Override
         public String toString() {
-            return "Count[id=" + id + ", supplierId=" + supplierId + ", lines=" + lines.size() + "]";
+            return "Count[id=" + id + ", lines=" + lines.size() + "]";
         }
     }
 

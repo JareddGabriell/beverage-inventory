@@ -10,10 +10,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 
@@ -25,7 +23,7 @@ public class CatalogRepository {
 
     private static final String PRODUCT_VERSION = "SELECT updated_at, deleted_at FROM product WHERE id = ?";
 
-    private static final String PRODUCT_SUPPLIERS = "SELECT id, supplier_id FROM product WHERE id = ANY (?)";
+    private static final String PRODUCTS_FOUND = "SELECT count(*) FROM product WHERE id = ANY (?)";
 
     // LANDMINE: the WHERE of the update is the last-write-wins guard of
     // concurrent pushes. The second of two pushes of one version waits for
@@ -39,9 +37,11 @@ public class CatalogRepository {
             + " WHERE supplier.updated_at < EXCLUDED.updated_at";
 
     private static final String UPSERT_PRODUCT = "INSERT INTO product (id, supplier_id, name, description,"
-            + " units_per_package, min_stock, target_stock, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            + " package_type, units_per_package, min_stock, target_stock, updated_at, deleted_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             + " ON CONFLICT (id) DO UPDATE SET supplier_id = EXCLUDED.supplier_id, name = EXCLUDED.name,"
-            + " description = EXCLUDED.description, units_per_package = EXCLUDED.units_per_package,"
+            + " description = EXCLUDED.description, package_type = EXCLUDED.package_type,"
+            + " units_per_package = EXCLUDED.units_per_package,"
             + " min_stock = EXCLUDED.min_stock, target_stock = EXCLUDED.target_stock,"
             + " updated_at = EXCLUDED.updated_at, deleted_at = EXCLUDED.deleted_at"
             + " WHERE product.updated_at < EXCLUDED.updated_at";
@@ -66,20 +66,16 @@ public class CatalogRepository {
         return version(PRODUCT_VERSION, id, "read the version of a product");
     }
 
-    /** The supplier of each product that exists among the ids, deleted or not. */
-    public Map<UUID, UUID> suppliersOfProducts(Collection<UUID> productIds) {
+    /** Whether every one of these products is stored, deleted or not. */
+    public boolean allProductsExist(Set<UUID> productIds) {
         try (Connection connection = dataSource.getConnection();
-                PreparedStatement select = connection.prepareStatement(PRODUCT_SUPPLIERS)) {
+                PreparedStatement select = connection.prepareStatement(PRODUCTS_FOUND)) {
             select.setArray(1, connection.createArrayOf("uuid", productIds.toArray()));
-            Map<UUID, UUID> suppliers = new HashMap<>();
             try (ResultSet row = select.executeQuery()) {
-                while (row.next()) {
-                    suppliers.put(row.getObject(1, UUID.class), row.getObject(2, UUID.class));
-                }
+                return row.next() && row.getInt(1) == productIds.size();
             }
-            return suppliers;
         } catch (SQLException e) {
-            throw failure("read the suppliers of products", e);
+            throw failure("check whether products exist", e);
         }
     }
 
@@ -130,11 +126,12 @@ public class CatalogRepository {
             upsert.setObject(2, product.supplierId());
             upsert.setString(3, product.name());
             upsert.setString(4, product.description());
-            upsert.setInt(5, product.unitsPerPackage());
-            setInteger(upsert, 6, product.minStock());
-            setInteger(upsert, 7, product.targetStock());
-            upsert.setTimestamp(8, Timestamp.from(product.updatedAt()));
-            setInstant(upsert, 9, product.deletedAt());
+            upsert.setString(5, product.packageType().name());
+            upsert.setInt(6, product.unitsPerPackage());
+            setInteger(upsert, 7, product.minStock());
+            setInteger(upsert, 8, product.targetStock());
+            upsert.setTimestamp(9, Timestamp.from(product.updatedAt()));
+            setInstant(upsert, 10, product.deletedAt());
             return upsert.executeUpdate() > 0;
         } catch (SQLException e) {
             throw failure("store a product", e);

@@ -26,7 +26,7 @@ fun UserEntity.pulled() = PulledChange(
     "USER",
     buildJsonObject {
         put("id", id.toString())
-        put("name", name)
+        put("username", username)
         put("active", active)
     },
 )

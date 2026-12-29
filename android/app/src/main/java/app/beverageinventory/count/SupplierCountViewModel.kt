@@ -202,7 +202,7 @@ class SupplierCountViewModel @AssistedInject constructor(
             withContext(NonCancellable) {
                 val authorId = sessions.session.first()?.let { UUID.fromString(it.userId) }
                 if (authorId != null) {
-                    val count = StockCountEntity(UUID.randomUUID(), supplierId, authorId, countedAt = clock.instant())
+                    val count = StockCountEntity(UUID.randomUUID(), authorId, countedAt = clock.instant())
                     counts.saveCount(count, items.mapNotNull { it.toLine(count.id) })
                 }
                 state.update { it.copy(saving = false, finished = authorId != null) }

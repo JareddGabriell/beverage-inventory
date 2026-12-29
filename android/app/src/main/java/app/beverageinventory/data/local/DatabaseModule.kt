@@ -2,6 +2,7 @@ package app.beverageinventory.data.local
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -16,6 +17,9 @@ object DatabaseModule {
 
     const val DATABASE_NAME = "beverage-inventory.db"
 
+    /** Those written by hand; the automatic ones are in [AppDatabase]. */
+    internal val migrations: Array<Migration> = arrayOf(MIGRATION_2_3)
+
     // LANDMINE: the backup rules (res/xml) exclude this file by name, because it
     // holds personal data. BackupRulesTest fails if only one of them changes.
     // LANDMINE: never add fallbackToDestructiveMigration here. It would erase
@@ -23,5 +27,5 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME).build()
+        Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME).addMigrations(*migrations).build()
 }

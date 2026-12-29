@@ -62,12 +62,12 @@ fun CountDetailScreen(state: CountDetailUiState) {
 private fun CountHeader(count: CountDetail) {
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
         Text(
-            text = supplierName(count.supplier),
+            text = count.time,
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            text = authorAndTime(count.author, count.time),
+            text = authorName(count.author),
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -31,9 +31,9 @@ class PulledDataDaoTest {
     /** Inactive users stay in the directory: their old counts still show who counted. */
     @Test
     fun observersSeeTheDirectorySortedWithInactiveUsers() = runTest {
-        val bruno = UserEntity(id = UUID.randomUUID(), name = "Bruno", active = true)
-        val erica = UserEntity(id = UUID.randomUUID(), name = "Érica", active = true)
-        val fabio = UserEntity(id = UUID.randomUUID(), name = "Fábio", active = true)
+        val bruno = UserEntity(id = UUID.randomUUID(), username = "bruno", active = true)
+        val erica = UserEntity(id = UUID.randomUUID(), username = "érica", active = true)
+        val fabio = UserEntity(id = UUID.randomUUID(), username = "fábio", active = true)
 
         users.observeAll().test {
             assertThat(awaitItem()).isEmpty()

@@ -32,7 +32,22 @@ class CatalogInvariantsTest {
                 id = UUID.randomUUID(),
                 supplierId = UUID.randomUUID(),
                 name = "Agua sem gas 500 ml",
+                packageType = PackageType.BOX,
                 unitsPerPackage = 0,
+                stockLevels = null,
+            )
+        }.isInstanceOf<IllegalArgumentException>()
+    }
+
+    @Test
+    fun `a product sold by the unit holds exactly one`() {
+        assertFailure {
+            Product(
+                id = UUID.randomUUID(),
+                supplierId = UUID.randomUUID(),
+                name = "Vinho tinto",
+                packageType = PackageType.UNIT,
+                unitsPerPackage = 6,
                 stockLevels = null,
             )
         }.isInstanceOf<IllegalArgumentException>()

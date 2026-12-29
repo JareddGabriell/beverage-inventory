@@ -24,27 +24,28 @@ data class StockLevels(val minimum: Int, val target: Int) {
     fun isLow(units: Int): Boolean = units <= minimum
 }
 
-/** A product of a supplier. A product without [stockLevels] never enters an order. */
+/** A product of a supplier. A product without [stockLevels] never enters a suggested order. */
 data class Product(
     val id: UUID,
     val supplierId: UUID,
     val name: String,
+    val packageType: PackageType,
     val unitsPerPackage: Int,
     val stockLevels: StockLevels?,
     val isDeleted: Boolean = false,
 ) {
     init {
-        require(unitsPerPackage >= 1) { "unitsPerPackage must be at least 1" }
+        require(packageType.holds(unitsPerPackage)) { "unitsPerPackage does not fit the package type" }
     }
 }
 
 /**
- * One line of a suggested order: [packages] whole packages of [product], which
- * was counted at [countedUnits]. A suggested item has at least one package.
+ * One line of an order: [packages] whole packages of [product], which was
+ * counted at [countedUnits]. An item has at least one package.
  */
 data class OrderItem(val product: Product, val countedUnits: Int, val packages: Int)
 
-/** The suggested items of one supplier. */
+/** The items to order from one supplier. */
 data class SupplierOrder(val supplier: Supplier, val items: List<OrderItem>)
 
 /** The suggested order, built from the last count of each product. */

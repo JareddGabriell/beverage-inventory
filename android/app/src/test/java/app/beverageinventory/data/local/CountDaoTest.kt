@@ -148,19 +148,17 @@ class CountDaoTest {
     }
 
     @Test
-    fun theHistorySaysTheSupplierTheAuthorTheItemsAndIfThereAreNotes() = runTest {
-        val aurora = aSupplier(name = "Distribuidora Aurora")
-        val bruno = UserEntity(UUID.randomUUID(), "Bruno Lima", active = true)
-        database.supplierDao().upsert(aurora)
+    fun theHistorySaysTheAuthorTheItemsAndIfThereAreNotes() = runTest {
+        val bruno = UserEntity(UUID.randomUUID(), "bruno", active = true)
         database.userDao().upsert(bruno)
-        val plain = aCount(countedAt = EDITED_AT, authorId = bruno.id).copy(supplierId = aurora.id)
-        val withNote = aCount(countedAt = EDITED_AT.plusSeconds(60), authorId = bruno.id).copy(supplierId = aurora.id)
+        val plain = aCount(countedAt = EDITED_AT, authorId = bruno.id)
+        val withNote = aCount(countedAt = EDITED_AT.plusSeconds(60), authorId = bruno.id)
         counts.insert(plain, listOf(anItem(plain.id)))
         counts.insert(withNote, listOf(anItem(withNote.id), anItem(withNote.id, note = "2 trincadas"), anItem(withNote.id)))
 
         assertThat(counts.observeSummaries().first()).containsExactly(
-            CountSummary(withNote.id, aurora.name, bruno.id, bruno.name, withNote.countedAt, itemCount = 3, hasNotes = true),
-            CountSummary(plain.id, aurora.name, bruno.id, bruno.name, plain.countedAt, itemCount = 1, hasNotes = false),
+            CountSummary(withNote.id, bruno.id, bruno.username, withNote.countedAt, itemCount = 3, hasNotes = true),
+            CountSummary(plain.id, bruno.id, bruno.username, plain.countedAt, itemCount = 1, hasNotes = false),
         )
     }
 
@@ -178,17 +176,14 @@ class CountDaoTest {
     }
 
     @Test
-    fun theHistoryKeepsTheCountsOfDeletedSuppliersAndInactiveUsersAndOfUnknownOnes() = runTest {
-        val deleted = aSupplier(name = "Bebidas Boreal", deletedAt = EDITED_AT)
-        val inactive = UserEntity(UUID.randomUUID(), "Carla Dias", active = false)
-        database.supplierDao().upsert(deleted)
+    fun theHistoryKeepsTheCountsOfInactiveUsersAndOfUnknownOnes() = runTest {
+        val inactive = UserEntity(UUID.randomUUID(), "carla", active = false)
         database.userDao().upsert(inactive)
-        val known = aCount(countedAt = EDITED_AT.plusSeconds(60), authorId = inactive.id).copy(supplierId = deleted.id)
+        val known = aCount(countedAt = EDITED_AT.plusSeconds(60), authorId = inactive.id)
         val unknown = aCount()
         listOf(known, unknown).forEach { counts.insert(it, listOf(anItem(it.id))) }
 
-        assertThat(counts.observeSummaries().first().map { it.supplierName to it.authorName })
-            .containsExactly("Bebidas Boreal" to "Carla Dias", null to null)
+        assertThat(counts.observeSummaries().first().map { it.authorName }).containsExactly("carla", null)
     }
 
     @Test

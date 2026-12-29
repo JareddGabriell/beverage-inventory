@@ -149,9 +149,8 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
     suspend fun count(
         author: UUID = UUID.randomUUID(),
         productId: UUID = UUID.randomUUID(),
-        supplierId: UUID = UUID.randomUUID(),
     ): UUID {
-        val count = aCount(authorId = author).copy(supplierId = supplierId)
+        val count = aCount(authorId = author)
         counts.saveCount(count, listOf(anItem(count.id, productId = productId)))
         return count.id
     }
@@ -197,7 +196,7 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
 /** A page of GET /sync/pull, as the server writes it. */
 fun page(changes: List<PulledChange>, cursor: String, hasMore: Boolean = false): MockResponse = MockResponse.Builder()
     .addHeader("Content-Type", "application/json")
-    .body(Json.encodeToString(PulledPage(version = "v1", changes = changes, cursor = cursor, hasMore = hasMore)))
+    .body(Json.encodeToString(PulledPage(version = "v2", changes = changes, cursor = cursor, hasMore = hasMore)))
     .build()
 
 /** The page as the server sends it, with its version, which the app does not read. */

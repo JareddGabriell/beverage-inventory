@@ -161,7 +161,6 @@ class SupplierCountViewModelTest {
         assertThat(saved.count).isEqualTo(
             StockCountEntity(
                 id = saved.count.id,
-                supplierId = supplier.id,
                 authorId = UUID.fromString(session.userId),
                 countedAt = SessionFakes.NOW,
             ),
@@ -508,7 +507,7 @@ class SupplierCountViewModelTest {
     private fun SupplierCountViewModel.item(productId: UUID) = uiState.value.item(productId)
 
     private suspend fun storeACount(units: Int, productId: UUID = juice.id): CountWithItems {
-        val count = aCount(countedAt = SessionFakes.NOW).copy(supplierId = supplier.id)
+        val count = aCount(countedAt = SessionFakes.NOW)
         val items = listOf(anItem(count.id, productId, quantity = units))
         phone.database.countDao().insert(count, items)
         return CountWithItems(count, items)

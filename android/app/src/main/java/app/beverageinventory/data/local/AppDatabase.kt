@@ -9,8 +9,8 @@ import androidx.room.TypeConverters
  * The local database: the UI's source of truth, and the outbox of the changes
  * waiting to be sent (offline-sync.md). The tables follow the server's schema.
  *
- * LANDMINE: product.supplier_id, stock_count.supplier_id, stock_count.author_id
- * and stock_count_item.product_id have no foreign key, on purpose. Pull pages
+ * LANDMINE: product.supplier_id, stock_count.author_id and
+ * stock_count_item.product_id have no foreign key, on purpose. Pull pages
  * follow the server's change sequence, and an edited supplier moves behind its
  * products, so a device can receive a product before its supplier. A foreign
  * key would reject that page, and the sync would never get past it.
@@ -26,7 +26,7 @@ import androidx.room.TypeConverters
         SyncCursorEntity::class,
         PullStuckEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // Adds sync_pull_stuck (#62).

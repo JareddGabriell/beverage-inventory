@@ -31,8 +31,6 @@ data class CountedProduct(
 
 /** One count; [time] is when it was made, on this phone's clock. */
 data class CountDetail(
-    /** Null when this phone does not know the supplier. */
-    val supplier: String?,
     /** Null when this phone does not know the author. */
     val author: String?,
     val time: String,
@@ -60,7 +58,6 @@ class CountDetailViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CountDetailUiState())
 
     private fun RecordedCount.toDetail() = CountDetail(
-        supplier = summary.supplierName,
         author = summary.authorName,
         time = time.format(summary.countedAt),
         status = status,

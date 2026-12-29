@@ -33,6 +33,7 @@ class OrderMessageTest {
             id = UUID.randomUUID(),
             supplierId = supplier.id,
             name = name,
+            packageType = PackageType.BOX,
             unitsPerPackage = unitsPerPackage,
             stockLevels = StockLevels(minimum = 10, target = 30),
         ),

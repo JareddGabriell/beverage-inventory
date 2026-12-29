@@ -28,9 +28,9 @@ final class SyncPulls {
     private SyncPulls() {
     }
 
-    /** A pull with the v1 payload, from the cursor, or from the start when it is null. */
+    /** A pull with the v2 payload, from the cursor, or from the start when it is null. */
     static Response pull(String token, String since) {
-        RequestSpecification request = given().auth().oauth2(token).queryParam("version", "v1");
+        RequestSpecification request = given().auth().oauth2(token).queryParam("version", "v2");
         if (since != null) {
             request = request.queryParam("since", since);
         }
@@ -42,7 +42,7 @@ final class SyncPulls {
         Response response = pull(token, since);
         response.then().statusCode(200);
         JsonPath json = response.jsonPath();
-        assertThat(json.getString("version")).isEqualTo("v1");
+        assertThat(json.getString("version")).isEqualTo("v2");
         return new Page(json.getList("changes"), json.getString("cursor"), json.getBoolean("hasMore"),
                 response.asString());
     }

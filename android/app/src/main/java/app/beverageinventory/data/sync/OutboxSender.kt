@@ -131,7 +131,7 @@ class OutboxSender @Inject constructor(
                 !sameUser -> return false
                 // Stays pending: it goes again on every run, and is accepted
                 // after the manager signs in and sends the catalog edit.
-                result.reason in MISSING_CATALOG && entry.countsAnyOf(hold.catalogIds) -> hold.counts += entry.id
+                result.reason == MISSING_PRODUCT && entry.countsAnyOf(hold.catalogIds) -> hold.counts += entry.id
                 else -> {
                     database.outboxDao().reject(entry.id, result.reason ?: result.result)
                     if (entry.isStillShown()) database.syncCursorDao().clear()
@@ -161,11 +161,10 @@ class OutboxSender @Inject constructor(
         return stored != null && stored == refused
     }
 
-    /** Whether this is a count whose supplier, or one of its products, is in [ids]. */
+    /** Whether this is a count of a product in [ids]. */
     private fun OutboxEntryEntity.countsAnyOf(ids: Set<String>): Boolean {
         if (entityType != OutboxEntityType.COUNT) return false
-        val count = json.decodeFromString<CountPayload>(payload)
-        return count.supplierId in ids || count.items.any { it.productId in ids }
+        return json.decodeFromString<CountPayload>(payload).items.any { it.productId in ids }
     }
 
     /** What one run leaves for the manager: the catalog edits it did not send, and the [counts] that need them. */
@@ -175,7 +174,7 @@ class OutboxSender @Inject constructor(
         /** The server refuses a push with more items than this. */
         const val MAX_ITEMS = 200
 
-        /** Why the server refuses a count whose catalog edits it did not get yet (PushReason). */
-        val MISSING_CATALOG = setOf("UNKNOWN_SUPPLIER", "UNKNOWN_PRODUCT", "PRODUCT_OF_ANOTHER_SUPPLIER")
+        /** Why the server refuses a count of a product it did not get yet (PushReason). */
+        const val MISSING_PRODUCT = "UNKNOWN_PRODUCT"
     }
 }

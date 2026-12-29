@@ -14,11 +14,12 @@ import java.util.List;
  * device's queue.
  *
  * <p>LANDMINE: a new payload version needs a new value here and its own
- * reader, while v1 keeps working: app builds that send v1 stay installed on
- * the phones for a while (offline-sync.md).
+ * reader, while v2 keeps working: app builds that send v2 stay installed on
+ * the phones for a while (offline-sync.md). v1 ended with #118, before any
+ * build was released.
  */
 public record SyncPushRequest(
-        @NotNull @Pattern(regexp = "v1") String version,
+        @NotNull @Pattern(regexp = "v2") String version,
         @NotNull @Size(max = 200) List<PushItemRequest> items) {
 
     /** A copy that keeps null elements: PushItemReader turns each into a malformed item. */

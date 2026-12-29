@@ -83,6 +83,7 @@ class SuggestedOrderProperties {
                     id = UUID(1, index.toLong()),
                     supplierId = supplierId,
                     name = "Produto $index",
+                    packageType = PackageType.BOX,
                     unitsPerPackage = spec.unitsPerPackage,
                     stockLevels = spec.minimum?.let { StockLevels(minimum = it, target = it + spec.aboveMinimum) },
                     isDeleted = spec.isDeleted,

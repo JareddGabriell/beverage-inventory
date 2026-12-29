@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.stateIn
 /** A count of the list; [time] is when it was made, on this phone's clock. */
 data class HistoryItem(
     val id: UUID,
-    /** Null when this phone does not know the supplier. */
-    val supplier: String?,
     /** Null when this phone does not know the author. */
     val author: String?,
     val time: String,
@@ -42,7 +40,7 @@ class CountHistoryViewModel @Inject constructor(history: CountHistoryRepository,
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CountHistoryUiState())
 
     private fun CountSummary.toItem() =
-        HistoryItem(id, supplierName, authorName, time.format(countedAt), itemCount, hasNotes)
+        HistoryItem(id, authorName, time.format(countedAt), itemCount, hasNotes)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

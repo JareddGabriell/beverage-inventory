@@ -8,6 +8,7 @@ import static app.beverageinventory.domain.PushReason.PRODUCT_REPEATED;
 import static app.beverageinventory.domain.PushReason.QUANTITY_NEGATIVE;
 import static app.beverageinventory.domain.PushReason.STOCK_PAIR_INCOMPLETE;
 import static app.beverageinventory.domain.PushReason.TEXT_TOO_LONG;
+import static app.beverageinventory.domain.PushReason.UNIT_HOLDS_ONE;
 import static app.beverageinventory.domain.PushReason.UNITS_PER_PACKAGE_BELOW_ONE;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,7 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The field rules of pushed items (#57): the rules of the V1 constraints, and
+ * The field rules of pushed items (#57): the rules of the V1 and V7 constraints, and
  * bounds on free text. Values are invented.
  */
 class PushRulesTest {
@@ -48,39 +49,46 @@ class PushRulesTest {
 
     @Test
     void aProductWithOnePerPackageAndNoStockLevelsPasses() {
-        assertThat(PushRules.product(NAME, null, 1, null, null)).isEmpty();
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 1, null, null)).isEmpty();
     }
 
     @Test
     void aProductNeedsANameThatIsNotBlank() {
-        assertThat(PushRules.product(null, null, 6, null, null)).hasValue(NAME_REQUIRED);
-        assertThat(PushRules.product("", null, 6, null, null)).hasValue(NAME_REQUIRED);
+        assertThat(PushRules.product(null, null, PackageType.BOX, 6, null, null)).hasValue(NAME_REQUIRED);
+        assertThat(PushRules.product("", null, PackageType.BOX, 6, null, null)).hasValue(NAME_REQUIRED);
     }
 
     @Test
     void theTextsOfAProductAreBounded() {
-        assertThat(PushRules.product(text(PushRules.MAX_NAME), text(PushRules.MAX_TEXT), 6, null, null)).isEmpty();
-        assertThat(PushRules.product(text(PushRules.MAX_NAME + 1), null, 6, null, null)).hasValue(TEXT_TOO_LONG);
-        assertThat(PushRules.product(NAME, text(PushRules.MAX_TEXT + 1), 6, null, null)).hasValue(TEXT_TOO_LONG);
+        assertThat(PushRules.product(text(PushRules.MAX_NAME), text(PushRules.MAX_TEXT), PackageType.BOX, 6, null, null)).isEmpty();
+        assertThat(PushRules.product(text(PushRules.MAX_NAME + 1), null, PackageType.BOX, 6, null, null)).hasValue(TEXT_TOO_LONG);
+        assertThat(PushRules.product(NAME, text(PushRules.MAX_TEXT + 1), PackageType.BOX, 6, null, null)).hasValue(TEXT_TOO_LONG);
     }
 
     @Test
     void aProductHasAtLeastOneUnitPerPackage() {
-        assertThat(PushRules.product(NAME, null, 0, null, null)).hasValue(UNITS_PER_PACKAGE_BELOW_ONE);
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 0, null, null)).hasValue(UNITS_PER_PACKAGE_BELOW_ONE);
+    }
+
+    @Test
+    void aProductSoldByTheUnitHoldsExactlyOne() {
+        assertThat(PushRules.product(NAME, null, PackageType.UNIT, 1, null, null)).isEmpty();
+        assertThat(PushRules.product(NAME, null, PackageType.UNIT, 2, null, null)).hasValue(UNIT_HOLDS_ONE);
+        assertThat(PushRules.product(NAME, null, PackageType.UNIT, 0, null, null)).hasValue(UNITS_PER_PACKAGE_BELOW_ONE);
     }
 
     @Test
     void theMinimumAndTheTargetAreSetTogether() {
-        assertThat(PushRules.product(NAME, null, 6, 10, null)).hasValue(STOCK_PAIR_INCOMPLETE);
-        assertThat(PushRules.product(NAME, null, 6, null, 24)).hasValue(STOCK_PAIR_INCOMPLETE);
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 6, 10, null)).hasValue(STOCK_PAIR_INCOMPLETE);
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 6, null, 24)).hasValue(STOCK_PAIR_INCOMPLETE);
     }
 
     @Test
     void theMinimumIsNotNegativeAndNotAboveTheTarget() {
-        assertThat(PushRules.product(NAME, null, 6, 0, 0)).isEmpty();
-        assertThat(PushRules.product(NAME, null, 6, 24, 24)).isEmpty();
-        assertThat(PushRules.product(NAME, null, 6, -1, 24)).hasValue(MIN_STOCK_NEGATIVE);
-        assertThat(PushRules.product(NAME, null, 6, 25, 24)).hasValue(MIN_STOCK_ABOVE_TARGET);
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 6, 0, 0)).isEmpty();
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 6, 24, 24)).isEmpty();
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 6, -1, 24)).hasValue(MIN_STOCK_NEGATIVE);
+        assertThat(PushRules.product(NAME, null, PackageType.BOX, 6, 25, 24)).hasValue(MIN_STOCK_ABOVE_TARGET);
     }
 
     @Test

@@ -78,15 +78,15 @@ class HistoryFlowTest {
     @BindValue
     val database: AppDatabase = inMemoryDatabase()
 
-    /** Deleted since the count, so its name shows in the history only. */
     private val supplier = aSupplier(name = "Aurora", deletedAt = SessionFakes.NOW)
+    /** Deleted since the count, so its name shows in the history only. */
     private val juice = aProduct(supplier.id, name = "Suco de uva", deletedAt = SessionFakes.NOW)
 
     @Before
     fun storeACountThatWaitsToBeSent() = runTest {
         database.supplierDao().upsert(supplier)
         database.productDao().upsert(juice)
-        val count = aCount(authorId = UUID.fromString(session.userId)).copy(supplierId = supplier.id)
+        val count = aCount(authorId = UUID.fromString(session.userId))
         CountRepository(database, OutboxWriter(database, clock), NetworkModule.json())
             .saveCount(count, listOf(anItem(count.id, juice.id, quantity = 9, note = "2 trincadas")))
     }
@@ -100,7 +100,7 @@ class HistoryFlowTest {
         compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(tab).performClick()
         waitFor("1 item · com observações")
-        compose.onNodeWithText("Aurora").performClick()
+        compose.onNodeWithText("14/03/2026 12:00").performClick()
 
         waitFor("Detalhes da contagem")
         waitFor("9 un")

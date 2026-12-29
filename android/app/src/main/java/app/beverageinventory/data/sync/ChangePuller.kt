@@ -16,6 +16,7 @@ import app.beverageinventory.data.local.SupplierPayload
 import app.beverageinventory.data.local.SyncCursorEntity
 import app.beverageinventory.data.local.UserEntity
 import app.beverageinventory.data.session.SessionRepository
+import app.beverageinventory.domain.PackageType
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -226,9 +227,9 @@ class ChangePuller @Inject constructor(
 
 /** A line of the user directory. The app never pushes one. */
 @Serializable
-internal data class UserPayload(val id: String, val name: String, val active: Boolean)
+internal data class UserPayload(val id: String, val username: String, val active: Boolean)
 
-private fun UserPayload.toEntity() = UserEntity(id = UUID.fromString(id), name = name, active = active)
+private fun UserPayload.toEntity() = UserEntity(id = UUID.fromString(id), username = username, active = active)
 
 private fun SupplierPayload.toEntity() = SupplierEntity(
     id = UUID.fromString(id),
@@ -241,7 +242,6 @@ private fun SupplierPayload.toEntity() = SupplierEntity(
 
 private fun CountPayload.toEntity() = StockCountEntity(
     id = UUID.fromString(id),
-    supplierId = UUID.fromString(supplierId),
     authorId = UUID.fromString(authorId),
     countedAt = Instant.parse(countedAt),
 )
@@ -259,6 +259,7 @@ private fun ProductPayload.toEntity() = ProductEntity(
     supplierId = UUID.fromString(supplierId),
     name = name,
     description = description,
+    packageType = packageType ?: PackageType.defaultFor(unitsPerPackage),
     unitsPerPackage = unitsPerPackage,
     minStock = minStock,
     targetStock = targetStock,

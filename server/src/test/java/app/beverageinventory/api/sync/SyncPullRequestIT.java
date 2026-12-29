@@ -68,7 +68,7 @@ class SyncPullRequestIT {
     void anEmptyCursorIsABadRequest() {
         // The URL is written out, so the empty value is surely sent.
         assertProblem(given().auth().oauth2(actors.staffToken()).urlEncodingEnabled(false)
-                .when().get(PULL + "?version=v1&since="), 400, "Bad Request", PULL);
+                .when().get(PULL + "?version=v2&since="), 400, "Bad Request", PULL);
     }
 
     @Test
@@ -79,9 +79,11 @@ class SyncPullRequestIT {
         assertThat(problem.getList("errors.field")).containsExactly("version");
     }
 
-    @Test
-    void anUnknownVersionIsABadRequest() {
-        JsonPath problem = assertProblem(given().auth().oauth2(actors.staffToken()).queryParam("version", "v2")
+    /** v1 named the supplier of a count and the name of a user (#118). No released build reads it. */
+    @ParameterizedTest
+    @ValueSource(strings = {"v1", "v3"})
+    void aVersionTheServerDoesNotHaveIsABadRequest(String version) {
+        JsonPath problem = assertProblem(given().auth().oauth2(actors.staffToken()).queryParam("version", version)
                 .when().get(PULL), 400, "Bad Request", PULL);
 
         assertThat(problem.getList("errors.field")).containsExactly("version");
@@ -89,7 +91,7 @@ class SyncPullRequestIT {
 
     @Test
     void aPullNeedsAnAccessToken() {
-        assertProblem(given().queryParam("version", "v1").when().get(PULL), 401, "Unauthorized", PULL);
+        assertProblem(given().queryParam("version", "v2").when().get(PULL), 401, "Unauthorized", PULL);
     }
 
     @Test

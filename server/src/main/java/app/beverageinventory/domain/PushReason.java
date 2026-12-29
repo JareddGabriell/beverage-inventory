@@ -21,6 +21,8 @@ public enum PushReason {
     NAME_REQUIRED,
     TEXT_TOO_LONG,
     UNITS_PER_PACKAGE_BELOW_ONE,
+    /** A product sold by the unit with more than one unit per package. */
+    UNIT_HOLDS_ONE,
     /** The minimum and the target stock are set together or not at all. */
     STOCK_PAIR_INCOMPLETE,
     MIN_STOCK_NEGATIVE,
@@ -34,7 +36,6 @@ public enum PushReason {
     PRODUCT_REPEATED,
     UNKNOWN_AUTHOR,
     UNKNOWN_PRODUCT,
-    PRODUCT_OF_ANOTHER_SUPPLIER,
     /** A count line whose id belongs to a line of another count. */
     ITEM_ID_IN_USE
 }

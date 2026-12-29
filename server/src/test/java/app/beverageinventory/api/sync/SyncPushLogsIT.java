@@ -70,8 +70,8 @@ class SyncPushLogsIT {
             response = push(actors.staffToken(), List.of(
                     supplier(supplier, "Distribuidora Editada", now(), null),
                     product(product, supplier, "Refrigerante Teste", at),
-                    count(rows.newCount(), supplier, actors.staff(), now(), List.of(line(UUID.randomUUID(), product, 3))),
-                    count(rows.newCount(), supplier, actors.staff(), now().plus(Duration.ofMinutes(10)),
+                    count(rows.newCount(), actors.staff(), now(), List.of(line(UUID.randomUUID(), product, 3))),
+                    count(rows.newCount(), actors.staff(), now().plus(Duration.ofMinutes(10)),
                             List.of(line(UUID.randomUUID(), product, 3)))));
             response.then().statusCode(200);
             lines = logs.lines();
