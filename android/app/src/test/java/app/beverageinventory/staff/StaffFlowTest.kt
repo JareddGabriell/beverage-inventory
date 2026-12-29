@@ -15,7 +15,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.MainActivity
 import app.beverageinventory.data.local.AppDatabase
 import app.beverageinventory.data.local.DatabaseModule
-import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.session.AuthApi
 import app.beverageinventory.data.session.FakeAuthApi
 import app.beverageinventory.data.session.InMemoryStore
@@ -29,6 +28,7 @@ import app.beverageinventory.data.staff.FakeStaffApi
 import app.beverageinventory.data.staff.StaffApi
 import app.beverageinventory.data.staff.StaffModule
 import app.beverageinventory.di.ClockModule
+import app.beverageinventory.testing.DatabaseUnderTheScreen
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.containsExactly
@@ -42,7 +42,6 @@ import dagger.hilt.android.testing.UninstallModules
 import java.io.IOException
 import java.time.Clock
 import kotlinx.coroutines.CompletableDeferred
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +66,9 @@ class StaffFlowTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
+    val room = DatabaseUnderTheScreen()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @BindValue
@@ -82,7 +84,7 @@ class StaffFlowTest {
     val store: DataStore<Session?> = InMemoryStore(SessionFakes.session(role = "manager"))
 
     @BindValue
-    val database: AppDatabase = inMemoryDatabase()
+    val database: AppDatabase = room.database
 
     private val server = FakeStaffApi().apply {
         listed = { listOf(FakeStaffApi.bruno) }
@@ -92,9 +94,6 @@ class StaffFlowTest {
 
     @BindValue
     val staffApi: StaffApi = server
-
-    @After
-    fun closeDatabase() = database.close()
 
     @Test
     fun theManagerSharesANewStaffInvite() {
