@@ -13,10 +13,16 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.BeverageInventory">
+        <!--
+            LANDMINE: singleTop. Opened from the package installer and then from
+            the launcher, a second activity would come over the first, and the
+            first would later finalize a draft that the second changed (#134).
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.BeverageInventory"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

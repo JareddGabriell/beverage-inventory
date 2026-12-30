@@ -211,16 +211,18 @@
     <string name="count_add_note">Adicionar observação</string>
     <string name="count_note">Observação</string>
     <string name="count_refused">Confira as unidades: há um produto com um número inválido.</string>
-    <string name="count_save">Salvar contagem</string>
-    <string name="count_saved">Contagem salva.</string>
-    <string name="count_incomplete_title">Salvar contagem incompleta?</string>
+    <string name="count_finalize">Finalizar contagem</string>
+    <string name="count_finalized">Contagem finalizada.</string>
+    <string name="count_incomplete_title">Finalizar contagem incompleta?</string>
     <plurals name="count_incomplete_message">
         <item quantity="one">%d produto está sem quantidade. Ele fica de fora desta contagem, com a observação dele.</item>
         <item quantity="other">%d produtos estão sem quantidade. Eles ficam de fora desta contagem, com as observações deles.</item>
     </plurals>
-    <string name="count_incomplete_confirm">Salvar</string>
+    <string name="count_incomplete_confirm">Finalizar</string>
     <string name="count_discard_title">Descartar esta contagem?</string>
-    <string name="count_discard_message">Ela ainda não foi salva. O que você digitou será perdido.</string>
+    <string name="count_discard_message">O que você digitou será perdido.</string>
+    <string name="count_in_progress">Em andamento desde %1$s</string>
+    <string name="count_none_in_progress">Nenhuma contagem em andamento.</string>
 
     <!-- Count history (#66) -->
     <string name="history_empty">Nenhuma contagem ainda. Faça a primeira na aba “Contar”.</string>

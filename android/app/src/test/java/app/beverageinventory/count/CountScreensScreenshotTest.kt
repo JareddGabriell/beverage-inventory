@@ -44,10 +44,16 @@ class CountScreensScreenshotTest {
     fun countSearchEmpty() = capture(darkTheme = false) { Search("vinho") }
 
     @Test
-    fun countSaved() = capture(darkTheme = false) { Saved() }
+    fun countFinalized() = capture(darkTheme = false) { Untyped(finalized = true) }
 
     @Test
-    fun countSavedDark() = capture(darkTheme = true) { Saved() }
+    fun countFinalizedDark() = capture(darkTheme = true) { Untyped(finalized = true) }
+
+    @Test
+    fun noDraft() = capture(darkTheme = false) { Untyped(finalized = false) }
+
+    @Test
+    fun noDraftDark() = capture(darkTheme = true) { Untyped(finalized = false) }
 
     @Test
     fun countRefused() = captureTheEnd(darkTheme = false)
@@ -77,16 +83,17 @@ class CountScreensScreenshotTest {
 
     @Composable
     private fun Count(items: List<CountItem>) {
-        CountScreen(CountUiState(loaded = true, items = items), CountActions())
+        CountScreen(CountUiState(loaded = true, items = items, startedAt = STARTED_AT), CountActions())
     }
 
     @Composable
-    private fun Search(search: String) = CountScreen(CountUiState(loaded = true, items = typed, search = search), CountActions())
+    private fun Search(search: String) =
+        CountScreen(CountUiState(loaded = true, items = typed, search = search, startedAt = STARTED_AT), CountActions())
 
     @Composable
-    private fun Saved() {
+    private fun Untyped(finalized: Boolean) {
         val items = typed.map { it.copy(units = "", note = null) }
-        CountScreen(CountUiState(loaded = true, items = items, saved = true), CountActions())
+        CountScreen(CountUiState(loaded = true, items = items, finalized = finalized), CountActions())
     }
 
     private fun capture(darkTheme: Boolean, content: @Composable () -> Unit) {
@@ -97,7 +104,7 @@ class CountScreensScreenshotTest {
     /** The end of the list, with the button and what it says about a refused number. */
     private fun captureTheEnd(darkTheme: Boolean) {
         compose.setContent { BeverageInventoryTheme(darkTheme = darkTheme) { Surface { Count(refused) } } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finalizar contagem"))
         compose.onRoot().captureRoboImage()
     }
 
@@ -108,6 +115,7 @@ class CountScreensScreenshotTest {
 
     /** Invented data (security.md). */
     private companion object {
+        const val STARTED_AT = "14/03/2026 14:30"
         const val LONG_NAME = "Refrigerante de guaraná sem açúcar da Chapada, edição de verão"
 
         val typed = listOf(

@@ -57,7 +57,7 @@ class CountImeTest {
                 // The bar over the tabs takes its height from the list too.
                 Scaffold(modifier = Modifier.fillMaxSize(), topBar = { Spacer(Modifier.height(64.dp)) }) { padding ->
                     Box(Modifier.padding(padding)) {
-                        CountScreen(CountUiState(loaded = true, items = items), CountActions())
+                        CountScreen(CountUiState(loaded = true, items = items, startedAt = "14/03/2026 12:00"), CountActions())
                     }
                 }
             }
@@ -83,9 +83,9 @@ class CountImeTest {
     fun theKeyboardDoesNotCoverTheButton() {
         openTheKeyboard()
 
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finalizar contagem"))
 
-        assertThat(compose.onNodeWithText("Salvar contagem").getBoundsInRoot().bottom.value)
+        assertThat(compose.onNodeWithText("Finalizar contagem").getBoundsInRoot().bottom.value)
             .isLessThanOrEqualTo(keyboardTop.value + 1)
     }
 

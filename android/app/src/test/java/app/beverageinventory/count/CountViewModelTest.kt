@@ -21,6 +21,7 @@ import app.beverageinventory.data.session.SessionRepository
 import app.beverageinventory.domain.PackageType
 import app.beverageinventory.supplier.CatalogOnThisPhone
 import app.beverageinventory.testing.MainDispatcherRule
+import app.beverageinventory.testing.MovableClock
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
@@ -54,11 +55,13 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CountViewModelTest {
 
+    private val clock = MovableClock(SessionFakes.NOW)
+
     @get:Rule
     val main = MainDispatcherRule()
 
     @get:Rule
-    val phone = CatalogOnThisPhone(SessionFakes.clock)
+    val phone = CatalogOnThisPhone(clock)
 
     private val session = SessionFakes.session(role = "staff")
     private val store = InMemoryStore(session)
@@ -100,7 +103,7 @@ class CountViewModelTest {
             CountItem(juice.id, "Suco de uva", "Garrafa de 1 litro", PackageType.BUNDLE, unitsPerPackage = 6, supplier = "Aurora"),
         )
         assertThat(state.shown).isEqualTo(state.items)
-        assertThat(state.canSave).isFalse()
+        assertThat(state.canFinalize).isFalse()
     }
 
     /** Also when the supplier is renamed during the count, and before a pull brings it to this phone. */
@@ -152,10 +155,10 @@ class CountViewModelTest {
 
         count.onSearchChange("agua")
         assertThat(count.uiState.value.shown.map { it.productId }).containsExactly(water.id)
-        assertThat(count.uiState.value.canSave).isTrue()
+        assertThat(count.uiState.value.canFinalize).isTrue()
         count.onUnitsChange(water.id, "0")
-        count.onSave()
-        count.uiState.first { it.saved }
+        count.onFinalize()
+        count.uiState.first { it.finalized }
 
         assertThat(storedCounts().single().items.map { Triple(it.productId, it.quantity, it.note) }.sortedBy { it.second })
             .containsExactly(Triple(water.id, 0, null), Triple(juice.id, 7, "1 trincada"))
@@ -169,7 +172,7 @@ class CountViewModelTest {
         count.onSearchChange("agua")
         count.onUnitsChange(water.id, "7")
 
-        count.onSave()
+        count.onFinalize()
 
         assertThat(count.uiState.value.leftOut).isEqualTo(1)
         assertThat(storedCounts()).isEmpty()
@@ -183,7 +186,7 @@ class CountViewModelTest {
         count.onSearchChange("agua")
         count.onUnitsChange(water.id, "7")
 
-        count.onSave()
+        count.onFinalize()
 
         val state = count.uiState.value
         assertThat(state.search).isEqualTo("")
@@ -202,7 +205,7 @@ class CountViewModelTest {
         count.onSearchChange("agua")
         count.onUnitsChange(water.id, "1,5")
 
-        count.onSave()
+        count.onFinalize()
 
         assertThat(count.uiState.value.search).isEqualTo("agua")
         assertThat(count.uiState.value.reveal).isEqualTo(water.id)
@@ -255,15 +258,18 @@ class CountViewModelTest {
         count.onUnitsChange(water.id, "0")
         count.onAddNote(water.id)
 
+        val draft = count.uiState.first { it.startedAt != null }
+        assertThat(draft.canFinalize).isTrue()
+        clock.now = SessionFakes.NOW.plusSeconds(900)
         count.uiState.test(timeout = 10.seconds) {
-            assertThat(awaitItem().canSave).isTrue()
-            count.onSave()
-            val saving = awaitItem()
-            assertThat(saving.saving).isTrue()
-            assertThat(saving.canSave).isFalse()
+            count.onFinalize()
+            var saving = awaitItem()
+            while (!saving.finalizing) saving = awaitItem()
+            assertThat(saving.finalizing).isTrue()
+            assertThat(saving.canFinalize).isFalse()
             // The last counts change too, before or after the end of the save.
             var state = awaitItem()
-            while (!state.saved) state = awaitItem()
+            while (!state.finalized) state = awaitItem()
             cancelAndIgnoreRemainingEvents()
         }
 
@@ -272,7 +278,8 @@ class CountViewModelTest {
             StockCountEntity(
                 id = saved.count.id,
                 authorId = UUID.fromString(session.userId),
-                countedAt = SessionFakes.NOW,
+                countedAt = SessionFakes.NOW.plusSeconds(900),
+                startedAt = SessionFakes.NOW,
             ),
         )
         // A blank note is no note.
@@ -291,14 +298,14 @@ class CountViewModelTest {
         count.loaded()
         count.onUnitsChange(juice.id, "7")
 
-        count.onSave()
+        count.onFinalize()
         assertThat(count.uiState.value.leftOut).isEqualTo(1)
-        assertThat(count.uiState.value.saving).isFalse()
+        assertThat(count.uiState.value.finalizing).isFalse()
         count.onDismissIncomplete()
         count.onConfirmIncomplete()
 
         assertThat(count.uiState.value.leftOut).isNull()
-        assertThat(count.uiState.value.saving).isFalse()
+        assertThat(count.uiState.value.finalizing).isFalse()
         assertThat(count.item(juice.id).units).isEqualTo("7")
         assertThat(storedCounts()).isEmpty()
     }
@@ -311,10 +318,10 @@ class CountViewModelTest {
         count.onUnitsChange(juice.id, "7")
         count.onAddNote(water.id)
         count.onNoteChange(water.id, "Não achei")
-        count.onSave()
+        count.onFinalize()
 
         count.onConfirmIncomplete()
-        count.uiState.first { it.saved }
+        count.uiState.first { it.finalized }
 
         assertThat(storedCounts().single().items.map { it.productId to it.quantity }).containsExactly(juice.id to 7)
     }
@@ -328,8 +335,8 @@ class CountViewModelTest {
         count.onAddNote(juice.id)
         count.onNoteChange(juice.id, "Não achei")
 
-        assertThat(count.uiState.value.canSave).isFalse()
-        count.onSave()
+        assertThat(count.uiState.value.canFinalize).isFalse()
+        count.onFinalize()
 
         assertThat(count.uiState.value.leftOut).isNull()
         assertThat(storedCounts()).isEmpty()
@@ -342,12 +349,12 @@ class CountViewModelTest {
         count.onUnitsChange(juice.id, "1,5")
         assertThat(count.item(juice.id).refused).isFalse()
 
-        count.onSave()
+        count.onFinalize()
 
         assertThat(count.item(juice.id).refused).isTrue()
         assertThat(count.item(water.id).refused).isFalse()
         assertThat(count.uiState.value.leftOut).isNull()
-        assertThat(count.uiState.value.saving).isFalse()
+        assertThat(count.uiState.value.finalizing).isFalse()
         assertThat(storedCounts()).isEmpty()
 
         count.onUnitsChange(juice.id, "1")
@@ -362,11 +369,11 @@ class CountViewModelTest {
         count.onUnitsChange(juice.id, "7")
         count.onUnitsChange(water.id, "7")
 
-        count.onSave()
-        count.onSave()
+        count.onFinalize()
+        count.onFinalize()
         sessionRead.complete(Unit)
-        count.uiState.first { it.saved }
-        count.onSave()
+        count.uiState.first { it.finalized }
+        count.onFinalize()
         count.onConfirmIncomplete()
 
         assertThat(storedCounts().size).isEqualTo(1)
@@ -385,79 +392,38 @@ class CountViewModelTest {
         count.onUnitsChange(water.id, "3")
         count.onSearchChange("agua")
 
-        count.onSave()
-        val state = count.uiState.first { it.saved }
+        count.onFinalize()
+        val state = count.uiState.first { it.finalized }
 
         assertThat(state.items.map { it.units to it.note }).containsExactly("" to null, "" to null)
         assertThat(state.search).isEqualTo("")
-        assertThat(state.canSave to state.unsaved).isEqualTo(false to false)
+        assertThat(state.canFinalize to state.typed).isEqualTo(false to false)
         assertThat(state.startOver).isTrue()
         count.onScrolled()
         assertThat(count.uiState.value.startOver).isFalse()
+        assertThat(state.startedAt).isNull()
         val restored = count(copyOf(handle)).loaded()
         assertThat(restored.items.map { it.units to it.note }).containsExactly("" to null, "" to null)
 
         count.onUnitsChange(juice.id, "1")
-        assertThat(count.uiState.value.saved).isFalse()
-    }
-
-    /**
-     * Android keeps the saved state when the user leaves the app, which can be in the middle of a save. The count
-     * would come back as typed, and saving it again would make a second one that nobody can remove.
-     */
-    @Test
-    fun aCountSavedAfterAndroidKeptTheScreenDoesNotComeBack() = runTest {
-        val handle = SavedStateHandle()
-        val sessionRead = CompletableDeferred<Unit>()
-        val before = count(handle, sessionRead)
-        before.loaded()
-        before.onUnitsChange(juice.id, "7")
-        before.onUnitsChange(water.id, "3")
-        before.onSearchChange("agua")
-        before.onSave()
-        val kept = copyOf(handle)
-        sessionRead.complete(Unit)
-        before.uiState.first { it.saved }
-
-        val after = count(kept).loaded()
-
-        assertThat(after.items.map { it.units }).containsExactly("", "")
-        assertThat(after.search).isEqualTo("")
-    }
-
-    /** The process ended before the count was stored: what was typed is all there is. */
-    @Test
-    fun aSaveThatDidNotEndKeepsWhatWasTyped() = runTest {
-        val handle = SavedStateHandle()
-        val sessionRead = CompletableDeferred<Unit>()
-        val before = count(handle, sessionRead)
-        before.loaded()
-        before.onUnitsChange(juice.id, "7")
-        before.onUnitsChange(water.id, "3")
-        before.onSave()
-
-        val after = count(copyOf(handle)).loaded()
-
-        assertThat(after.items.map { it.units }).containsExactly("3", "7")
-        sessionRead.complete(Unit)
-        before.uiState.first { it.saved }
+        assertThat(count.uiState.value.finalized).isFalse()
     }
 
     /** Typed during the save, it would be in no count, and lost with the others once it ends. */
     @Test
-    fun nothingIsTypedDuringTheSave() = runTest {
+    fun nothingIsTypedWhileTheCountIsFinalized() = runTest {
         val sessionRead = CompletableDeferred<Unit>()
         val count = count(sessionRead = sessionRead)
         count.loaded()
         count.onUnitsChange(juice.id, "7")
         count.onUnitsChange(water.id, "7")
-        count.onSave()
+        count.onFinalize()
 
         count.onUnitsChange(juice.id, "78")
 
         assertThat(count.item(juice.id).units).isEqualTo("7")
         sessionRead.complete(Unit)
-        count.uiState.first { it.saved }
+        count.uiState.first { it.finalized }
     }
 
     /** Counts are append-only: a correction is another count, and the first one stays as it was. */
@@ -469,8 +435,8 @@ class CountViewModelTest {
         count.onUnitsChange(juice.id, "7")
         count.onUnitsChange(water.id, "7")
 
-        count.onSave()
-        count.uiState.first { it.saved }
+        count.onFinalize()
+        count.uiState.first { it.finalized }
 
         val stored = storedCounts()
         assertThat(stored.size).isEqualTo(2)
@@ -494,92 +460,255 @@ class CountViewModelTest {
         assertThat(item.units to item.note).isEqualTo("7" to "1 trincada")
     }
 
-    /** Android can end the process while the user looks at another app, and then restores the screen. */
+    /** Android ended the process, the phone restarted or the app was updated: only Room is left. */
     @Test
-    fun whatWasTypedSurvivesTheEndOfTheProcess() = runTest {
-        val saved = SavedStateHandle()
-        val before = count(saved)
+    fun theDraftComesBackAsItWasTyped() = runTest {
+        val before = count()
         before.loaded()
         before.onUnitsChange(juice.id, "7")
-        before.onAddPackage(juice.id)
+        before.onUnitsChange(juice.id, "1,5")
         before.onAddNote(water.id)
         before.onNoteChange(water.id, "1 trincada")
+        clock.now = SessionFakes.NOW.plusSeconds(3600)
 
+        val after = count().loaded()
+
+        assertThat(after.item(juice.id).units to after.item(juice.id).note).isEqualTo("1,5" to null)
+        assertThat(after.item(water.id).units to after.item(water.id).note).isEqualTo("" to "1 trincada")
+        assertThat(after.startedAt).isEqualTo("14/03/2026 12:00")
+    }
+
+    /** Otherwise the typed products would come back hidden, with an empty search field. */
+    @Test
+    fun theSearchSurvivesTheEndOfTheProcess() = runTest {
+        val handle = SavedStateHandle()
+        val before = count(handle)
+        before.loaded()
         before.onSearchChange("agua")
 
-        val after = count(copyOf(saved))
-        after.loaded()
-
-        assertThat(after.item(juice.id).units to after.item(juice.id).note).isEqualTo("13" to null)
-        assertThat(after.item(water.id).units to after.item(water.id).note).isEqualTo("" to "1 trincada")
-        // Otherwise the typed products would come back hidden, with an empty search field.
-        assertThat(after.uiState.value.search).isEqualTo("agua")
+        assertThat(count(copyOf(handle)).loaded().search).isEqualTo("agua")
     }
 
     @Test
-    fun leavingWithSomethingTypedAsksFirst() = runTest {
-        val count = count()
-        count.loaded()
-        assertThat(count.uiState.value.unsaved).isFalse()
+    fun aValueOfARestoredDraftIsTypedAgainAndEmptied() = runTest {
+        val before = count()
+        before.loaded()
+        before.onUnitsChange(juice.id, "7")
+        before.onUnitsChange(water.id, "3")
+        val restored = count()
+        restored.loaded()
 
-        count.onUnitsChange(juice.id, "7")
-        assertThat(count.uiState.value.unsaved).isTrue()
-        count.onLeave()
-        assertThat(count.uiState.value.leaving).isTrue()
+        restored.onUnitsChange(juice.id, "8")
+        restored.onUnitsChange(water.id, "")
 
-        count.onStay()
-        assertThat(count.uiState.value.leaving to count.item(juice.id).units).isEqualTo(false to "7")
-        assertThat(count.uiState.value.saved).isFalse()
+        val after = count().loaded()
+        assertThat(after.items.map { it.productId to it.units }).containsExactly(water.id to "", juice.id to "8")
     }
 
-    /** A note is typed too, and an empty one is nothing to lose. */
+    /** Leaving the tab, the app or the account closes the screen a moment after the last letter. */
     @Test
-    fun aNoteAloneIsUnsavedToo() = runTest {
+    fun theLastLetterIsKeptWhenTheScreenClosesAtOnce() = runTest {
         val count = count()
         count.loaded()
+        val screen = ViewModelStore().apply { put("count", count) }
+        for (units in listOf("1", "12", "123")) count.onUnitsChange(juice.id, units)
+
+        screen.clear()
+
+        assertThat(count().loaded().item(juice.id).units).isEqualTo("123")
+    }
+
+    /** Opening the tab and looking for a product type nothing, and neither does an open note. */
+    @Test
+    fun theDraftStartsAtTheFirstValue() = runTest {
+        val count = count()
+        count.loaded()
+        count.onSearchChange("suco")
         count.onAddNote(juice.id)
-        assertThat(count.uiState.value.unsaved).isFalse()
+        assertThat(count.uiState.value.typed to count.uiState.value.startedAt).isEqualTo(false to null)
+        clock.now = SessionFakes.NOW.plusSeconds(600)
 
         count.onNoteChange(juice.id, "1 trincada")
+        assertThat(count.uiState.first { it.startedAt != null }.startedAt).isEqualTo("14/03/2026 12:10")
+        clock.now = SessionFakes.NOW.plusSeconds(1200)
+        count.onUnitsChange(juice.id, "7")
 
-        assertThat(count.uiState.value.unsaved).isTrue()
+        assertThat(count().loaded().startedAt).isEqualTo("14/03/2026 12:10")
+        assertThat(count.uiState.value.typed).isTrue()
     }
 
     @Test
-    fun discardingEmptiesTheCountAndSavesNothing() = runTest {
-        val handle = SavedStateHandle()
-        val count = count(handle)
+    fun aDraftIsNeverQueuedNorACount() = runTest {
+        val count = count()
+        count.loaded()
+
+        count.onUnitsChange(juice.id, "7")
+        count.uiState.first { it.startedAt != null }
+
+        assertThat(storedCounts()).isEmpty()
+        assertThat(phone.database.outboxDao().pending()).isEmpty()
+    }
+
+    /** The server refuses a report that starts after its end. */
+    @Test
+    fun aClockThatMovesBackDoesNotPutTheStartAfterTheEnd() = runTest {
+        val count = count()
+        count.loaded()
+        count.onUnitsChange(juice.id, "7")
+        count.onUnitsChange(water.id, "3")
+        clock.now = SessionFakes.NOW.minusSeconds(3600)
+
+        count.onFinalize()
+        count.uiState.first { it.finalized }
+
+        val report = storedCounts().single().count
+        assertThat(report.startedAt to report.countedAt)
+            .isEqualTo(SessionFakes.NOW.minusSeconds(3600) to SessionFakes.NOW.minusSeconds(3600))
+    }
+
+    @Test
+    fun eachPersonOfAPhoneSeesAndFinalizesOnlyTheirDraft() = runTest {
+        val first = count()
+        first.loaded()
+        first.onUnitsChange(juice.id, "7")
+        val other = SessionFakes.session(role = "manager")
+        store.data.value = other
+
+        val second = count()
+        val opened = second.loaded()
+        assertThat(opened.items.map { it.units } to opened.startedAt).isEqualTo(listOf("", "") to null)
+        second.onUnitsChange(juice.id, "9")
+        second.onUnitsChange(water.id, "9")
+        second.onFinalize()
+        second.uiState.first { it.finalized }
+
+        assertThat(storedCounts().single().count.authorId).isEqualTo(UUID.fromString(other.userId))
+        store.data.value = session
+        assertThat(count().loaded().item(juice.id).units).isEqualTo("7")
+    }
+
+    /** The screen can outlive its session for a moment. */
+    @Test
+    fun aDraftIsNotFinalizedForWhoSignedInMeanwhile() = runTest {
+        val count = count()
+        count.loaded()
+        count.onUnitsChange(juice.id, "7")
+        count.onUnitsChange(water.id, "3")
+        store.data.value = SessionFakes.session(role = "manager")
+
+        count.onFinalize()
+        val state = count.uiState.first { !it.finalizing }
+
+        assertThat(state.finalized).isFalse()
+        assertThat(storedCounts()).isEmpty()
+        store.data.value = session
+        assertThat(count().loaded().items.map { it.units }).containsExactly("3", "7")
+    }
+
+    @Test
+    fun discardingAsksFirst() = runTest {
+        val count = count()
+        count.loaded()
+        count.onAskDiscard()
+        assertThat(count.uiState.value.discarding).isFalse()
+        count.onUnitsChange(juice.id, "7")
+
+        count.onAskDiscard()
+        assertThat(count.uiState.value.discarding).isTrue()
+        count.onKeepDraft()
+        count.onDiscard()
+
+        assertThat(count.uiState.value.discarding to count.item(juice.id).units).isEqualTo(false to "7")
+        assertThat(count().loaded().item(juice.id).units).isEqualTo("7")
+    }
+
+    @Test
+    fun discardingEmptiesTheDraftAndMakesNoReport() = runTest {
+        val count = count()
         count.loaded()
         count.onUnitsChange(juice.id, "7")
         count.onAddNote(water.id)
         count.onSearchChange("suco")
-        count.onLeave()
+        count.onAskDiscard()
 
         count.onDiscard()
 
         val state = count.uiState.value
         assertThat(state.items.map { it.units to it.note }).containsExactly("" to null, "" to null)
-        assertThat(state.leaving to state.unsaved).isEqualTo(false to false)
-        assertThat(state.search to state.saved).isEqualTo("" to false)
+        assertThat(state.discarding to state.typed).isEqualTo(false to false)
+        assertThat(state.search to state.finalized).isEqualTo("" to false)
+        assertThat(state.startOver).isTrue()
+        val restored = count().loaded()
+        assertThat(restored.item(juice.id).units to restored.startedAt).isEqualTo("" to null)
         assertThat(storedCounts()).isEmpty()
-        assertThat(count(copyOf(handle)).loaded().item(juice.id).units).isEqualTo("")
     }
 
-    /** The save goes on without the screen, so there is nothing to lose. */
+    /** The report is on its way: a discard then would show an empty screen for a count that was made. */
     @Test
-    fun leavingDuringTheSaveDoesNotAsk() = runTest {
+    fun nothingIsDiscardedWhileTheCountIsFinalized() = runTest {
         val sessionRead = CompletableDeferred<Unit>()
         val count = count(sessionRead = sessionRead)
         count.loaded()
         count.onUnitsChange(juice.id, "7")
         count.onUnitsChange(water.id, "7")
-        assertThat(count.uiState.value.unsaved).isTrue()
+        count.onFinalize()
 
-        count.onSave()
+        count.onAskDiscard()
 
-        assertThat(count.uiState.value.saving to count.uiState.value.unsaved).isEqualTo(true to false)
+        assertThat(count.uiState.value.discarding).isFalse()
         sessionRead.complete(Unit)
-        count.uiState.first { it.saved }
+        count.uiState.first { it.finalized }
+    }
+
+    /** The process ends before the report is stored: the draft is all there is, and there is one report in the end. */
+    @Test
+    fun aFinalizeThatDidNotEndKeepsTheDraftAndMakesOneReport() = runTest {
+        val sessionRead = CompletableDeferred<Unit>()
+        val before = count(sessionRead = sessionRead)
+        before.loaded()
+        before.onUnitsChange(juice.id, "7")
+        before.onUnitsChange(water.id, "3")
+        before.onFinalize()
+
+        val after = count()
+        assertThat(after.loaded().items.map { it.units }).containsExactly("3", "7")
+        after.onFinalize()
+        after.uiState.first { it.finalized }
+        sessionRead.complete(Unit)
+        val late = before.uiState.first { !it.finalizing }
+
+        assertThat(storedCounts().size).isEqualTo(1)
+        assertThat(late.items.map { it.units }).containsExactly("", "")
+    }
+
+    /** The server can refuse the deletion, and the pull then brings the product back. */
+    @Test
+    fun aDeletedProductLeavesTheDraftAndComesBackWithItsValue() = runTest {
+        val count = count()
+        count.loaded()
+        count.onUnitsChange(juice.id, "7")
+        count.uiState.first { it.startedAt != null }
+
+        phone.database.productDao().upsert(juice.copy(deletedAt = SessionFakes.NOW))
+        val without = count.uiState.first { it.items.size == 1 }
+        assertThat(without.typed to without.startedAt).isEqualTo(false to null)
+        phone.database.productDao().upsert(juice)
+
+        val back = count.uiState.first { it.items.size == 2 }
+        assertThat(back.item(juice.id).units to back.startedAt).isEqualTo("7" to "14/03/2026 12:00")
+    }
+
+    @Test
+    fun aNewProductEntersTheDraftEmpty() = runTest {
+        val count = count()
+        count.loaded()
+        count.onUnitsChange(juice.id, "7")
+        val tea = aProduct(supplier.id, name = "Chá gelado")
+
+        phone.database.productDao().upsert(tea)
+
+        val state = count.uiState.first { it.items.size == 3 }
+        assertThat(state.item(tea.id).units to state.item(juice.id).units).isEqualTo("" to "7")
     }
 
     /** With the product, what was typed is gone: the question makes no sense any more. */
@@ -588,12 +717,12 @@ class CountViewModelTest {
         val count = count()
         count.loaded()
         count.onUnitsChange(juice.id, "7")
-        count.onLeave()
-        assertThat(count.uiState.value.leaving).isTrue()
+        count.onAskDiscard()
+        assertThat(count.uiState.value.discarding).isTrue()
 
         phone.database.productDao().upsert(juice.copy(deletedAt = SessionFakes.NOW))
 
-        assertThat(count.uiState.first { it.items.size == 1 }.leaving).isFalse()
+        assertThat(count.uiState.first { it.items.size == 1 }.discarding).isFalse()
     }
 
     /** The confirmation is about the products of now, not of when it opened. */
@@ -602,7 +731,7 @@ class CountViewModelTest {
         val count = count()
         count.loaded()
         count.onUnitsChange(juice.id, "7")
-        count.onSave()
+        count.onFinalize()
 
         phone.database.productDao().upsert(aProduct(supplier.id, name = "Chá gelado"))
         assertThat(count.uiState.first { it.items.size == 3 }.leftOut).isEqualTo(2)
@@ -614,14 +743,14 @@ class CountViewModelTest {
 
     /** The user asked for it: leaving at once does not undo it. */
     @Test
-    fun leavingTheScreenDuringTheSaveKeepsTheCount() = runTest {
+    fun leavingTheScreenWhileItFinalizesKeepsTheCount() = runTest {
         val sessionRead = CompletableDeferred<Unit>()
         val count = count(sessionRead = sessionRead)
         count.loaded()
         count.onUnitsChange(juice.id, "7")
         count.onUnitsChange(water.id, "7")
         val screen = ViewModelStore().apply { put("count", count) }
-        count.onSave()
+        count.onFinalize()
 
         screen.clear()
         sessionRead.complete(Unit)
@@ -640,12 +769,12 @@ class CountViewModelTest {
         count.loaded()
         count.onUnitsChange(juice.id, "7")
         count.onUnitsChange(water.id, "7")
-        count.onSave()
+        count.onFinalize()
 
         phone.database.productDao().upsert(juice.copy(deletedAt = SessionFakes.NOW))
         count.uiState.first { it.items.size == 1 }
         sessionRead.complete(Unit)
-        count.uiState.first { it.saved }
+        count.uiState.first { it.finalized }
 
         assertThat(storedCounts().single().items.map { it.productId }.toSet()).isEqualTo(setOf(juice.id, water.id))
     }
@@ -660,8 +789,8 @@ class CountViewModelTest {
 
         phone.database.productDao().upsert(juice.copy(deletedAt = SessionFakes.NOW))
         count.uiState.first { it.items.size == 1 }
-        count.onSave()
-        count.uiState.first { it.saved }
+        count.onFinalize()
+        count.uiState.first { it.finalized }
 
         assertThat(storedCounts().single().items.map { it.productId to it.quantity }).containsExactly(water.id to 3)
     }
@@ -686,10 +815,10 @@ class CountViewModelTest {
         count.onUnitsChange(water.id, "7")
         store.data.value = null
 
-        count.onSave()
-        val state = count.uiState.first { !it.saving }
+        count.onFinalize()
+        val state = count.uiState.first { !it.finalizing }
 
-        assertThat(state.saved).isFalse()
+        assertThat(state.finalized).isFalse()
         assertThat(state.item(juice.id).units).isEqualTo("7")
         assertThat(storedCounts()).isEmpty()
     }
@@ -722,19 +851,22 @@ class CountViewModelTest {
     /** What Android keeps is a copy, not the handle itself. */
     private fun copyOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
 
-    /** [sessionRead] holds a save back, at its first step, until it completes. */
+    /** [sessionRead] holds the end of a count back, at its first step, until it completes. */
     private fun count(
         saved: SavedStateHandle = SavedStateHandle(),
         sessionRead: Deferred<Unit> = CompletableDeferred(Unit),
     ) = CountViewModel(
         catalog = phone.catalog,
         counts = phone.counts,
+        drafts = phone.drafts,
         sessions = SessionRepository(FakeAuthApi(), HeldStore(store, sessionRead), SessionFakes.clock),
-        clock = SessionFakes.clock,
+        clock = clock,
         saved = saved,
     ).also { opened += it }
 
+    /** The first read is of the screen that opens, which needs to know whose draft to show. */
     private class HeldStore(store: DataStore<Session?>, read: Deferred<Unit>) : DataStore<Session?> by store {
-        override val data: Flow<Session?> = store.data.onStart { read.await() }
+        private var reads = 0
+        override val data: Flow<Session?> = store.data.onStart { if (reads++ > 0) read.await() }
     }
 }

@@ -24,10 +24,6 @@ interface CountDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(count: StockCountEntity, items: List<StockCountItemEntity>)
 
-    /** Whether the count is on this device. */
-    @Query("SELECT EXISTS(SELECT 1 FROM stock_count WHERE id = :id)")
-    suspend fun isStored(id: UUID): Boolean
-
     /**
      * Every count with its items, newest first.
      *

@@ -1,13 +1,14 @@
 package app.beverageinventory.count
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitInside
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -29,8 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +59,7 @@ import app.beverageinventory.domain.PackageType
 import app.beverageinventory.ui.form.DiscardDialog
 import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.theme.AppButton
+import app.beverageinventory.ui.theme.AppButtonDefaults
 import app.beverageinventory.ui.theme.AppOutlinedButton
 import app.beverageinventory.ui.theme.AppTextButton
 import java.util.UUID
@@ -70,25 +72,18 @@ class CountActions(
     val onNoteChange: (UUID, String) -> Unit = { _, _ -> },
     val onSearchChange: (String) -> Unit = {},
     val onScrolled: () -> Unit = {},
-    val onSave: () -> Unit = {},
+    val onFinalize: () -> Unit = {},
     val onConfirmIncomplete: () -> Unit = {},
     val onDismissIncomplete: () -> Unit = {},
+    val onAskDiscard: () -> Unit = {},
     val onDiscard: () -> Unit = {},
-    val onStay: () -> Unit = {},
+    val onKeepDraft: () -> Unit = {},
 )
 
-/**
- * The Contar tab, connected to its ViewModel. [onUnsavedChange] tells whether
- * leaving now would lose something, and [onLeave] goes back once the user
- * discarded it.
- */
+/** The Contar tab, connected to its ViewModel. The draft stays in Room, so leaving loses nothing and asks nothing. */
 @Composable
-fun CountRoute(onUnsavedChange: (Boolean) -> Unit, onLeave: () -> Unit, viewModel: CountViewModel = hiltViewModel()) {
+fun CountRoute(viewModel: CountViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentOnUnsavedChange by rememberUpdatedState(onUnsavedChange)
-    // While the products are read nothing is typed yet, also in a count that Android restores.
-    LaunchedEffect(state.loaded, state.unsaved) { if (state.loaded) currentOnUnsavedChange(state.unsaved) }
-    BackHandler(enabled = state.unsaved, onBack = viewModel::onLeave)
     CountScreen(
         state = state,
         actions = CountActions(
@@ -98,19 +93,17 @@ fun CountRoute(onUnsavedChange: (Boolean) -> Unit, onLeave: () -> Unit, viewMode
             onNoteChange = viewModel::onNoteChange,
             onSearchChange = viewModel::onSearchChange,
             onScrolled = viewModel::onScrolled,
-            onSave = viewModel::onSave,
+            onFinalize = viewModel::onFinalize,
             onConfirmIncomplete = viewModel::onConfirmIncomplete,
             onDismissIncomplete = viewModel::onDismissIncomplete,
-            onDiscard = {
-                viewModel.onDiscard()
-                onLeave()
-            },
-            onStay = viewModel::onStay,
+            onAskDiscard = viewModel::onAskDiscard,
+            onDiscard = viewModel::onDiscard,
+            onKeepDraft = viewModel::onKeepDraft,
         ),
     )
 }
 
-/** The search over the products it finds, each with its last count and the fields of the new one, then the button that saves. */
+/** The search over the products it finds, each with its last count and the fields of the new one, then the button that ends the count. */
 @Composable
 fun CountScreen(state: CountUiState, actions: CountActions) {
     if (!state.loaded) return
@@ -143,7 +136,7 @@ fun CountScreen(state: CountUiState, actions: CountActions) {
                 actions.onSearchChange(it)
             },
         )
-        if (state.saved) CountSaved()
+        DraftStatus(state, actions.onAskDiscard)
         HorizontalDivider()
     }
     Column(
@@ -159,7 +152,7 @@ fun CountScreen(state: CountUiState, actions: CountActions) {
     state.leftOut?.let {
         IncompleteCountDialog(it, onConfirm = actions.onConfirmIncomplete, onDismiss = actions.onDismissIncomplete)
     }
-    if (state.leaving) DiscardCountDialog(onConfirm = actions.onDiscard, onDismiss = actions.onStay)
+    if (state.discarding) DiscardCountDialog(onConfirm = actions.onDiscard, onDismiss = actions.onKeepDraft)
 }
 
 @Composable
@@ -177,7 +170,7 @@ private fun SearchField(search: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = search,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         label = { Text(stringResource(R.string.count_search)) },
         trailingIcon = clear,
         singleLine = true,
@@ -187,18 +180,43 @@ private fun SearchField(search: String, onChange: (String) -> Unit) {
     )
 }
 
-/** The tab stays open after the save, so it says that the count left the screen. */
+/**
+ * Whether there is a draft and since when, with its discard. The tab stays
+ * open once a count ends, so it also says that the count left the screen.
+ *
+ * It always shows: a line that appears with the first value typed would move
+ * the list under the finger. Only large text on a narrow phone still does.
+ */
 @Composable
-private fun CountSaved() {
-    Text(
-        text = stringResource(R.string.count_saved),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.bodyLarge,
-    )
+private fun DraftStatus(state: CountUiState, onDiscard: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppButtonDefaults.MinHeight).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val room = Modifier.weight(1f).padding(vertical = 4.dp)
+        when {
+            state.finalized -> Text(
+                text = stringResource(R.string.count_finalized),
+                modifier = room.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            state.startedAt == null -> Text(
+                text = stringResource(R.string.count_none_in_progress),
+                modifier = room.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            else -> {
+                Text(
+                    text = stringResource(R.string.count_in_progress, state.startedAt),
+                    modifier = room,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                AppTextButton(onClick = onDiscard, enabled = !state.finalizing) { Text(stringResource(R.string.discard_confirm)) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -215,8 +233,8 @@ private fun ProductList(
             ProductCount(item, isLast = index == state.shown.lastIndex, actions)
             HorizontalDivider()
         }
-        // It saves every product, also those the search hides.
-        item(key = "save") { SaveCount(state, actions.onSave) }
+        // It is about every product, also those the search hides.
+        item(key = "finalize") { FinalizeCount(state, actions.onFinalize) }
     }
 }
 
@@ -339,18 +357,18 @@ private fun UnitsField(item: CountItem, onChange: (String) -> Unit, imeAction: I
 
 /** The refused field can be far up in the list, so the button says that there is one. */
 @Composable
-private fun SaveCount(state: CountUiState, onSave: () -> Unit) {
+private fun FinalizeCount(state: CountUiState, onFinalize: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)) {
         if (state.items.any { it.refused }) {
             FormError(stringResource(R.string.count_refused), Modifier.padding(bottom = 16.dp))
         }
-        AppButton(onClick = onSave, modifier = Modifier.fillMaxWidth(), enabled = state.canSave) {
-            Text(stringResource(R.string.count_save))
+        AppButton(onClick = onFinalize, modifier = Modifier.fillMaxWidth(), enabled = state.canFinalize) {
+            Text(stringResource(R.string.count_finalize))
         }
     }
 }
 
-/** Asks before a count is saved without the [leftOut] products that have no units. */
+/** Asks before a count ends without the [leftOut] products that have no units. */
 @Composable
 internal fun IncompleteCountDialog(leftOut: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -362,7 +380,7 @@ internal fun IncompleteCountDialog(leftOut: Int, onConfirm: () -> Unit, onDismis
     )
 }
 
-/** Asks before going back loses a count that is not saved. */
+/** Asks before the draft is deleted. */
 @Composable
 internal fun DiscardCountDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     DiscardDialog(

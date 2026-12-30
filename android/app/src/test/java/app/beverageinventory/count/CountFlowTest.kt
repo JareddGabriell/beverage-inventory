@@ -3,9 +3,11 @@ package app.beverageinventory.count
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -103,16 +105,16 @@ class CountFlowTest {
     }
 
     @Test
-    fun staffSavesAPartialCountAndSeesItAsTheLastOne() {
+    fun staffFinalizesAPartialCountAndSeesItAsTheLastOne() {
         openTheCount()
         // By name, water comes first: "Água" sorts as "Agua".
         units().onFirst().performTextInput("3")
         compose.onAllNodesWithText("+1 fardo (6)").onFirst().performClick()
-        compose.onNodeWithText("Salvar contagem").performScrollTo().performClick()
-        waitFor("Salvar contagem incompleta?")
-        compose.onNodeWithText("Salvar").performClick()
+        compose.onNodeWithText("Finalizar contagem").performScrollTo().performClick()
+        waitFor("Finalizar contagem incompleta?")
+        compose.onNodeWithText("Finalizar").performClick()
 
-        waitFor("Contagem salva.")
+        waitFor("Contagem finalizada.")
         runTest {
             val saved = database.countDao().observeAll().first().single()
             assertThat(saved.count.authorId).isEqualTo(UUID.fromString(session.userId))
@@ -121,124 +123,79 @@ class CountFlowTest {
         }
 
         waitFor("Última contagem: 9 un em 14/03/2026 12:00")
-        // A new count starts empty: the one that was saved is not edited, and there is nothing to lose.
+        // A new count starts empty: the report is not in it.
         // The list went back to its first product, and the button below the last one may not be composed yet.
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
-        compose.onNode(hasText("Salvar contagem") and !isEnabled()).assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finalizar contagem"))
+        compose.onNode(hasText("Finalizar contagem") and !isEnabled()).assertExists()
         systemBack()
         tab("Fornecedores").assertIsSelected()
     }
 
+    /** The tab, the opened screens and the account can all be left: the draft waits, and nothing asks. */
     @Test
-    fun goingBackWithUnitsTypedAsksBeforeTheCountIsLost() {
+    fun leavingTheTabKeepsTheDraft() {
         openTheCount()
         units().onFirst().performTextInput("3")
 
         systemBack()
-        waitFor("Descartar esta contagem?")
-        compose.onNodeWithText("Cancelar").performClick()
-        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
-
-        systemBack()
-        waitFor("Descartar esta contagem?")
-        compose.onNodeWithText("Descartar").performClick()
-
         tab("Fornecedores").assertIsSelected()
+        compose.onNodeWithText("Descartar esta contagem?").assertDoesNotExist()
+
         openTheCount()
+        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
+        compose.onNodeWithText("Em andamento desde 14/03/2026 12:00").assertExists()
+    }
+
+    @Test
+    fun theDraftIsDiscardedOnItsScreen() {
+        openTheCount()
+        units().onFirst().performTextInput("3")
+        waitFor("Em andamento desde")
+
+        compose.onNodeWithText("Descartar").performClick()
+        waitFor("Descartar esta contagem?")
+        compose.onNode(hasText("Descartar") and hasAnyAncestor(isDialog())).performClick()
+
+        waitFor("Nenhuma contagem em andamento.")
+        tab("Contar").assertIsSelected()
         compose.onNode(hasSetTextAction() and hasText("3")).assertDoesNotExist()
         runTest { assertThat(database.countDao().observeAll().first()).isEmpty() }
     }
 
+    /** Without its ViewModels and its saved state, the new activity has only Room, as after a restart of the phone. */
     @Test
-    fun goingBackFromAnUntouchedCountDoesNotAsk() {
-        openTheCount()
-
-        systemBack()
-
-        compose.onNodeWithText("Descartar esta contagem?").assertDoesNotExist()
-        tab("Fornecedores").assertIsSelected()
-    }
-
-    /** Nothing is lost, so nothing is asked. */
-    @Test
-    fun anotherTabKeepsTheCount() {
-        openTheCount()
-        units().onFirst().performTextInput("3")
-
-        tab("Histórico").performClick()
-        compose.onNodeWithText("Descartar esta contagem?").assertDoesNotExist()
-        tab("Contar").performClick()
-
-        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
-    }
-
-    /** Before Android 12, leaving the app there would end the screen, and the count with it. */
-    @Test
-    fun goingBackFromTheFirstTabReturnsToTheCountThatIsNotSaved() {
-        openTheCount()
-        units().onFirst().performTextInput("3")
-        tab("Fornecedores").performClick()
-
-        systemBack()
-
-        tab("Contar").assertIsSelected()
-        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
-    }
-
-    @Test
-    fun signingOutWithUnitsTypedAsksBeforeTheCountIsLost() {
+    fun theDraftSurvivesTheEndOfTheProcess() {
         openTheCount()
         units().onFirst().performTextInput("3")
         tab("Histórico").performClick()
 
-        chooseSignOut()
-        waitFor("Descartar esta contagem?")
-        compose.onNodeWithText("Cancelar").performClick()
-        tab("Contar").performClick()
-        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
-
-        chooseSignOut()
-        waitFor("Descartar esta contagem?")
-        compose.onNodeWithText("Descartar").performClick()
-
-        waitFor("Entrar")
-        runTest { assertThat(database.countDao().observeAll().first()).isEmpty() }
-    }
-
-    /** Android can end the process with another tab on the screen: the hidden count comes back, and is still asked about. */
-    @Test
-    fun theCountUnderAnotherTabSurvivesTheEndOfTheProcess() {
-        openTheCount()
-        units().onFirst().performTextInput("3")
-        tab("Histórico").performClick()
-
-        // Without its ViewModels, the new activity has only the saved state, as in a new process.
         compose.activityRule.scenario.onActivity { it.viewModelStore.clear() }
         compose.activityRule.scenario.recreate()
 
         waitFor("Histórico")
-        chooseSignOut()
-        waitFor("Descartar esta contagem?")
-        compose.onNodeWithText("Cancelar").performClick()
-        tab("Contar").performClick()
-        waitFor("Suco de uva")
+        openTheCount()
         compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
     }
 
-    /** The session can also end without a question, when the server refuses it. */
+    /** On a shared phone nobody sees the draft of someone else, and its author finds it again. */
     @Test
-    fun nothingTypedReachesTheNextUserOfThePhone() {
+    fun signingOutKeepsTheDraftForItsAuthorOnly() {
         openTheCount()
         units().onFirst().performTextInput("3")
 
-        sessions.data.value = null
+        compose.onNodeWithContentDescription("Painel da conta").performClick()
+        compose.onNodeWithText("Sair").performClick()
         waitFor("Entrar")
         sessions.data.value = SessionFakes.session(role = "staff")
-
         openTheCount()
         compose.onNode(hasSetTextAction() and hasText("3")).assertDoesNotExist()
-        systemBack()
-        compose.onNodeWithText("Descartar esta contagem?").assertDoesNotExist()
+        compose.onNodeWithText("Nenhuma contagem em andamento.").assertExists()
+
+        sessions.data.value = null
+        waitFor("Entrar")
+        sessions.data.value = session
+        openTheCount()
+        compose.onNode(hasSetTextAction() and hasText("3")).assertExists()
     }
 
     private fun systemBack() {
@@ -246,11 +203,6 @@ class CountFlowTest {
         compose.waitForIdle()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-    }
-
-    private fun chooseSignOut() {
-        compose.onNodeWithContentDescription("Painel da conta").performClick()
-        compose.onNodeWithText("Sair").performClick()
     }
 
     private fun units() = compose.onAllNodes(hasSetTextAction() and hasText("Unidades"))
