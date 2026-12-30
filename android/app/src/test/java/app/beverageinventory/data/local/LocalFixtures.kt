@@ -44,8 +44,6 @@ fun aProduct(
     description = "Garrafa de 1 litro",
     packageType = PackageType.BUNDLE,
     unitsPerPackage = 6,
-    minStock = 10,
-    targetStock = 24,
     updatedAt = EDITED_AT,
     deletedAt = deletedAt,
 )

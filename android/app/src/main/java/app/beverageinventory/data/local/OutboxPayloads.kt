@@ -22,6 +22,7 @@ internal data class SupplierPayload(
     val deletedAt: String?,
 )
 
+/** An entry queued before #123 also has a minStock and a targetStock, which are ignored here and by the server. */
 @Serializable
 internal data class ProductPayload(
     val id: String,
@@ -31,8 +32,6 @@ internal data class ProductPayload(
     /** Null only in an entry queued before the types (#118): the server then goes by the units. */
     val packageType: PackageType? = null,
     val unitsPerPackage: Int,
-    val minStock: Int? = null,
-    val targetStock: Int? = null,
     val updatedAt: String,
     val deletedAt: String?,
 )
@@ -70,8 +69,6 @@ internal fun ProductEntity.toPayload() = ProductPayload(
     description = description,
     packageType = packageType,
     unitsPerPackage = unitsPerPackage,
-    minStock = minStock,
-    targetStock = targetStock,
     updatedAt = updatedAt.toPayload(),
     deletedAt = deletedAt?.toPayload(),
 )

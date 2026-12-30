@@ -60,7 +60,7 @@ class CatalogDaoTest {
     fun observersSeeEveryProductWrite() = runTest {
         val supplier = aSupplier()
         val product = aProduct(supplier.id)
-        val withoutStockLevels = product.copy(description = null, minStock = null, targetStock = null)
+        val withoutDescription = product.copy(description = null)
 
         products.observeBySupplier(supplier.id).test {
             assertThat(awaitItem()).isEmpty()
@@ -68,8 +68,8 @@ class CatalogDaoTest {
             products.upsert(product)
             assertThat(awaitItem()).containsExactly(product)
 
-            products.upsert(withoutStockLevels)
-            assertThat(awaitItem()).containsExactly(withoutStockLevels)
+            products.upsert(withoutDescription)
+            assertThat(awaitItem()).containsExactly(withoutDescription)
         }
     }
 

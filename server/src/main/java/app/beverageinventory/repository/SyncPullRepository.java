@@ -54,7 +54,7 @@ public class SyncPullRepository {
             + " FROM supplier WHERE id = ANY (?)";
 
     private static final String PRODUCTS = "SELECT id, supplier_id, name, description, package_type,"
-            + " units_per_package, min_stock, target_stock, updated_at, deleted_at FROM product WHERE id = ANY (?)";
+            + " units_per_package, updated_at, deleted_at FROM product WHERE id = ANY (?)";
 
     private static final String COUNTS = "SELECT id, author_id, counted_at FROM stock_count"
             + " WHERE id = ANY (?)";
@@ -154,7 +154,6 @@ public class SyncPullRepository {
                 rows.put(new Key("PRODUCT", id), new PulledChange.Product(positions.get(id), id, row.getObject("supplier_id", UUID.class),
                         row.getString("name"), row.getString("description"),
                         PackageType.valueOf(row.getString("package_type")), row.getInt("units_per_package"),
-                        row.getObject("min_stock", Integer.class), row.getObject("target_stock", Integer.class),
                         instant(row, "updated_at"), instant(row, "deleted_at")));
             }
         }

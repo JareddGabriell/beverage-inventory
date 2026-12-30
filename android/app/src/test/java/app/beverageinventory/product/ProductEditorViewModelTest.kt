@@ -17,6 +17,7 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.containsOnly
+import assertk.assertions.doesNotContain
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -78,8 +79,6 @@ class ProductEditorViewModelTest {
                 description = "Garrafa de 1 litro",
                 packageType = PackageType.CRATE,
                 unitsPerPackage = 6,
-                minStock = null,
-                targetStock = null,
                 updatedAt = SessionFakes.NOW,
                 deletedAt = null,
             ),
@@ -258,8 +257,22 @@ class ProductEditorViewModelTest {
         editor.onSave()
         editor.uiState.first { it.finished }
 
-        // The stock levels stay as they were until #123 removes them.
         assertThat(products()).containsExactly(stored.copy(name = "Suco de uva integral", updatedAt = SessionFakes.NOW))
+    }
+
+    /** Written before #123, when a pair like this one was refused. The edit does not send it. */
+    @Test
+    fun anOldValueInTheUnusedColumnsDoesNotStopAnEdit() = runTest {
+        phone.database.productDao().upsert(stored.copy(minStock = 30, targetStock = 12))
+        val editor = editor(stored.id)
+        editor.uiState.first { !it.loading }
+
+        editor.onNameChange("Suco de uva integral")
+        editor.onSave()
+        editor.uiState.first { it.finished }
+
+        assertThat(products()).containsExactly(stored.copy(name = "Suco de uva integral", updatedAt = SessionFakes.NOW))
+        assertThat(phone.database.outboxDao().pending().single().payload).doesNotContain("Stock")
     }
 
     @Test

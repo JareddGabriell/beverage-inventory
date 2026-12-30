@@ -6,7 +6,7 @@ Users: one manager (admin) and 4 to 6 staff. Everyone uses the same login screen
 
 Order: the manager sees each product of a count with its counted units and types the packages; the items are grouped by supplier.
 
-This model was decided on 2026-12-29 and is being built in #118 to #123. `docs/decisions-and-roadmap.md` ("Whole-stock model") says what each issue changes.
+This model was decided on 2026-12-29 and built in #118 to #123. `docs/decisions-and-roadmap.md` ("Whole-stock model") says what each issue changes.
 
 ## Stack
 

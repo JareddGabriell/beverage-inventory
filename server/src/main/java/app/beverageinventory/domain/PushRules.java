@@ -38,7 +38,7 @@ public final class PushRules {
     }
 
     public static Optional<PushReason> product(String name, String description, PackageType packageType,
-            int unitsPerPackage, Integer minStock, Integer targetStock) {
+            int unitsPerPackage) {
         if (isBlank(name)) {
             return Optional.of(PushReason.NAME_REQUIRED);
         }
@@ -50,15 +50,6 @@ public final class PushRules {
         }
         if (!packageType.holds(unitsPerPackage)) {
             return Optional.of(PushReason.UNIT_HOLDS_ONE);
-        }
-        if ((minStock == null) != (targetStock == null)) {
-            return Optional.of(PushReason.STOCK_PAIR_INCOMPLETE);
-        }
-        if (minStock != null && minStock < 0) {
-            return Optional.of(PushReason.MIN_STOCK_NEGATIVE);
-        }
-        if (minStock != null && minStock > targetStock) {
-            return Optional.of(PushReason.MIN_STOCK_ABOVE_TARGET);
         }
         return Optional.empty();
     }

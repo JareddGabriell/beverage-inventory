@@ -72,13 +72,6 @@ class ProductEditorViewModel @AssistedInject constructor(
     // saving again cannot make a second one.
     private val id = existingId ?: UUID.randomUUID()
 
-    /**
-     * The product as it was read, null for a new one. Its stock levels are
-     * saved again as they are: the editor does not show them, and nothing
-     * reads them any more (#123 removes them).
-     */
-    private var stored: ProductEntity? = null
-
     private val state = MutableStateFlow(ProductEditorUiState(exists = existingId != null, loading = existingId != null))
     val uiState: StateFlow<ProductEditorUiState> = state.asStateFlow()
 
@@ -88,7 +81,6 @@ class ProductEditorViewModel @AssistedInject constructor(
 
     private suspend fun load() {
         val product = catalog.product(id)
-        stored = product
         state.update {
             // Gone: another phone deleted it.
             if (product == null) return@update it.copy(finished = true)
@@ -135,8 +127,6 @@ class ProductEditorViewModel @AssistedInject constructor(
                     description = current.description.trim().ifEmpty { null },
                     packageType = read.type,
                     unitsPerPackage = read.units,
-                    minStock = stored?.minStock,
-                    targetStock = stored?.targetStock,
                     updatedAt = clock.instant(),
                     deletedAt = null,
                 )

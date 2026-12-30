@@ -78,8 +78,7 @@ class SyncPushCatalogIT {
         Map<String, Object> stored = rows.row("product", product);
         assertThat(stored).containsEntry("supplier_id", supplier).containsEntry("name", "Refrigerante Teste")
                 .containsEntry("description", "Lata 350 ml").containsEntry("units_per_package", 12)
-                .containsEntry("package_type", "BUNDLE")
-                .containsEntry("min_stock", 10).containsEntry("target_stock", 24).containsEntry("updated_at", at);
+                .containsEntry("package_type", "BUNDLE").containsEntry("updated_at", at);
         assertThat(rows.row("supplier", supplier)).containsEntry("name", "Distribuidora Teste")
                 .containsEntry("whatsapp", "+55 67 99999-0000").containsEntry("notes", "Entrega às terças");
     }
@@ -209,11 +208,11 @@ class SyncPushCatalogIT {
 
         Response response = push(actors.managerToken(), List.of(
                 supplier(supplier, "Distribuidora Teste", at, null),
-                product(broken, supplier, "Mínimo Acima do Alvo", 30, 24, at, null),
+                with(product(broken, supplier, "Pacote Vazio", at), "unitsPerPackage", 0),
                 product(fine, supplier, "Refrigerante Teste", at)));
 
         assertThat(results(response)).containsExactly("applied", "invalid", "applied");
-        assertThat(reasons(response)).containsExactly(null, "MIN_STOCK_ABOVE_TARGET", null);
+        assertThat(reasons(response)).containsExactly(null, "UNITS_PER_PACKAGE_BELOW_ONE", null);
         assertThat(rows.rowsWithId("product", broken)).isZero();
     }
 
@@ -255,6 +254,46 @@ class SyncPushCatalogIT {
         assertThat(results(response)).containsExactly("applied", "applied", "applied");
         assertThat(rows.row("product", twelve)).containsEntry("package_type", "BOX");
         assertThat(rows.row("product", one)).containsEntry("package_type", "UNIT");
+    }
+
+    /**
+     * A queue filled by a build from before #123 still has the minimum and
+     * the target stock. Nothing reads them: not even a pair that was once
+     * refused stops the edit, and the stored columns stay as they were.
+     */
+    @Test
+    void theStockLevelsOfAnOlderBuildAreIgnoredAndTheStoredOnesStay() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID product = rows.newProduct();
+        Instant created = now().minusSeconds(60);
+        push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", created, null),
+                product(product, supplier, "Refrigerante Teste", created))).then().statusCode(200);
+        rows.storeStockLevels(product, 10, 24);
+        Map<String, Object> edit = with(with(product(product, supplier, "Refrigerante Editado", created.plusSeconds(30)),
+                "minStock", 30), "targetStock", 12);
+
+        Response first = push(actors.managerToken(), List.of(edit));
+        Response resent = push(actors.managerToken(), List.of(edit));
+
+        assertThat(reasons(first)).containsExactly((String) null);
+        assertThat(results(first)).containsExactly("applied");
+        assertThat(results(resent)).containsExactly("duplicate");
+        assertThat(rows.row("product", product)).containsEntry("name", "Refrigerante Editado")
+                .containsEntry("min_stock", 10).containsEntry("target_stock", 24);
+    }
+
+    @Test
+    void aNewProductOfAnOlderBuildIsStoredWithoutItsStockLevels() throws SQLException {
+        UUID supplier = rows.newSupplier();
+        UUID product = rows.newProduct();
+        Instant at = now();
+
+        Response response = push(actors.managerToken(), List.of(
+                supplier(supplier, "Distribuidora Teste", at, null),
+                with(with(product(product, supplier, "Refrigerante Teste", at), "minStock", 10), "targetStock", 24)));
+
+        assertThat(results(response)).containsExactly("applied", "applied");
+        assertThat(rows.row("product", product)).containsEntry("min_stock", null).containsEntry("target_stock", null);
     }
 
     @Test

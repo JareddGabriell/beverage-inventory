@@ -88,8 +88,6 @@ class OutboxWriteTest {
               "description": "Garrafa de 1 litro",
               "packageType": "BUNDLE",
               "unitsPerPackage": 6,
-              "minStock": 10,
-              "targetStock": 24,
               "updatedAt": "2026-03-14T12:00:00Z",
               "deletedAt": null
             }
@@ -315,10 +313,10 @@ class OutboxWriteTest {
         val stored = aProduct(supplierId, id = productId)
         database.productDao().upsert(stored)
 
-        catalog.saveProduct(stored.copy(minStock = 12, updatedAt = stored.updatedAt.minusSeconds(60)), authorId = userId)
+        catalog.saveProduct(stored.copy(unitsPerPackage = 12, updatedAt = stored.updatedAt.minusSeconds(60)), authorId = userId)
 
         assertThat(database.productDao().observeBySupplier(supplierId).first())
-            .containsExactly(stored.copy(minStock = 12, updatedAt = stored.updatedAt.plusMillis(1)))
+            .containsExactly(stored.copy(unitsPerPackage = 12, updatedAt = stored.updatedAt.plusMillis(1)))
         assertThat(queuedTimes("updatedAt")).containsExactly(stored.updatedAt.plusMillis(1).toString())
     }
 
@@ -357,7 +355,7 @@ class OutboxWriteTest {
         database.supplierDao().upsert(aSupplier(id = supplierId))
         database.productDao().upsert(deleted)
 
-        val result = catalog.saveProduct(deleted.copy(minStock = 12, updatedAt = savedAt, deletedAt = null), userId)
+        val result = catalog.saveProduct(deleted.copy(unitsPerPackage = 12, updatedAt = savedAt, deletedAt = null), userId)
 
         assertThat(database.productDao().observeBySupplier(supplierId).first()).isEmpty()
         assertThat(database.outboxDao().pending()).isEmpty()

@@ -73,7 +73,7 @@ class SyncPullIT {
         UUID line = UUID.randomUUID();
         Instant at = now();
         push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", at, null),
-                product(product, supplier, "Refrigerante Teste", 10, 24, at, null))).then().statusCode(200);
+                product(product, supplier, "Refrigerante Teste", at))).then().statusCode(200);
         push(actors.staffToken(), List.of(count(count, actors.otherStaff(), at,
                 List.of(line(line, product, 6))))).then().statusCode(200);
 
@@ -87,10 +87,10 @@ class SyncPullIT {
                 .hasSize(6);
         assertThat(last(changes, "PRODUCT", product)).containsAllEntriesOf(Map.of(
                 "id", product.toString(), "supplierId", supplier.toString(), "name", "Refrigerante Teste",
-                "description", "Lata 350 ml", "packageType", "BUNDLE", "unitsPerPackage", 12, "minStock", 10,
-                "targetStock", 24, "updatedAt", at.toString()))
+                "description", "Lata 350 ml", "packageType", "BUNDLE", "unitsPerPackage", 12,
+                "updatedAt", at.toString()))
                 .containsEntry("deletedAt", null)
-                .hasSize(10);
+                .hasSize(8);
         Map<String, Object> pulledCount = last(changes, "COUNT", count);
         assertThat(pulledCount).containsAllEntriesOf(Map.of(
                 "id", count.toString(),

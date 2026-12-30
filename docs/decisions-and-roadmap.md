@@ -65,7 +65,10 @@ Decided on 2026-12-29, after a test of the app on an emulator showed that the mo
 2. **A package is a type and a number of units.** The type is picked from a list: Caixa (`BOX`), Fardo (`BUNDLE`), Engradado (`CRATE`) or Unidade (`UNIT`). Unidade fixes the units at 1; the other types hold 1 or more (#120).
    - **In the editor** (built in #120): a new product has no type until the manager picks one, and is not saved without it. Unidade fills the units with 1 and locks the field. Leaving Unidade empties it, because the app set that 1 and nobody typed it; a change between the other types keeps the units.
    - **In the list:** "Caixa com 12", and only "Unidade" for a product sold by the unit.
-3. **Minimum and target stock leave the screens.** The columns may stay in the databases, unused (#120 for the editor, #119 for the alert of the count, #123 for the payloads and the code that is left). Since #121 nothing reads them. Until #123 the editor saves the stored values again as they are, and a new product has none.
+3. **Minimum and target stock leave the screens.** The columns may stay in the databases, unused (#120 for the editor, #119 for the alert of the count, #123 for the payloads and the code that is left).
+   - **In the payloads** (built in #123): push and pull no longer carry `minStock` and `targetStock`. They were optional in `v2`, so the version stays. An entry queued with them is accepted, and they are ignored.
+   - **In the databases:** `min_stock` and `target_stock` stay in PostgreSQL and in Room, and nothing reads or writes them. The server keeps the values that were stored; the app empties its copy when a product is edited or pulled again.
+   - **In the queue screen:** the app keeps the texts of the three reasons that the server no longer gives (`STOCK_PAIR_INCOMPLETE`, `MIN_STOCK_NEGATIVE`, `MIN_STOCK_ABOVE_TARGET`), for entries that were already refused. Never use these names again for another reason.
 4. **The order starts from a count.** The manager sees each product with its counted units and types how many packages to order. The order comes out grouped by supplier, with one WhatsApp message for each (#121, see Orders).
 5. **The sign-ups ask only for a username**, not for a name: the manager's and the one with an invite. The username shows in the history and in the staff list (#122).
    - **In the server** (built in #122): no request or response of the accounts has a name. One sent by an older app is ignored, new accounts store none, and the columns stay, unused.
@@ -230,7 +233,7 @@ The sign-ups ask for a username and no name (#122).
 ## Data model
 - **Supplier:** name, optional WhatsApp number, notes. Deleting a supplier soft-deletes its products.
   - The WhatsApp number is Brazilian: the area code and 8 or 9 digits, typed with or without `+55`, spaces, parentheses and hyphens. The app stores its digits always with the 55, because a `wa.me` link needs the country code, and shows it as `(11) 90000-0000`. A number of another country is refused. `SupplierRules` in `:core:domain` holds the rule; the server only bounds the length (decided in #63, 2026-12-24).
-- **Product:** name, description, supplier, package type (`BOX`, `BUNDLE`, `CRATE` or `UNIT`) and units per package (at least 1, and exactly 1 for `UNIT`). The minimum and target stock are optional, set together, with minimum <= target, and go out of use (#123). No sku.
+- **Product:** name, description, supplier, package type (`BOX`, `BUNDLE`, `CRATE` or `UNIT`) and units per package (at least 1, and exactly 1 for `UNIT`). The columns of the minimum and target stock are unused since #123. No sku.
   - `ProductRules` in `:core:domain` reads the units as typed: a whole number without a sign or a decimal separator, so "1,5" is refused and not read as 15 (decided in #64, 2026-12-25).
 - **Count:** author (who counted), sender (who sent), counted at.
 - **CountItem:** product, quantity in units, optional note.

@@ -68,8 +68,8 @@ class PushItemReader {
     private static PushItem.Product product(ProductPayload payload) {
         int units = required(payload.unitsPerPackage());
         return new PushItem.Product(uuid(payload.id()), uuid(payload.supplierId()), payload.name(),
-                payload.description(), packageType(payload.packageType(), units), units, payload.minStock(),
-                payload.targetStock(), instant(payload.updatedAt()), optionalInstant(payload.deletedAt()));
+                payload.description(), packageType(payload.packageType(), units), units,
+                instant(payload.updatedAt()), optionalInstant(payload.deletedAt()));
     }
 
     private static PushItem.Count count(CountPayload payload) {
@@ -140,8 +140,9 @@ class PushItemReader {
             String deletedAt) {
     }
 
+    /** A product queued before #123 also has a minStock and a targetStock, which are ignored. */
     record ProductPayload(String id, String supplierId, String name, String description, String packageType,
-            Integer unitsPerPackage, Integer minStock, Integer targetStock, String updatedAt, String deletedAt) {
+            Integer unitsPerPackage, String updatedAt, String deletedAt) {
     }
 
     /** A count queued before #118 also has a supplierId, which is ignored. */

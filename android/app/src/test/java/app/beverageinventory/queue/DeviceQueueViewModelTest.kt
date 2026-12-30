@@ -121,13 +121,13 @@ class DeviceQueueViewModelTest {
         }
     }
 
-    /** Queued before the package types and the counts of the whole stock (#118). */
+    /** Queued before the package types and the counts of the whole stock (#118), and with the stock levels (#123). */
     @Test
     fun theEntriesOfAnOlderBuildStillSayWhatTheyAre() = runTest {
         phone.signIn(me)
         val older = listOf(
             OutboxEntityType.PRODUCT to """{"id":"$bruno","supplierId":"$bruno","name":"Suco de uva","description":null,""" +
-                """"unitsPerPackage":6,"minStock":null,"targetStock":null,"updatedAt":"2026-03-14T12:00:00Z","deletedAt":null}""",
+                """"unitsPerPackage":6,"minStock":10,"targetStock":24,"updatedAt":"2026-03-14T12:00:00Z","deletedAt":null}""",
             OutboxEntityType.COUNT to """{"id":"$bruno","supplierId":"$bruno","authorId":"$me",""" +
                 """"countedAt":"2026-03-14T12:00:00Z","items":[]}""",
         )

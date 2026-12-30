@@ -4,7 +4,10 @@ package app.beverageinventory.domain;
  * Why POST /sync/push did not apply an item (#57). The constant name is the
  * {@code reason} the client gets: a stable code that the app turns into its
  * own text on the queue screen. Never rename a constant; old app builds stay
- * installed on the phones (offline-sync.md).
+ * installed on the phones (offline-sync.md). Never reuse the name of one that
+ * was removed either: the app keeps its text for the entries that were
+ * refused with it (STOCK_PAIR_INCOMPLETE, MIN_STOCK_NEGATIVE and
+ * MIN_STOCK_ABOVE_TARGET, until #123).
  */
 public enum PushReason {
     /** duplicate: the same version of the item was already applied. */
@@ -23,10 +26,6 @@ public enum PushReason {
     UNITS_PER_PACKAGE_BELOW_ONE,
     /** A product sold by the unit with more than one unit per package. */
     UNIT_HOLDS_ONE,
-    /** The minimum and the target stock are set together or not at all. */
-    STOCK_PAIR_INCOMPLETE,
-    MIN_STOCK_NEGATIVE,
-    MIN_STOCK_ABOVE_TARGET,
     UNKNOWN_SUPPLIER,
     /** A product that is not deleted, under a deleted supplier. */
     SUPPLIER_DELETED,

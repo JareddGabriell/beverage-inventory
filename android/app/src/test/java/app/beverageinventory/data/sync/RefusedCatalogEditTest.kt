@@ -106,8 +106,8 @@ class RefusedCatalogEditTest {
         val onServer = aProduct(UUID.randomUUID())
         serverHas(onServer.pulled())
         sync()
-        phone.catalog.saveProduct(onServer.copy(minStock = 30, updatedAt = EDITED_AT.plusSeconds(60)), manager)
-        phone.resultOf = { it.answered("invalid", "MIN_STOCK_ABOVE_TARGET") }
+        phone.catalog.saveProduct(onServer.copy(unitsPerPackage = 0, updatedAt = EDITED_AT.plusSeconds(60)), manager)
+        phone.resultOf = { it.answered("invalid", "UNITS_PER_PACKAGE_BELOW_ONE") }
 
         sync()
 

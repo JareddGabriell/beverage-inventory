@@ -93,6 +93,18 @@ final class SyncRows implements AutoCloseable {
         }
     }
 
+    /** Fills the columns that nothing writes any more (#123), as a server from before it did. */
+    void storeStockLevels(UUID productId, int minStock, int targetStock) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement(
+                        "UPDATE product SET min_stock = ?, target_stock = ? WHERE id = ?")) {
+            update.setInt(1, minStock);
+            update.setInt(2, targetStock);
+            update.setObject(3, productId);
+            update.executeUpdate();
+        }
+    }
+
     @Override
     public void close() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {

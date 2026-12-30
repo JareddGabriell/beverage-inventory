@@ -56,6 +56,38 @@ class OutboxSenderTest {
         assertThat(items.map { it.payload }).isEqualTo(queued.map { Json.parseToJsonElement(it.payload).jsonObject })
     }
 
+    /**
+     * An entry queued before #123, with the minimum and the target stock. It
+     * goes as it was written, and again after a lost answer: the server
+     * ignores the two fields.
+     */
+    @Test
+    fun aProductQueuedByAnOlderBuildIsStillSent() = runTest {
+        phone.signIn(manager, role = "manager")
+        val product = UUID.randomUUID()
+        val payload = """{"id":"$product","supplierId":"${UUID.randomUUID()}","name":"Suco de uva","description":null,""" +
+            """"packageType":"BUNDLE","unitsPerPackage":6,"minStock":10,"targetStock":24,""" +
+            """"updatedAt":"2026-03-14T12:00:00Z","deletedAt":null}"""
+        phone.database.outboxDao().insert(
+            OutboxEntryEntity(
+                entityType = OutboxEntityType.PRODUCT,
+                entityId = product,
+                payload = payload,
+                authorId = manager,
+                createdAt = EDITED_AT,
+            ),
+        )
+        phone.losesAnswers = true
+        assertThat(phone.sender.send()).isEqualTo(SendResult.TryAgain)
+
+        phone.losesAnswers = false
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+
+        val written = Json.parseToJsonElement(payload).jsonObject
+        assertThat(phone.pushes.map { it.items.single().payload }).containsExactly(written, written)
+        assertThat(phone.queue()).isEmpty()
+    }
+
     @Test
     fun anAcknowledgedEntryLeavesTheQueueWhateverTheAcknowledgement() = runTest {
         phone.signIn(staff)

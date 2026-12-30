@@ -73,7 +73,7 @@ class DeviceQueueScreenTest {
 
     /**
      * The reasons POST /sync/push gives with forbidden and invalid (PushReason
-     * on the server), and those of before #118, which a queue can still hold.
+     * on the server), and those of before #118 and #123, which a queue can still hold.
      */
     @Test
     fun everyReasonOfTheServerHasItsOwnText() {

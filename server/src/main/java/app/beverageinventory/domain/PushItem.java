@@ -40,8 +40,7 @@ public sealed interface PushItem {
     }
 
     record Product(UUID id, UUID supplierId, String name, String description, PackageType packageType,
-            int unitsPerPackage, Integer minStock, Integer targetStock, Instant updatedAt, Instant deletedAt)
-            implements PushItem {
+            int unitsPerPackage, Instant updatedAt, Instant deletedAt) implements PushItem {
 
         @Override
         public String type() {

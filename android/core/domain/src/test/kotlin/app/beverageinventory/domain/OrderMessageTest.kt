@@ -42,7 +42,6 @@ class OrderMessageTest {
             name = name,
             packageType = type,
             unitsPerPackage = unitsPerPackage,
-            stockLevels = null,
         ),
         countedUnits = 0,
         packages = packages,

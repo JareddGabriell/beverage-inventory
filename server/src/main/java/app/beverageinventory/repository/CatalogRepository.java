@@ -36,13 +36,14 @@ public class CatalogRepository {
             + " notes = EXCLUDED.notes, updated_at = EXCLUDED.updated_at, deleted_at = EXCLUDED.deleted_at"
             + " WHERE supplier.updated_at < EXCLUDED.updated_at";
 
+    // min_stock and target_stock are left out: nothing uses them since #123,
+    // and an update keeps the values they already have.
     private static final String UPSERT_PRODUCT = "INSERT INTO product (id, supplier_id, name, description,"
-            + " package_type, units_per_package, min_stock, target_stock, updated_at, deleted_at)"
-            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            + " package_type, units_per_package, updated_at, deleted_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
             + " ON CONFLICT (id) DO UPDATE SET supplier_id = EXCLUDED.supplier_id, name = EXCLUDED.name,"
             + " description = EXCLUDED.description, package_type = EXCLUDED.package_type,"
             + " units_per_package = EXCLUDED.units_per_package,"
-            + " min_stock = EXCLUDED.min_stock, target_stock = EXCLUDED.target_stock,"
             + " updated_at = EXCLUDED.updated_at, deleted_at = EXCLUDED.deleted_at"
             + " WHERE product.updated_at < EXCLUDED.updated_at";
 
@@ -128,10 +129,8 @@ public class CatalogRepository {
             upsert.setString(4, product.description());
             upsert.setString(5, product.packageType().name());
             upsert.setInt(6, product.unitsPerPackage());
-            setInteger(upsert, 7, product.minStock());
-            setInteger(upsert, 8, product.targetStock());
-            upsert.setTimestamp(9, Timestamp.from(product.updatedAt()));
-            setInstant(upsert, 10, product.deletedAt());
+            upsert.setTimestamp(7, Timestamp.from(product.updatedAt()));
+            setInstant(upsert, 8, product.deletedAt());
             return upsert.executeUpdate() > 0;
         } catch (SQLException e) {
             throw failure("store a product", e);
@@ -160,14 +159,6 @@ public class CatalogRepository {
             statement.setNull(index, Types.TIMESTAMP_WITH_TIMEZONE);
         } else {
             statement.setTimestamp(index, Timestamp.from(value));
-        }
-    }
-
-    private static void setInteger(PreparedStatement statement, int index, Integer value) throws SQLException {
-        if (value == null) {
-            statement.setNull(index, Types.INTEGER);
-        } else {
-            statement.setInt(index, value);
         }
     }
 

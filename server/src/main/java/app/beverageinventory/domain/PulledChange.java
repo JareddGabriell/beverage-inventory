@@ -37,8 +37,8 @@ public sealed interface PulledChange {
     }
 
     record Product(PullCursor position, UUID id, UUID supplierId, String name, String description,
-            PackageType packageType, int unitsPerPackage, Integer minStock, Integer targetStock,
-            Instant updatedAt, Instant deletedAt) implements PulledChange {
+            PackageType packageType, int unitsPerPackage, Instant updatedAt, Instant deletedAt)
+            implements PulledChange {
 
         @Override
         public String toString() {
