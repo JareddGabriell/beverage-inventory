@@ -21,7 +21,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** The code and new password step of the manager's password reset. */
+/** The code and new password step of the password reset. */
 class PasswordResetCodeViewModelTest : AccountTestBase() {
 
     @Test

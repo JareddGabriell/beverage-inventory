@@ -47,9 +47,12 @@ class LoginViewModel @Inject constructor(private val sessions: SessionRepository
     private val state = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = state.asStateFlow()
 
-    fun onUsernameChange(username: String) = state.update { it.copy(username = username) }
+    fun onUsernameChange(username: String) = edit { it.copy(username = username) }
 
-    fun onPasswordChange(password: String) = state.update { it.copy(password = password) }
+    fun onPasswordChange(password: String) = edit { it.copy(password = password) }
+
+    /** The form stays as sent until the answer: a password manager saves what it shows then. */
+    private fun edit(change: (LoginUiState) -> LoginUiState) = state.update { if (it.submitting) it else change(it) }
 
     fun onSubmit() {
         val current = state.value

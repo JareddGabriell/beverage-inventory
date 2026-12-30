@@ -144,6 +144,25 @@ class LoginViewModelTest {
         assertThat(LoginUiState(username = "ana", password = password).toString().contains(password)).isFalse()
     }
 
+    /** A password manager saves what the form shows once the login succeeds. */
+    @Test
+    fun theFormCannotChangeWhileItIsSent() = runTest {
+        val answered = CompletableDeferred<Unit>()
+        api.answer = {
+            answered.await()
+            throw SessionFakes.httpError(401)
+        }
+        val viewModel = filledViewModel()
+        val typed = viewModel.uiState.value
+        viewModel.onSubmit()
+
+        viewModel.onUsernameChange("bia")
+        viewModel.onPasswordChange(SessionFakes.secret())
+        answered.complete(Unit)
+
+        assertThat(viewModel.uiState.value).isEqualTo(typed.copy(error = LoginError.WrongCredentials))
+    }
+
     private fun TestScope.errorAfterSubmit(): LoginError? {
         val viewModel = filledViewModel()
         viewModel.onSubmit()

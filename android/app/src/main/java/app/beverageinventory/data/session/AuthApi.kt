@@ -26,7 +26,7 @@ interface AuthApi {
     @POST("auth/sign-up/confirm")
     suspend fun confirmSignUp(@Body request: SignUpConfirmRequest): TokenResponse
 
-    /** 204 for every address, the manager's or not. */
+    /** 204 for every address, of an account or not. */
     @POST("auth/password-reset")
     suspend fun startPasswordReset(@Body request: PasswordResetStartRequest): Response<Unit>
 
@@ -38,9 +38,17 @@ interface AuthApi {
     @POST("auth/invite/check")
     suspend fun checkInvite(@Body request: InviteCodeRequest): InviteCheckResponse
 
-    /** Creates the staff account, or sets the new password, and signs in. */
+    /** Sets the new password of a reset invite and signs in. */
     @POST("auth/invite/redeem")
     suspend fun redeemInvite(@Body request: RedeemInviteRequest): TokenResponse
+
+    /** The account of a new-staff invite: 204 once the email code is sent. */
+    @POST("auth/invite/sign-up")
+    suspend fun startStaffSignUp(@Body request: StaffSignUpRequest): Response<Unit>
+
+    /** Creates the staff account, uses the invite up and signs in. */
+    @POST("auth/invite/sign-up/confirm")
+    suspend fun confirmStaffSignUp(@Body request: SignUpConfirmRequest): TokenResponse
 }
 
 @Serializable
@@ -103,20 +111,24 @@ data class InviteCheckResponse(val kind: String, val username: String? = null) {
     override fun toString(): String = "InviteCheckResponse(kind=$kind)"
 }
 
-/**
- * The redeem of an invite code. A new-staff invite also needs the [id] the app
- * generated for the account and the [username]; a reset invite leaves them
- * null, and null fields are not sent.
- */
+/** The redeem of a reset invite: its code and the new password. */
 @Serializable
-data class RedeemInviteRequest(
-    val code: String,
+data class RedeemInviteRequest(val code: String, val password: String) {
+    /** Leaves both fields out (security.md). */
+    override fun toString(): String = "RedeemInviteRequest"
+}
+
+/** The staff member-to-be, with the [id] the app generated and the code of a new-staff invite. */
+@Serializable
+data class StaffSignUpRequest(
+    val inviteCode: String,
+    val id: String,
+    val username: String,
+    val email: String,
     val password: String,
-    val id: String? = null,
-    val username: String? = null,
 ) {
-    /** Leaves the code, the password and the personal data out (security.md). */
-    override fun toString(): String = "RedeemInviteRequest(id=$id)"
+    /** Leaves the code and the personal data out (security.md). */
+    override fun toString(): String = "StaffSignUpRequest(id=$id)"
 }
 
 /** The answer to a login: both tokens, their lifetimes in seconds, and the user. */

@@ -129,16 +129,21 @@ class AccountScreensTest {
         AccountError.WrongCode to "Código incorreto.",
         AccountError.ExpiredCode to "Este código venceu ou foi trocado por outro. Peça outro código.",
         AccountError.CodeLocked to "Muitas tentativas com este código. Peça outro código.",
+        AccountError.AccountTaken to
+            "Outra conta acabou de usar este usuário ou e-mail. Toque em Pedir outro código para trocar.",
         AccountError.SignUpClosed to "Já existe um gerente cadastrado. Volte ao login e entre com o usuário e a senha dele.",
         AccountError.NoConnection to "Sem conexão. Confira a internet e tente de novo.",
     )
 
     @Test
-    fun thePasswordResetShowsWhoItIsForAndItsActions() {
+    fun thePasswordResetNamesTheInviteAsTheOtherWayAndShowsItsActions() {
         show { Reset(PasswordResetUiState(email = "ana@example.com")) }
 
         assertShown(
-            "Redefinir senha", "Só para a conta do gerente. Se você é da equipe, peça um novo convite ao gerente.", "E-mail",
+            "Redefinir senha",
+            "Digite o e-mail da sua conta para receber um código. Se você é da equipe, também pode pedir um " +
+                "convite ao gerente.",
+            "E-mail",
         )
         click("Continuar")
         click("Voltar")
@@ -154,14 +159,14 @@ class AccountScreensTest {
         AccountError.Failed to "Algo deu errado. Tente de novo.",
     )
 
-    /** The app does not know whether the address is the manager's, so it must not claim a code was sent. */
+    /** The app does not know whether the address is of an account, so it must not claim a code was sent. */
     @Test
-    fun theResetCodeDoesNotSayWhetherTheAddressIsTheManagers() {
+    fun theResetCodeDoesNotSayWhetherTheAddressIsOfAnAccount() {
         show { ResetCode(PasswordResetCodeUiState()) }
 
         assertShown(
             "Confira seu e-mail",
-            "Se ana@example.com for o e-mail do gerente, ele vai receber um código de 6 dígitos, que vale por 15 minutos.",
+            "Se ana@example.com for o e-mail de uma conta, ele vai receber um código de 6 dígitos, que vale por 15 minutos.",
             "Código", "Nova senha", "De 8 a 128 caracteres.", "Trocar senha e entrar", "Pedir outro código",
             "Voltar ao login",
         )

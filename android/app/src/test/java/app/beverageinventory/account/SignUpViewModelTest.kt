@@ -122,6 +122,28 @@ class SignUpViewModelTest : AccountTestBase() {
         assertThat(listOf("ABCD", "ana@example.com", "anas", password).filter { it in text }).isEmpty()
     }
 
+    /** A password manager saves what the form showed once the account exists. */
+    @Test
+    fun theFormCannotChangeWhileItIsSent() = runTest {
+        val answered = CompletableDeferred<Unit>()
+        api.start = {
+            answered.await()
+            SessionFakes.refusal(403)
+        }
+        val viewModel = filledViewModel()
+        val typed = viewModel.uiState.value
+        viewModel.onSubmit()
+
+        viewModel.onInstallCodeChange("EFGH")
+        viewModel.onEmailChange("bia@example.com")
+        viewModel.onUsernameChange("bia")
+        viewModel.onPasswordChange(SessionFakes.secret())
+        answered.complete(Unit)
+
+        val state = viewModel.uiState.value
+        assertThat(state).isEqualTo(typed.copy(error = state.error))
+    }
+
     private suspend fun TestScope.errorAfter(start: suspend () -> retrofit2.Response<Unit>): AccountError? {
         api.start = start
         val viewModel = filledViewModel()

@@ -3,6 +3,7 @@ package app.beverageinventory
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.autofill.AutofillManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -19,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.core.graphics.drawable.toDrawable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +31,7 @@ import androidx.navigation3.runtime.entryProvider
 import app.beverageinventory.account.InviteRoute
 import app.beverageinventory.account.PasswordResetCodeRoute
 import app.beverageinventory.account.PasswordResetRoute
+import app.beverageinventory.account.SignUpAccount
 import app.beverageinventory.account.SignUpCodeRoute
 import app.beverageinventory.account.SignUpRoute
 import app.beverageinventory.data.settings.ThemeMode
@@ -40,6 +43,7 @@ import app.beverageinventory.navigation.ManagerSignUpCodeKey
 import app.beverageinventory.navigation.ManagerSignUpKey
 import app.beverageinventory.navigation.PasswordResetCodeKey
 import app.beverageinventory.navigation.PasswordResetKey
+import app.beverageinventory.navigation.StaffSignUpCodeKey
 import app.beverageinventory.navigation.rememberSignedOutBackStack
 import app.beverageinventory.session.AppUiState
 import app.beverageinventory.session.SessionViewModel
@@ -77,6 +81,32 @@ class MainActivity : ComponentActivity() {
                 BeverageInventoryApp(if (theme.mode == null) AppUiState.Loading else state)
             }
         }
+    }
+
+    /**
+     * Android offers to save the login typed on the screen when its activity
+     * finishes. A login that succeeded was offered already, so what is left was
+     * never accepted.
+     */
+    override fun finish() {
+        cancelAutofill()
+        super.finish()
+    }
+
+    /**
+     * A new activity takes over, when the phone turns for example. Compose
+     * would take the end of this one for an accepted form (see the LANDMINE in
+     * SignedOutApp) and offer a login that no one accepted yet.
+     *
+     * LANDMINE: onDestroy is too late, Compose has already offered it by then.
+     */
+    override fun onStop() {
+        if (isChangingConfigurations) cancelAutofill()
+        super.onStop()
+    }
+
+    private fun cancelAutofill() {
+        getSystemService(AutofillManager::class.java)?.cancel()
     }
 
     /**
@@ -131,12 +161,31 @@ private fun SignedOutApp(modifier: Modifier) {
     // LANDMINE: a leaving screen can still be tapped during its exit animation.
     // Without the checks on the top of the stack, a double tap opens a screen
     // twice, or pops the login too, and NavDisplay crashes on an empty stack.
-    fun openFromLogin(key: NavKey): () -> Unit = { if (backStack.lastOrNull() == LoginKey) backStack.add(key) }
-    fun leave(key: NavKey): () -> Unit = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() }
-    val backToLogin: () -> Unit = { while (backStack.size > 1) backStack.removeLastOrNull() }
+    //
+    // LANDMINE: Compose offers what was typed to the password manager by itself,
+    // once the last field with a content type leaves the screen. After a login or
+    // a new account that is the moment to do it, so nothing here commits. A form
+    // left any other way must be cancelled (SavedLoginFlowTest). The way from a
+    // sign-up to its email code and back cancels nothing: the account is the same.
+    val autofill = LocalAutofillManager.current
+    fun openFromLogin(key: NavKey): () -> Unit = {
+        if (backStack.lastOrNull() == LoginKey) {
+            autofill?.cancel()
+            backStack.add(key)
+        }
+    }
+    val back: () -> Unit = {
+        backStack.removeLastOrNull()
+        if (backStack.lastOrNull() == LoginKey) autofill?.cancel()
+    }
+    fun leave(key: NavKey): () -> Unit = { if (backStack.lastOrNull() == key) back() }
+    val backToLogin: () -> Unit = {
+        autofill?.cancel()
+        while (backStack.size > 1) backStack.removeLastOrNull()
+    }
     AppNavDisplay(
         backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = back,
         entryProvider = entryProvider {
             entry<LoginKey> {
                 LoginRoute(
@@ -154,18 +203,41 @@ private fun SignedOutApp(modifier: Modifier) {
             entry<ManagerSignUpCodeKey> { key ->
                 SignUpCodeRoute(
                     signUpId = key.signUpId,
+                    account = SignUpAccount.Manager,
                     email = key.email,
                     onAnotherCode = leave(key),
                     onBackToLogin = backToLogin,
                 )
             }
             entry<PasswordResetKey> { key ->
-                PasswordResetRoute(onCodeSent = { backStack.add(PasswordResetCodeKey(it)) }, onBack = leave(key))
+                PasswordResetRoute(
+                    onCodeSent = {
+                        // The address is not the username: a password manager
+                        // must not save the new password under it.
+                        autofill?.cancel()
+                        backStack.add(PasswordResetCodeKey(it))
+                    },
+                    onBack = leave(key),
+                )
             }
             entry<PasswordResetCodeKey> { key ->
                 PasswordResetCodeRoute(email = key.email, onAnotherCode = leave(key), onBackToLogin = backToLogin)
             }
-            entry<InviteKey> { key -> InviteRoute(onBack = leave(key)) }
+            entry<InviteKey> { key ->
+                InviteRoute(
+                    onCodeSent = { backStack.add(StaffSignUpCodeKey(it.signUpId, it.email)) },
+                    onBack = leave(key),
+                )
+            }
+            entry<StaffSignUpCodeKey> { key ->
+                SignUpCodeRoute(
+                    signUpId = key.signUpId,
+                    account = SignUpAccount.Staff,
+                    email = key.email,
+                    onAnotherCode = leave(key),
+                    onBackToLogin = backToLogin,
+                )
+            }
         },
         modifier = modifier,
     )

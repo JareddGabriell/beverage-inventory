@@ -26,7 +26,7 @@ data class PasswordResetUiState(
         "PasswordResetUiState(submitting=$submitting, error=$error, codeSent=${codeSentTo != null})"
 }
 
-/** The first step of the manager's password reset: the email address to send the code to. */
+/** The first step of the password reset: the email address to send the code to. */
 @HiltViewModel
 class PasswordResetViewModel @Inject constructor(private val accounts: AccountRepository) : ViewModel() {
     private val state = MutableStateFlow(PasswordResetUiState())

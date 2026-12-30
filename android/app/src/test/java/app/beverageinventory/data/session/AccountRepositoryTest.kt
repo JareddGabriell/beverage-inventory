@@ -123,7 +123,7 @@ class AccountRepositoryTest {
         api.start = { throw IOException("offline") }
         api.confirm = { throw IOException("offline") }
 
-        assertThat(everyStep()).containsExactly(*Array(4) { AccountError.NoConnection })
+        assertThat(everyStep()).containsExactly(*Array(6) { AccountError.NoConnection })
     }
 
     /** A captive portal answers 200 with its own page: no code was sent. */
@@ -132,7 +132,7 @@ class AccountRepositoryTest {
         api.start = { Response.success(200, Unit) }
         api.confirm = { throw SerializationException("not JSON") }
 
-        assertThat(everyStep()).containsExactly(*Array(4) { AccountError.Failed })
+        assertThat(everyStep()).containsExactly(*Array(6) { AccountError.Failed })
     }
 
     @Test
@@ -154,6 +154,7 @@ class AccountRepositoryTest {
         val steps = listOf<suspend (AccountRepository) -> AccountError?>(
             { it.confirmSignUp("id-1", "012345") },
             { it.confirmPasswordReset("ana@example.com", "012345", password) },
+            { it.confirmStaffSignUp("id-1", "012345") },
         )
         val stored = steps.map { step ->
             val sessions = sessions()
@@ -199,18 +200,62 @@ class AccountRepositoryTest {
     }
 
     @Test
-    fun aNewStaffRedeemSendsTheAccountAndSignsIn() = runTest {
+    fun aStaffSignUpSendsTheAccountAndCreatesNoSession() = runTest {
+        api.start = { SessionFakes.noContent() }
+        val sessions = sessions()
+
+        val error = AccountRepository(api, sessions).startStaffSignUp(
+            NewStaffAccount("id-1", " ana@example.com ", " ana ", password),
+            inviteCode = "ABCDEFGHIJKL",
+        )
+
+        assertThat(error).isNull()
+        assertThat(api.staffSignUpStarts)
+            .containsExactly(StaffSignUpRequest("ABCDEFGHIJKL", "id-1", "ana", "ana@example.com", password))
+        assertThat(sessions.session.first()).isNull()
+    }
+
+    /** Both a refused invite and a malformed field are a 400, and both taken fields a 409: the body tells. */
+    @Test
+    fun theRefusalsOfAStaffSignUpStart() = runTest {
+        assertThat(staffStartError(400)).isEqualTo(AccountError.RefusedInviteCode)
+        assertThat(staffStartError(400, SessionFakes.problemNaming("email"))).isEqualTo(AccountError.InvalidData)
+        assertThat(staffStartError(409, SessionFakes.problemNaming("username"))).isEqualTo(AccountError.UsernameTaken)
+        assertThat(staffStartError(409, SessionFakes.problemNaming("email"))).isEqualTo(AccountError.EmailTaken)
+        assertThat(staffStartError(429)).isEqualTo(AccountError.InviteEmailsUsedUp)
+        assertThat(staffStartError(500)).isEqualTo(AccountError.Failed)
+        api.start = { throw IOException("offline") }
+        assertThat(startStaff()).isEqualTo(AccountError.NoConnection)
+    }
+
+    /** A proxy in the way can answer with its own page. */
+    @Test
+    fun aRefusalWhoseBodyIsNotAProblemStillHasAnError() = runTest {
+        assertThat(staffStartError(400, "<html>")).isEqualTo(AccountError.RefusedInviteCode)
+        assertThat(staffStartError(409, "<html>")).isEqualTo(AccountError.Failed)
+    }
+
+    @Test
+    fun theStaffConfirmationSignsIn() = runTest {
         val response = SessionFakes.tokenResponse(role = "staff")
         api.confirm = { response }
         val sessions = sessions()
 
-        val error = AccountRepository(api, sessions)
-            .redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", " ana "))
+        assertThat(AccountRepository(api, sessions).confirmStaffSignUp("id-1", "012345")).isNull()
 
-        assertThat(error).isNull()
-        assertThat(api.inviteRedeems)
-            .containsExactly(RedeemInviteRequest("ABCDEFGHIJKL", password, "id-1", "ana"))
+        assertThat(api.staffSignUpConfirms).containsExactly(SignUpConfirmRequest("id-1", "012345"))
         assertThat(sessions.session.first()?.accessToken).isEqualTo(response.accessToken)
+    }
+
+    /** Somebody else can take the username or the email between the two steps. */
+    @Test
+    fun theRefusalsOfAStaffConfirmation() = runTest {
+        assertThat(staffConfirmError(400)).isEqualTo(AccountError.WrongCode)
+        assertThat(staffConfirmError(410)).isEqualTo(AccountError.ExpiredCode)
+        assertThat(staffConfirmError(429)).isEqualTo(AccountError.CodeLocked)
+        assertThat(staffConfirmError(409, SessionFakes.problemNaming("username"))).isEqualTo(AccountError.AccountTaken)
+        assertThat(staffConfirmError(409, SessionFakes.problemNaming("email"))).isEqualTo(AccountError.AccountTaken)
+        assertThat(staffConfirmError(500)).isEqualTo(AccountError.Failed)
     }
 
     @Test
@@ -218,7 +263,7 @@ class AccountRepositoryTest {
         api.confirm = { SessionFakes.tokenResponse() }
         val sessions = sessions()
 
-        assertThat(AccountRepository(api, sessions).redeemInvite("ABCDEFGHIJKL", password, newStaff = null)).isNull()
+        assertThat(AccountRepository(api, sessions).redeemInvite("ABCDEFGHIJKL", password)).isNull()
 
         assertThat(api.inviteRedeems).containsExactly(RedeemInviteRequest("ABCDEFGHIJKL", password))
         assertThat(sessions.session.first()).isNotNull()
@@ -227,7 +272,6 @@ class AccountRepositoryTest {
     @Test
     fun theRefusalsOfAnInviteRedeem() = runTest {
         assertThat(inviteRedeemError { throw SessionFakes.httpError(400) }).isEqualTo(AccountError.RefusedInviteCode)
-        assertThat(inviteRedeemError { throw SessionFakes.httpError(409) }).isEqualTo(AccountError.UsernameTaken)
         assertThat(inviteRedeemError { throw SessionFakes.httpError(500) }).isEqualTo(AccountError.Failed)
         assertThat(inviteRedeemError { throw IOException("offline") }).isEqualTo(AccountError.NoConnection)
     }
@@ -241,7 +285,7 @@ class AccountRepositoryTest {
             SessionFakes.tokenResponse()
         }
         val sessions = sessions()
-        val screen = launch { AccountRepository(api, sessions).redeemInvite("ABCDEFGHIJKL", password, null) }
+        val screen = launch { AccountRepository(api, sessions).redeemInvite("ABCDEFGHIJKL", password) }
         runCurrent()
 
         screen.cancel()
@@ -253,7 +297,11 @@ class AccountRepositoryTest {
 
     @Test
     fun theInviteTypesLeaveTheUsernameOutOfTheirText() {
-        val texts = listOf(Invite.Reset("ana").toString(), NewStaffAccount("id-1", "ana").toString())
+        val texts = listOf(
+            Invite.Reset("ana").toString(),
+            NewStaffAccount("id-1", "ana@example.com", "ana", password).toString(),
+            StaffSignUpRequest("ABCDEFGHIJKL", "id-1", "ana", "ana@example.com", password).toString(),
+        )
 
         texts.forEach { assertThat("ana" in it).isFalse() }
     }
@@ -265,7 +313,20 @@ class AccountRepositoryTest {
 
     private suspend fun TestScope.inviteRedeemError(answer: suspend () -> TokenResponse): AccountError? {
         api.confirm = answer
-        return accounts().redeemInvite("ABCDEFGHIJKL", password, NewStaffAccount("id-1", "ana"))
+        return accounts().redeemInvite("ABCDEFGHIJKL", password)
+    }
+
+    private suspend fun TestScope.staffStartError(status: Int, body: String = "{}"): AccountError? {
+        api.start = { SessionFakes.refusal(status, body = body) }
+        return startStaff()
+    }
+
+    private suspend fun TestScope.startStaff(): AccountError? =
+        accounts().startStaffSignUp(NewStaffAccount("id-1", "ana@example.com", "ana", password), "ABCDEFGHIJKL")
+
+    private suspend fun TestScope.staffConfirmError(status: Int, body: String = "{}"): AccountError? {
+        api.confirm = { throw SessionFakes.httpError(status, body = body) }
+        return accounts().confirmStaffSignUp("id-1", "012345")
     }
 
     private suspend fun TestScope.everyStep(): List<AccountError?> {
@@ -275,6 +336,8 @@ class AccountRepositoryTest {
             accounts.confirmSignUp("id-1", "012345"),
             accounts.startPasswordReset("ana@example.com"),
             accounts.confirmPasswordReset("ana@example.com", "012345", password),
+            accounts.startStaffSignUp(NewStaffAccount("id-1", "ana@example.com", "ana", password), "ABCDEFGHIJKL"),
+            accounts.confirmStaffSignUp("id-1", "012345"),
         )
     }
 

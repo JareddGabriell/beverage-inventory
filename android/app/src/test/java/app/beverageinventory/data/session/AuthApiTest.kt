@@ -164,20 +164,30 @@ class AuthApiTest {
     }
 
     @Test
-    fun redeemingANewStaffInvitePostsTheAccountAndDecodesTheSession() = runTest {
+    fun startingAStaffSignUpPostsTheAccountWithTheInviteCode() = runTest {
         val password = SessionFakes.secret()
+        server.enqueue(MockResponse.Builder().code(204).build())
+
+        val response = api().startStaffSignUp(
+            StaffSignUpRequest("ABCDEFGHIJKL", USER_ID, "ana", "ana@example.com", password),
+        )
+
+        assertThat(response.code()).isEqualTo(204)
+        assertPosted(
+            "/auth/invite/sign-up",
+            """{"inviteCode":"ABCDEFGHIJKL","id":"$USER_ID","username":"ana",""" +
+                """"email":"ana@example.com","password":"$password"}""",
+        )
+    }
+
+    @Test
+    fun confirmingAStaffSignUpPostsTheIdAndTheCodeAndDecodesTheSession() = runTest {
         server.enqueue(json(responseBody(SessionFakes.secret(), SessionFakes.secret())))
 
-        val response = api().redeemInvite(
-            RedeemInviteRequest("ABCDEFGHIJKL", password, USER_ID, "ana"),
-        )
+        val response = api().confirmStaffSignUp(SignUpConfirmRequest(USER_ID, "012345"))
 
         assertThat(response.user.id).isEqualTo(USER_ID)
-        assertPosted(
-            "/auth/invite/redeem",
-            """{"code":"ABCDEFGHIJKL","password":"$password","id":"$USER_ID",""" +
-                """"username":"ana"}""",
-        )
+        assertPosted("/auth/invite/sign-up/confirm", """{"id":"$USER_ID","code":"012345"}""")
     }
 
     /** A reset invite keeps the account: the request carries only the code and the new password. */

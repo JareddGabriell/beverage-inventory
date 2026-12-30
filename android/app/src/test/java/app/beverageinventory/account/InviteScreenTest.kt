@@ -38,7 +38,7 @@ class InviteScreenTest {
     private val events = mutableListOf<String>()
     private val password = SessionFakes.secret()
     private val fullCode = InviteUiState(code = CODE)
-    private val fullNewStaff = fullCode.copy(invite = Invite.NewStaff, username = "ana", password = password)
+    private val fullNewStaff = fullCode.copy(invite = Invite.NewStaff, email = "ana@example.com", username = "ana", password = password)
     private val fullReset = fullCode.copy(invite = Invite.Reset("ana"), password = password)
 
     @Test
@@ -107,8 +107,8 @@ class InviteScreenTest {
     fun aNewStaffInviteAsksForTheAccount() {
         show(fullCode.copy(invite = Invite.NewStaff))
 
-        assertShown("Criar sua conta", "Usuário", "Senha", "De 8 a 128 caracteres.", "Criar conta e entrar", "Voltar")
-        compose.onNodeWithText("Criar conta e entrar").assertIsNotEnabled()
+        assertShown("Criar sua conta", "E-mail", "Usuário", "Senha", "De 8 a 128 caracteres.", "Continuar", "Voltar")
+        compose.onNodeWithText("Continuar").assertIsNotEnabled()
         compose.onNodeWithText("Código do convite").assertDoesNotExist()
         compose.onNodeWithText("Nome").assertDoesNotExist()
     }
@@ -119,11 +119,13 @@ class InviteScreenTest {
         show {
             InviteForm(
                 state,
+                onEmailChange = { state = state.copy(email = it) },
                 onUsernameChange = { state = state.copy(username = it) },
                 onPasswordChange = { state = state.copy(password = it) },
             )
         }
 
+        type("E-mail", "ana@example.com")
         type("Usuário", "ana")
         type("Senha", password)
 
@@ -134,7 +136,7 @@ class InviteScreenTest {
     fun theNewStaffStepActions() {
         show(fullNewStaff)
 
-        click("Criar conta e entrar")
+        click("Continuar")
         click("Voltar")
         compose.onNodeWithText("Senha").performImeAction()
 
@@ -145,6 +147,11 @@ class InviteScreenTest {
     fun theNewStaffStepErrors() = assertErrors(
         { InviteForm(fullNewStaff.copy(error = it)) },
         AccountError.UsernameTaken to "Este usuário já existe. Escolha outro.",
+        AccountError.EmailTaken to
+            "Este e-mail já está em outra conta. Use outro ou, se a conta é sua, entre pelo login.",
+        AccountError.InviteEmailsUsedUp to
+            "Este convite já enviou códigos demais. Peça um novo convite ao gerente.",
+        AccountError.InvalidData to "Confira os dados: algum campo não é válido, como o e-mail.",
         AccountError.RefusedInviteCode to
             "Código incorreto, vencido, já usado ou com tentativas esgotadas. Peça um novo convite ao gerente " +
             "ou, se já usou este código, entre pelo login.",
@@ -231,11 +238,13 @@ class InviteScreenTest {
     private fun InviteForm(
         state: InviteUiState,
         onCodeChange: (String) -> Unit = {},
+        onEmailChange: (String) -> Unit = {},
         onUsernameChange: (String) -> Unit = {},
         onPasswordChange: (String) -> Unit = {},
     ) = InviteScreen(
         state = state,
         onCodeChange = onCodeChange,
+        onEmailChange = onEmailChange,
         onUsernameChange = onUsernameChange,
         onPasswordChange = onPasswordChange,
         onSubmit = { events += "submit" },

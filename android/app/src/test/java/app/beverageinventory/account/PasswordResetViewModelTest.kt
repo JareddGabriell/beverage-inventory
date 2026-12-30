@@ -19,7 +19,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import retrofit2.Response
 
-/** The email step of the manager's password reset. */
+/** The email step of the password reset. */
 class PasswordResetViewModelTest : AccountTestBase() {
 
     @Test
