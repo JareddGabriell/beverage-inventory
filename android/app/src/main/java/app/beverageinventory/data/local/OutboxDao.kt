@@ -28,13 +28,21 @@ interface OutboxDao {
     @Query("SELECT COALESCE(MAX(id), 0) FROM outbox WHERE status = 'PENDING'")
     fun observeNewestPendingId(): Flow<Long>
 
-    /** The supplier and product edits the server rejected, in the order they were made. */
-    @Query("SELECT * FROM outbox WHERE status = 'REJECTED' AND entity_type IN ('SUPPLIER', 'PRODUCT') ORDER BY id")
-    suspend fun rejectedCatalogEdits(): List<OutboxEntryEntity>
+    /**
+     * The rejected changes of a row that is replaced when it changes, the
+     * suppliers, the products and the settings, in the order they were made.
+     * What is append-only stays as it is after a refusal.
+     */
+    @Query("SELECT * FROM outbox WHERE status = 'REJECTED' AND entity_type IN ('SUPPLIER', 'PRODUCT', 'SETTINGS') ORDER BY id")
+    suspend fun rejectedReplacements(): List<OutboxEntryEntity>
 
     /** The entry of a count, pending or rejected, or null once the server has it. A count is queued only once. */
     @Query("SELECT * FROM outbox WHERE entity_type = 'COUNT' AND entity_id = :countId")
     fun observeCount(countId: UUID): Flow<OutboxEntryEntity?>
+
+    /** The id of the entry of a count that is still to be sent, or null. */
+    @Query("SELECT id FROM outbox WHERE entity_type = 'COUNT' AND entity_id = :countId AND status = 'PENDING'")
+    suspend fun pendingCountEntry(countId: UUID): Long?
 
     /** How many entries are still to be sent. */
     @Query("SELECT COUNT(*) FROM outbox WHERE status = 'PENDING'")

@@ -5,7 +5,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.beverageinventory.data.local.OrderRepository
 import app.beverageinventory.data.local.aCount
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
@@ -609,7 +608,7 @@ class OrderViewModelTest {
         countId: UUID = count.id,
     ) = OrderViewModel(
         countId,
-        OrderRepository(phone.database),
+        phone.orders,
         OrderMessageModule.orderMessage(ApplicationProvider.getApplicationContext<Context>(), clock),
         saved,
     ).also { opened += it }

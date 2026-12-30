@@ -48,6 +48,24 @@ class DeviceQueueScreenTest {
     }
 
     @Test
+    fun anEditAnOrderAndTheSettingsSaySo() {
+        show(
+            DeviceQueueUiState(
+                pending = listOf(
+                    QueueItem(1, QueueItemKind.CountEdit, "Suco de uva", "bruno", AT),
+                    QueueItem(2, QueueItemKind.Order, "Bebidas Boreal", "ana.souza", AT),
+                    QueueItem(3, QueueItemKind.Settings, name = null, "ana.souza", AT),
+                ),
+            ),
+        )
+
+        compose.onNodeWithText("Edição de contagem").assertIsDisplayed()
+        compose.onNodeWithText("Pedido").assertIsDisplayed()
+        compose.onNodeWithText("Configuração").assertIsDisplayed()
+        compose.onNodeWithText("Cabeçalho do pedido").assertIsDisplayed()
+    }
+
+    @Test
     fun whatThisPhoneDoesNotKnowIsSaidSo() {
         show(DeviceQueueUiState(pending = listOf(QueueItem(1, QueueItemKind.Supplier, name = null, author = null, AT))))
 
@@ -82,7 +100,9 @@ class DeviceQueueScreenTest {
             "COUNTED_AT_IN_FUTURE", "NAME_REQUIRED", "TEXT_TOO_LONG", "UNITS_PER_PACKAGE_BELOW_ONE", "UNIT_HOLDS_ONE",
             "STOCK_PAIR_INCOMPLETE", "MIN_STOCK_NEGATIVE", "MIN_STOCK_ABOVE_TARGET", "UNKNOWN_SUPPLIER",
             "SUPPLIER_DELETED", "NO_ITEMS", "QUANTITY_NEGATIVE", "PRODUCT_REPEATED", "UNKNOWN_AUTHOR",
-            "UNKNOWN_PRODUCT", "PRODUCT_OF_ANOTHER_SUPPLIER", "ITEM_ID_IN_USE",
+            "UNKNOWN_PRODUCT", "PRODUCT_OF_ANOTHER_SUPPLIER", "ITEM_ID_IN_USE", "STAFF_CANNOT_CHANGE_SETTINGS",
+            "STAFF_CANNOT_ORDER", "ONLY_AUTHOR_OR_MANAGER_EDITS", "SENT_BY_SOMEONE_ELSE", "EDITED_AT_IN_FUTURE",
+            "ORDERED_AT_IN_FUTURE", "STARTED_AFTER_END", "TEXT_REQUIRED", "PACKAGES_BELOW_ONE", "UNKNOWN_COUNT",
         )
 
         val generic = reasons.filter { rejectionText(it) == R.string.rejection_other }

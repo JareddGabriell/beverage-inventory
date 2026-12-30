@@ -87,7 +87,7 @@ class DeviceQueueFlowTest {
         waitFor("Sem receber alterações")
         compose.onNodeWithText("Sem receber alterações").performClick()
 
-        waitFor("A contagem não tem nenhum item.")
+        waitFor("Não há nenhum item.")
         compose.onNodeWithText("Este aparelho não está recebendo alterações").assertIsDisplayed()
         compose.onNodeWithText("${SessionFakes.USERNAME} · 14/03/2026 12:00").assertIsDisplayed()
     }

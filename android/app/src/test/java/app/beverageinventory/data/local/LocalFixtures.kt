@@ -62,6 +62,27 @@ fun anItem(
     id: UUID = UUID.randomUUID(),
 ) = StockCountItemEntity(id = id, stockCountId = countId, productId = productId, quantity = quantity, note = note)
 
+fun anEdit(
+    countId: UUID,
+    productId: UUID,
+    newQuantity: Int = 12,
+    oldQuantity: Int? = 7,
+    editedAt: Instant = EDITED_AT.plusSeconds(60),
+    authorId: UUID = UUID.randomUUID(),
+    id: UUID = UUID.randomUUID(),
+) = StockCountEditEntity(id, countId, productId, authorId, oldQuantity, newQuantity, editedAt)
+
+fun anOrder(
+    countId: UUID,
+    supplierId: UUID = UUID.randomUUID(),
+    authorId: UUID = UUID.randomUUID(),
+    orderedAt: Instant = EDITED_AT.plusSeconds(60),
+    id: UUID = UUID.randomUUID(),
+) = SupplierOrderEntity(id, countId, supplierId, authorId, orderedAt, message = "Olá!\n• Suco de uva: 2 fardos (12 un)\nObrigado!")
+
+fun anOrderItem(orderId: UUID, productId: UUID = UUID.randomUUID(), packages: Int = 2) =
+    SupplierOrderItemEntity(orderId, productId, packages, PackageType.BUNDLE, unitsPerPackage = 6)
+
 fun anOutboxEntry(
     entityId: UUID = UUID.randomUUID(),
     createdAt: Instant = EDITED_AT,

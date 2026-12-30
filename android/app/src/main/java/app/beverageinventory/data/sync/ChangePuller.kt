@@ -2,16 +2,24 @@ package app.beverageinventory.data.sync
 
 import androidx.room.withTransaction
 import app.beverageinventory.data.local.AppDatabase
+import app.beverageinventory.data.local.CountEditPayload
 import app.beverageinventory.data.local.CountItemPayload
 import app.beverageinventory.data.local.CountPayload
+import app.beverageinventory.data.local.OrderItemPayload
+import app.beverageinventory.data.local.OrderPayload
 import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.ProductEntity
 import app.beverageinventory.data.local.ProductPayload
 import app.beverageinventory.data.local.PullStuckEntity
+import app.beverageinventory.data.local.RestaurantSettingsEntity
+import app.beverageinventory.data.local.SettingsPayload
+import app.beverageinventory.data.local.StockCountEditEntity
 import app.beverageinventory.data.local.StockCountEntity
 import app.beverageinventory.data.local.StockCountItemEntity
 import app.beverageinventory.data.local.SupplierEntity
+import app.beverageinventory.data.local.SupplierOrderEntity
+import app.beverageinventory.data.local.SupplierOrderItemEntity
 import app.beverageinventory.data.local.SupplierPayload
 import app.beverageinventory.data.local.SyncCursorEntity
 import app.beverageinventory.data.local.UserEntity
@@ -163,7 +171,7 @@ class ChangePuller @Inject constructor(
      * pulled, the first pull starts from the beginning too.
      */
     private suspend fun removeNeverSynced() {
-        for (entry in database.outboxDao().rejectedCatalogEdits()) {
+        for (entry in database.outboxDao().rejectedReplacements()) {
             when (entry.entityType) {
                 OutboxEntityType.SUPPLIER -> if (database.supplierDao().updatedAt(entry.entityId) == entry.updatedAt()) {
                     database.supplierDao().deleteNeverSynced(entry.entityId)
@@ -171,7 +179,10 @@ class ChangePuller @Inject constructor(
                 OutboxEntityType.PRODUCT -> if (database.productDao().updatedAt(entry.entityId) == entry.updatedAt()) {
                     database.productDao().deleteNeverSynced(entry.entityId)
                 }
-                OutboxEntityType.COUNT -> Unit
+                OutboxEntityType.SETTINGS -> if (database.restaurantSettingsDao().updatedAt() == entry.updatedAt()) {
+                    database.restaurantSettingsDao().deleteNeverSynced()
+                }
+                OutboxEntityType.COUNT, OutboxEntityType.COUNT_EDIT, OutboxEntityType.ORDER -> Unit
             }
         }
     }
@@ -197,6 +208,20 @@ class ChangePuller @Inject constructor(
                 val count = json.decodeFromJsonElement<CountPayload>(change.payload)
                 database.countDao().insertIfAbsent(count.toEntity(), count.items.map { it.toEntity(count.id) })
             }
+            // Before their count, when the page has them first: no foreign key (AppDatabase).
+            "COUNT_EDIT" ->
+                database.countDao().insertEditIfAbsent(json.decodeFromJsonElement<CountEditPayload>(change.payload).toEntity())
+            "ORDER" -> {
+                val order = json.decodeFromJsonElement<OrderPayload>(change.payload)
+                database.supplierOrderDao().insertIfAbsent(order.toEntity(), order.items.map { it.toEntity(order.id) })
+            }
+            "SETTINGS" -> {
+                val settings = json.decodeFromJsonElement<SettingsPayload>(change.payload).toEntity()
+                val local = database.restaurantSettingsDao().updatedAt()
+                if (!keepsLocalEdit(OutboxEntityType.SETTINGS, settings.id, local, settings.updatedAt)) {
+                    database.restaurantSettingsDao().upsert(settings)
+                }
+            }
             // A type added to the server later: an installed build leaves it
             // out, so the rest of the page still applies.
             else -> Unit
@@ -214,9 +239,9 @@ class ChangePuller @Inject constructor(
      */
     private suspend fun keepsLocalEdit(type: OutboxEntityType, id: UUID, local: Instant?, pulled: Instant): Boolean =
         local != null && local > pulled &&
-            database.outboxDao().rejectedCatalogEdits().none { it.entityType == type && it.entityId == id && it.updatedAt() == local }
+            database.outboxDao().rejectedReplacements().none { it.entityType == type && it.entityId == id && it.updatedAt() == local }
 
-    /** When the edit of this catalog entry was made, from its payload. */
+    /** When the change of this entry was made, from its payload. */
     private fun OutboxEntryEntity.updatedAt(): Instant? =
         json.parseToJsonElement(payload).jsonObject["updatedAt"]?.jsonPrimitive?.content?.let(Instant::parse)
 
@@ -244,7 +269,38 @@ private fun CountPayload.toEntity() = StockCountEntity(
     id = UUID.fromString(id),
     authorId = UUID.fromString(authorId),
     countedAt = Instant.parse(countedAt),
+    startedAt = startedAt?.let(Instant::parse),
 )
+
+private fun CountEditPayload.toEntity() = StockCountEditEntity(
+    id = UUID.fromString(id),
+    stockCountId = UUID.fromString(countId),
+    productId = UUID.fromString(productId),
+    authorId = UUID.fromString(authorId),
+    oldQuantity = oldQuantity,
+    newQuantity = newQuantity,
+    editedAt = Instant.parse(editedAt),
+)
+
+private fun OrderPayload.toEntity() = SupplierOrderEntity(
+    id = UUID.fromString(id),
+    stockCountId = UUID.fromString(countId),
+    supplierId = UUID.fromString(supplierId),
+    authorId = UUID.fromString(authorId),
+    orderedAt = Instant.parse(orderedAt),
+    message = message,
+)
+
+private fun OrderItemPayload.toEntity(orderId: String) = SupplierOrderItemEntity(
+    supplierOrderId = UUID.fromString(orderId),
+    productId = UUID.fromString(productId),
+    packages = packages,
+    packageType = packageType,
+    unitsPerPackage = unitsPerPackage,
+)
+
+private fun SettingsPayload.toEntity() =
+    RestaurantSettingsEntity(orderHeader = orderHeader, updatedAt = Instant.parse(updatedAt), id = UUID.fromString(id))
 
 private fun CountItemPayload.toEntity(countId: String) = StockCountItemEntity(
     id = UUID.fromString(id),

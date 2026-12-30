@@ -116,16 +116,4 @@ class CatalogRepository @Inject constructor(
         val product = database.productDao().find(id) ?: return@withTransaction
         saveProduct(product.copy(updatedAt = deletedAt, deletedAt = deletedAt), authorId)
     }
-
-    /**
-     * This time, or 1 ms after the [stored] version when that is later. The
-     * server ignores an edit that is not newer than its version
-     * (last-write-wins), so an edit made after the clock of the phone moved
-     * back would be lost.
-     *
-     * LANDMINE: 1 ms is the precision of the stored and the sent times. A
-     * smaller step would be cut off, and the edit would be a duplicate.
-     */
-    private fun Instant.newerThan(stored: Instant?): Instant =
-        if (stored == null) this else maxOf(this, stored.plusMillis(1))
 }

@@ -6,6 +6,7 @@ import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.UserEntity
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
+import app.beverageinventory.data.local.anOrder
 import app.beverageinventory.data.network.NetworkModule
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.data.sync.DeviceQueueRepository
@@ -78,6 +79,32 @@ class DeviceQueueViewModelTest {
                     QueueItem(3, QueueItemKind.Count, name = null, "bruno", madeAt),
                     QueueItem(4, QueueItemKind.Supplier, "Bebidas Boreal", SessionFakes.USERNAME, madeAt),
                     QueueItem(5, QueueItemKind.SupplierDeletion, "Bebidas Boreal", SessionFakes.USERNAME, madeAt),
+                ),
+            )
+        }
+    }
+
+    /** An edit has the name of its product and an order the one of its supplier, deleted or not (#133). */
+    @Test
+    fun editsOrdersAndSettingsSayWhatTheyAre() = runTest {
+        phone.signIn(me, role = "manager")
+        val aurora = aSupplier(name = "Distribuidora Aurora", deletedAt = SessionFakes.NOW)
+        val juice = aProduct(aurora.id, name = "Suco de uva", deletedAt = SessionFakes.NOW)
+        phone.database.supplierDao().upsert(aurora)
+        phone.database.productDao().upsert(juice)
+        val count = UUID.randomUUID()
+        phone.edit(count, author = me, productId = juice.id)
+        phone.edit(count, author = me)
+        phone.orders.saveOrder(anOrder(count, aurora.id, authorId = me), emptyList())
+        phone.settings.save("Olá!", SessionFakes.NOW, me)
+
+        viewModel.uiState.test {
+            assertThat(awaitLoaded().pending).isEqualTo(
+                listOf(
+                    QueueItem(1, QueueItemKind.CountEdit, "Suco de uva", SessionFakes.USERNAME, madeAt),
+                    QueueItem(2, QueueItemKind.CountEdit, name = null, SessionFakes.USERNAME, madeAt),
+                    QueueItem(3, QueueItemKind.Order, "Distribuidora Aurora", SessionFakes.USERNAME, madeAt),
+                    QueueItem(4, QueueItemKind.Settings, name = null, SessionFakes.USERNAME, madeAt),
                 ),
             )
         }

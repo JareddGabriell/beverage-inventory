@@ -28,13 +28,17 @@ data class OutboxEntryEntity(
     val status: OutboxStatus = OutboxStatus.PENDING,
     /** Why the server rejected the change; null while pending. */
     @ColumnInfo(name = "rejection_reason") val rejectionReason: String? = null,
-)
+) {
+    /** Leaves the payload out: it holds personal data (security.md). */
+    override fun toString(): String = "OutboxEntryEntity(id=$id, entityType=$entityType, entityId=$entityId, " +
+        "status=$status, rejectionReason=$rejectionReason)"
+}
 
 // LANDMINE: Room stores the constant names of these enums. Renaming one makes
 // the rows already on the phones unreadable; it needs a Migration.
 
-/** What an outbox entry changes. A count goes in one entry, with its items. */
-enum class OutboxEntityType { SUPPLIER, PRODUCT, COUNT }
+/** What an outbox entry changes. A count goes in one entry, with its items, and so does an order. */
+enum class OutboxEntityType { SUPPLIER, PRODUCT, COUNT, COUNT_EDIT, ORDER, SETTINGS }
 
 /** Pending entries wait to be sent; rejected ones stay, to be shown to the user. */
 enum class OutboxStatus { PENDING, REJECTED }

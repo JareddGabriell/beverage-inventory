@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** What a queued change is. */
-enum class QueueItemKind { Count, Supplier, SupplierDeletion, Product, ProductDeletion }
+enum class QueueItemKind { Count, CountEdit, Order, Settings, Supplier, SupplierDeletion, Product, ProductDeletion }
 
 /** A change of the queue as the screen shows it; [time] is when it was made, on this phone's clock. */
 data class QueueItem(
@@ -59,6 +59,9 @@ class DeviceQueueViewModel @Inject constructor(queue: DeviceQueueRepository, clo
         id = id,
         kind = when (type) {
             OutboxEntityType.COUNT -> QueueItemKind.Count
+            OutboxEntityType.COUNT_EDIT -> QueueItemKind.CountEdit
+            OutboxEntityType.ORDER -> QueueItemKind.Order
+            OutboxEntityType.SETTINGS -> QueueItemKind.Settings
             OutboxEntityType.SUPPLIER -> if (deletion) QueueItemKind.SupplierDeletion else QueueItemKind.Supplier
             OutboxEntityType.PRODUCT -> if (deletion) QueueItemKind.ProductDeletion else QueueItemKind.Product
         },

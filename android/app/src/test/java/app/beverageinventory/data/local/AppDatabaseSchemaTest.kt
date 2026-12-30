@@ -81,6 +81,17 @@ class AppDatabaseSchemaTest {
         }
     }
 
+    /** Version 4 (#133), frozen as version 1 is once it is in main. */
+    @Test
+    fun theExportedVersion4IsFrozen() {
+        helper.createDatabase(databasePath, 4).use { db ->
+            db.query("SELECT identity_hash FROM room_master_table").use { cursor ->
+                assertThat(cursor.moveToFirst()).isTrue()
+                assertThat(cursor.getString(0)).isEqualTo("e20ec190dc440214e9865979631bd8c1")
+            }
+        }
+    }
+
     /**
      * Opened by the app itself, with the foreign keys as Room sets them. The
      * count keeps its item although version 3 builds stock_count again.
@@ -206,6 +217,52 @@ class AppDatabaseSchemaTest {
             assertThat(db.rows("SELECT hex(id), username, active FROM app_user")).containsExactly("B1|Ana Teste|0")
             assertThat(db.rows("SELECT id, status, payload FROM outbox")).containsExactly("1|PENDING|{\"supplierId\":\"x\"}")
             assertThat(db.rows("SELECT cursor FROM sync_cursor")).isEmpty()
+        }
+    }
+
+    /**
+     * Version 4 (#133): the reports with their edits and orders. Nothing of
+     * what is there changes, and the cursor goes: a build before this one
+     * moved it past the types it did not know.
+     */
+    @Test
+    fun version3MigratesToVersion4KeepingTheCountsTheCatalogAndTheQueue() {
+        helper.createDatabase(databasePath, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO product (id, supplier_id, name, description, package_type, units_per_package, min_stock, " +
+                    "target_stock, updated_at, deleted_at) VALUES " +
+                    "(X'a1', X'51', 'Refrigerante', 'Lata', 'BOX', 12, 10, 24, 1773489600000, NULL)",
+            )
+            db.execSQL("INSERT INTO stock_count (id, author_id, counted_at) VALUES (X'c1', X'b1', 1773489600000)")
+            db.execSQL(
+                "INSERT INTO stock_count_item (id, stock_count_id, product_id, quantity, note) " +
+                    "VALUES (X'e1', X'c1', X'a1', 7, '2 trincadas')",
+            )
+            db.execSQL("INSERT INTO app_user (id, username, active) VALUES (X'b1', 'ana', 1)")
+            db.execSQL(
+                "INSERT INTO outbox (entity_type, entity_id, payload, author_id, created_at, status, rejection_reason) VALUES " +
+                    "('PRODUCT', X'a1', '{\"name\":\"x\"}', X'b1', 1773489600000, 'REJECTED', 'NAME_REQUIRED'), " +
+                    "('COUNT', X'c1', '{\"id\":\"c1\"}', X'b1', 1773489600001, 'PENDING', NULL)",
+            )
+            db.execSQL("INSERT INTO sync_cursor (cursor, id) VALUES ('c1', 1)")
+        }
+
+        helper.runMigrationsAndValidate(databasePath, 4, true, *DatabaseModule.migrations).use { db ->
+            assertThat(db.rows("SELECT hex(id), name, package_type, units_per_package, updated_at, deleted_at FROM product"))
+                .containsExactly("A1|Refrigerante|BOX|12|1773489600000|null")
+            assertThat(db.rows("SELECT hex(id), hex(author_id), started_at, counted_at FROM stock_count"))
+                .containsExactly("C1|B1|null|1773489600000")
+            assertThat(db.rows("SELECT hex(id), hex(stock_count_id), hex(product_id), quantity, note FROM stock_count_item"))
+                .containsExactly("E1|C1|A1|7|2 trincadas")
+            assertThat(db.rows("SELECT hex(id), username, active FROM app_user")).containsExactly("B1|ana|1")
+            assertThat(db.rows("SELECT id, entity_type, status, rejection_reason, payload FROM outbox")).containsExactly(
+                "1|PRODUCT|REJECTED|NAME_REQUIRED|{\"name\":\"x\"}",
+                "2|COUNT|PENDING|null|{\"id\":\"c1\"}",
+            )
+            assertThat(db.rows("SELECT cursor FROM sync_cursor")).isEmpty()
+            for (table in listOf("stock_count_edit", "supplier_order", "supplier_order_item", "restaurant_settings", "count_draft")) {
+                assertThat(db.rows("SELECT * FROM $table"), name = table).isEmpty()
+            }
         }
     }
 

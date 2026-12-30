@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 sealed interface SyncState {
     /**
      * Everything the signed-in user can send is on the server.
-     * [waitingForManager] items, the manager's catalog edits and the counts
+     * [waitingForManager] items, those only the manager can send and those
      * that need them, stay in the queue until the manager signs in on this
      * device.
      */
@@ -51,10 +51,10 @@ class SyncStateRepository @Inject constructor(
      * were just sent as offline.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: Flow<SyncState> = combine(sessions.session, sender.sending, sender.countsWaitingForManager, ::Triple)
-        .flatMapLatest { (user, sending, waitingCounts) ->
+    val state: Flow<SyncState> = combine(sessions.session, sender.sending, sender.entriesWaitingForManager, ::Triple)
+        .flatMapLatest { (user, sending, waitingEntries) ->
             combine(database.outboxDao().observePending(), database.syncCursorDao().observeStuckSince()) { pending, stuck ->
-                stateOf(pending, user, sending, waitingCounts, pullStuck = stuck != null)
+                stateOf(pending, user, sending, waitingEntries, pullStuck = stuck != null)
             }
         }
         .distinctUntilChanged()
@@ -63,13 +63,13 @@ class SyncStateRepository @Inject constructor(
         pending: List<OutboxEntryEntity>,
         user: Session?,
         sending: Boolean,
-        waitingCounts: Set<Long>,
+        waitingEntries: Set<Long>,
         pullStuck: Boolean,
     ): SyncState {
         val waiting = if (user == null || user.isManager) {
             0
         } else {
-            pending.count { it.waitsForManager(user) || it.id in waitingCounts }
+            pending.count { it.waitsForManager(user) || it.id in waitingEntries }
         }
         val ready = pending.size - waiting
         return when {

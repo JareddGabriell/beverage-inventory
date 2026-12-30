@@ -114,7 +114,9 @@ private fun QueueListItem(item: QueueItem) {
                 item.name != null -> item.name
                 // A count is of the whole stock, so it has no name of its own.
                 item.kind == QueueItemKind.Count -> stringResource(R.string.queue_count_name)
-                // A change this build cannot read.
+                // The header of the order message is the only setting (#133).
+                item.kind == QueueItemKind.Settings -> stringResource(R.string.queue_settings_name)
+                // A change this build cannot read, or a name this phone does not have.
                 else -> stringResource(R.string.device_queue_unknown_name)
             },
         )
@@ -151,6 +153,9 @@ private fun NotReceivingNotice(since: String) {
 private val QueueItemKind.label: Int
     get() = when (this) {
         QueueItemKind.Count -> R.string.queue_kind_count
+        QueueItemKind.CountEdit -> R.string.queue_kind_count_edit
+        QueueItemKind.Order -> R.string.queue_kind_order
+        QueueItemKind.Settings -> R.string.queue_kind_settings
         QueueItemKind.Supplier -> R.string.queue_kind_supplier
         QueueItemKind.SupplierDeletion -> R.string.queue_kind_supplier_deletion
         QueueItemKind.Product -> R.string.queue_kind_product
@@ -164,8 +169,17 @@ private val QueueItemKind.label: Int
 @StringRes
 internal fun rejectionText(reason: String): Int = when (reason) {
     "STAFF_CANNOT_EDIT_CATALOG" -> R.string.rejection_staff_cannot_edit_catalog
+    "STAFF_CANNOT_CHANGE_SETTINGS" -> R.string.rejection_staff_cannot_change_settings
+    "STAFF_CANNOT_ORDER" -> R.string.rejection_staff_cannot_order
+    "ONLY_AUTHOR_OR_MANAGER_EDITS" -> R.string.rejection_only_author_or_manager_edits
+    "SENT_BY_SOMEONE_ELSE" -> R.string.rejection_sent_by_someone_else
+    "STARTED_AFTER_END" -> R.string.rejection_started_after_end
+    "TEXT_REQUIRED" -> R.string.rejection_text_required
+    "PACKAGES_BELOW_ONE" -> R.string.rejection_packages_below_one
+    "UNKNOWN_COUNT" -> R.string.rejection_unknown_count
     "MALFORMED_ITEM" -> R.string.rejection_malformed_item
-    "UPDATED_AT_IN_FUTURE", "DELETED_AT_IN_FUTURE", "COUNTED_AT_IN_FUTURE" -> R.string.rejection_time_in_future
+    "UPDATED_AT_IN_FUTURE", "DELETED_AT_IN_FUTURE", "COUNTED_AT_IN_FUTURE", "EDITED_AT_IN_FUTURE", "ORDERED_AT_IN_FUTURE" ->
+        R.string.rejection_time_in_future
     "NAME_REQUIRED" -> R.string.rejection_name_required
     "TEXT_TOO_LONG" -> R.string.rejection_text_too_long
     "UNITS_PER_PACKAGE_BELOW_ONE" -> R.string.rejection_units_per_package_below_one

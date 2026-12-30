@@ -9,6 +9,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import java.time.Clock
 import java.time.Instant
@@ -37,6 +38,8 @@ class OutboxWriteTest {
     private val json = NetworkModule.json()
     private val catalog = CatalogRepository(database, outbox, json)
     private val counts = CountRepository(database, outbox, json)
+    private val orders = OrderRepository(database, outbox, json)
+    private val settings = RestaurantSettingsRepository(database, outbox, json)
 
     private val supplierId = UUID.fromString("6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01")
     private val productId = UUID.fromString("b2d4e6f8-3a5c-4e7a-8c9e-1f3b5d7a9c02")
@@ -122,6 +125,159 @@ class OutboxWriteTest {
             }
             """,
         )
+    }
+
+    // The reports (#133).
+
+    @Test
+    fun theStartOfACountIsQueuedWithIt() = runTest {
+        val count = aCount().copy(startedAt = EDITED_AT.minusSeconds(900))
+
+        counts.saveCount(count, listOf(anItem(count.id)))
+
+        assertThat(queuedField("startedAt")).isEqualTo("2026-03-14T11:45:00Z")
+    }
+
+    @Test
+    fun savingAnEditOfACountQueuesItWithTheOldAndTheNewUnits() = runTest {
+        val edit = anEdit(countId, productId, newQuantity = 12, oldQuantity = null, editedAt = EDITED_AT, authorId = userId, id = itemId)
+
+        counts.saveEdit(edit)
+
+        assertThat(database.countDao().newestEditAt(countId, productId)).isEqualTo(EDITED_AT)
+        assertQueued(
+            OutboxEntityType.COUNT_EDIT,
+            itemId,
+            """
+            {
+              "id": "3c9d8e7f-5b1a-4c2d-8e3f-7a6b5c4d3e04",
+              "countId": "0b6f6c1e-4a52-4a8e-9a0c-6d1f1f7c2a03",
+              "productId": "b2d4e6f8-3a5c-4e7a-8c9e-1f3b5d7a9c02",
+              "authorId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c05",
+              "oldQuantity": null,
+              "newQuantity": 12,
+              "editedAt": "2026-03-14T12:00:00Z"
+            }
+            """,
+        )
+    }
+
+    /** Its author expects to see it, also after the clock of the phone moved back. Another product has its own times. */
+    @Test
+    fun anEditIsNewerThanTheOnesBeforeItWhateverTheClockSays() = runTest {
+        counts.saveEdit(anEdit(countId, productId, newQuantity = 1, editedAt = EDITED_AT))
+        counts.saveEdit(anEdit(countId, productId, newQuantity = 2, editedAt = EDITED_AT.minusSeconds(60)))
+        counts.saveEdit(anEdit(countId, UUID.randomUUID(), newQuantity = 3, editedAt = EDITED_AT.minusSeconds(60)))
+
+        assertThat(database.countDao().newestEditAt(countId, productId)).isEqualTo(EDITED_AT.plusMillis(1))
+        assertThat(queuedTimes("editedAt"))
+            .containsExactly("2026-03-14T12:00:00Z", "2026-03-14T12:00:00.001Z", "2026-03-14T11:59:00Z")
+    }
+
+    /**
+     * The clock was a day ahead, and the server refused the edit for it. After
+     * the clock is right again, the next edit must not take that time over.
+     */
+    @Test
+    fun anEditTakesNothingFromOneThatTheServerRefused() = runTest {
+        counts.saveEdit(anEdit(countId, productId, newQuantity = 1, editedAt = EDITED_AT.plusSeconds(86_400)))
+        database.outboxDao().reject(database.outboxDao().pending().single().id, "EDITED_AT_IN_FUTURE")
+
+        counts.saveEdit(anEdit(countId, productId, newQuantity = 2, editedAt = EDITED_AT))
+
+        assertThat(queuedTimes("editedAt")).containsExactly("2026-03-14T12:00:00Z")
+    }
+
+    @Test
+    fun savingAnOrderQueuesItInOneEntryWithItsProductsAndItsMessage() = runTest {
+        val order = SupplierOrderEntity(itemId, countId, supplierId, userId, EDITED_AT, message = "Olá!\nObrigado!")
+        val item = anOrderItem(itemId, productId, packages = 2)
+
+        orders.saveOrder(order, listOf(item))
+
+        assertThat(database.supplierOrderDao().observeOfCount(countId).first()).containsExactly(OrderWithItems(order, listOf(item)))
+        assertQueued(
+            OutboxEntityType.ORDER,
+            itemId,
+            """
+            {
+              "id": "3c9d8e7f-5b1a-4c2d-8e3f-7a6b5c4d3e04",
+              "countId": "0b6f6c1e-4a52-4a8e-9a0c-6d1f1f7c2a03",
+              "supplierId": "6f1c2a4e-1d0b-4b7e-9a35-2f8e7c1d9b01",
+              "authorId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c05",
+              "orderedAt": "2026-03-14T12:00:00Z",
+              "message": "Olá!\nObrigado!",
+              "items": [
+                {
+                  "productId": "b2d4e6f8-3a5c-4e7a-8c9e-1f3b5d7a9c02",
+                  "packages": 2,
+                  "packageType": "BUNDLE",
+                  "unitsPerPackage": 6
+                }
+              ]
+            }
+            """,
+        )
+    }
+
+    @Test
+    fun savingTheSettingsQueuesThemWithTheirFixedId() = runTest {
+        settings.save("Olá!", EDITED_AT, authorId = userId)
+
+        assertThat(settings.observe().first()).isEqualTo(RestaurantSettingsEntity("Olá!", EDITED_AT))
+        assertQueued(
+            OutboxEntityType.SETTINGS,
+            RestaurantSettingsEntity.ID,
+            """
+            {
+              "id": "3f0d5d1c-6c1e-4b7a-9a52-7a1f0c9e2b64",
+              "orderHeader": "Olá!",
+              "updatedAt": "2026-03-14T12:00:00Z"
+            }
+            """,
+        )
+    }
+
+    /** Last-write-wins, as in the catalog. */
+    @Test
+    fun aChangeOfTheSettingsIsNewerThanTheStoredOneWhateverTheClockSays() = runTest {
+        settings.save("Olá!", EDITED_AT, authorId = userId)
+        settings.save("Bom dia!", EDITED_AT.minusSeconds(60), authorId = userId)
+
+        assertThat(settings.observe().first()).isEqualTo(RestaurantSettingsEntity("Bom dia!", EDITED_AT.plusMillis(1)))
+        assertThat(queuedTimes("updatedAt")).containsExactly("2026-03-14T12:00:00Z", "2026-03-14T12:00:00.001Z")
+    }
+
+    @Test
+    fun editsOrdersAndSettingsAreNotSavedWhenTheirOutboxEntryFails() = runTest {
+        breakTheOutbox()
+
+        assertFailure { counts.saveEdit(anEdit(countId, productId)) }.isInstanceOf<SQLiteException>()
+        assertFailure { orders.saveOrder(anOrder(countId), emptyList()) }.isInstanceOf<SQLiteException>()
+        assertFailure { settings.save("Olá!", EDITED_AT, userId) }.isInstanceOf<SQLiteException>()
+
+        assertThat(database.countDao().newestEditAt(countId, productId)).isNull()
+        assertThat(database.supplierOrderDao().observeOfCount(countId).first()).isEmpty()
+        assertThat(settings.observe().first()).isNull()
+    }
+
+    /** What a log line or a crash report would carry (security.md). */
+    @Test
+    fun noToStringCarriesTheMessageOfAnOrderNorItsHeader() = runTest {
+        val order = anOrder(countId).copy(message = "SECRET")
+        orders.saveOrder(order, emptyList())
+        settings.save("SECRET", EDITED_AT, userId)
+
+        val texts = listOf(
+            order,
+            order.toPayload(emptyList()),
+            database.supplierOrderDao().observeOfCount(countId).first(),
+            settings.observe().first(),
+            RestaurantSettingsEntity("SECRET", EDITED_AT).toPayload(),
+            database.outboxDao().pending(),
+        ).map { it.toString() }
+
+        assertThat(texts.filter { "SECRET" in it }).isEmpty()
     }
 
     /** A delete is an edit that sets deletedAt, and it has to reach the server too. */

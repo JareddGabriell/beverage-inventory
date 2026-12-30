@@ -16,6 +16,7 @@ import app.beverageinventory.testing.MainDispatcherRule
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import java.time.Clock
@@ -63,11 +64,24 @@ class CountDetailViewModelTest {
                     time = "14/03/2026 09:00",
                     status = SendStatus.Sent,
                     products = listOf(
-                        CountedProduct(known.id, "Suco de uva", units = 12, note = "2 trincadas"),
-                        CountedProduct(unknown.id, name = null, units = 0, note = null),
+                        CountedProduct(juice.id, "Suco de uva", units = 12, note = "2 trincadas"),
+                        CountedProduct(unknown.productId, name = null, units = 0, note = null),
                     ),
                 ),
             )
+        }
+    }
+
+    /** The current units (#133). Who edited what comes with #135. */
+    @Test
+    fun anEditedCountShowsTheUnitsOfNow() = runTest {
+        phone.signIn(me)
+        val product = UUID.randomUUID()
+        val count = phone.count(author = me, productId = product)
+        phone.edit(count, author = me, productId = product)
+
+        viewModel(count).uiState.test {
+            assertThat(awaitLoaded().products.map { it.units }).containsExactly(12)
         }
     }
 
