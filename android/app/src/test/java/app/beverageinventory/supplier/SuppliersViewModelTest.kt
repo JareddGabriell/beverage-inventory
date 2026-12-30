@@ -4,12 +4,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.beverageinventory.data.local.aSupplier
 import app.beverageinventory.data.session.SessionFakes
 import app.beverageinventory.testing.MainDispatcherRule
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
+import assertk.assertions.isNull
 import java.util.UUID
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -30,13 +32,17 @@ class SuppliersViewModelTest {
     private val manager = UUID.randomUUID()
 
     @Test
+    fun itIsLoadingUntilTheSuppliersAreRead() = runTest {
+        assertThat(viewModel.uiState.value.suppliers).isNull()
+    }
+
+    @Test
     fun theListFollowsTheSuppliersOnThisPhone() = runTest {
         val aurora = aSupplier(name = "Distribuidora Aurora").copy(whatsapp = "5511900000000", notes = "Entrega às terças")
         val water = aSupplier(name = "Águas da Serra").copy(whatsapp = null, notes = null)
 
         viewModel.uiState.test {
-            assertThat(awaitItem()).isEqualTo(SuppliersUiState(suppliers = null))
-            assertThat(awaitItem()).isEqualTo(SuppliersUiState(suppliers = emptyList()))
+            assertThat(awaitLoaded()).isEqualTo(SuppliersUiState(suppliers = emptyList()))
 
             phone.catalog.saveSupplier(aurora, manager)
             assertThat(awaitItem().suppliers).isNotNull()
@@ -55,5 +61,11 @@ class SuppliersViewModelTest {
         val text = SupplierItem(UUID.randomUUID(), "Aurora", "(11) 90000-0000", "Entrega").toString()
 
         assertThat(listOf("Aurora", "90000", "Entrega").any { it in text }).isFalse()
+    }
+
+    /** The first state after the loading one, which a StateFlow may skip (see SyncIndicatorViewModelTest). */
+    private suspend fun ReceiveTurbine<SuppliersUiState>.awaitLoaded(): SuppliersUiState {
+        val first = awaitItem()
+        return if (first.suppliers == null) awaitItem() else first
     }
 }

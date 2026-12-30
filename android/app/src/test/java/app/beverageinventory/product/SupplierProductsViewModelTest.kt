@@ -36,6 +36,13 @@ class SupplierProductsViewModelTest {
     private val viewModel by lazy { SupplierProductsViewModel(supplier.id, phone.catalog) }
 
     @Test
+    fun itIsLoadingUntilTheSupplierIsRead() = runTest {
+        phone.catalog.saveSupplier(supplier, manager)
+
+        assertThat(viewModel.uiState.value).isEqualTo(SupplierProductsUiState(supplier = null))
+    }
+
+    @Test
     fun theListFollowsTheProductsOfTheSupplierOnThisPhone() = runTest {
         phone.catalog.saveSupplier(supplier, manager)
         phone.catalog.saveProduct(aProduct(UUID.randomUUID(), name = "De outro fornecedor"), manager)
@@ -44,7 +51,6 @@ class SupplierProductsViewModelTest {
             .copy(description = null, packageType = PackageType.UNIT, unitsPerPackage = 1)
 
         viewModel.uiState.test {
-            assertThat(awaitItem()).isEqualTo(SupplierProductsUiState(supplier = null))
             val empty = awaitUntil { it.supplier != null }
             assertThat(empty.supplier).isEqualTo(SupplierItem(supplier.id, "Aurora", "(11) 90000-0000", null))
             assertThat(empty.products).isEmpty()
@@ -91,7 +97,10 @@ class SupplierProductsViewModelTest {
         assertThat(listOf("Suco", "Garrafa").any { it in text }).isFalse()
     }
 
-    /** The supplier and its products are two queries, so a change can take more than one state. */
+    /**
+     * The supplier and its products are two queries, so a change can take more than one state.
+     * The loading state may or may not come first: a StateFlow may skip it (see SyncIndicatorViewModelTest).
+     */
     private suspend fun ReceiveTurbine<SupplierProductsUiState>.awaitUntil(
         condition: (SupplierProductsUiState) -> Boolean,
     ): SupplierProductsUiState {
