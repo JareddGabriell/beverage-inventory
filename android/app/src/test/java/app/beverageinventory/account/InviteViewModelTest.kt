@@ -7,6 +7,7 @@ import app.beverageinventory.data.session.InviteCheckResponse
 import app.beverageinventory.data.session.InviteCodeRequest
 import app.beverageinventory.data.session.RedeemInviteRequest
 import app.beverageinventory.data.session.SessionFakes
+import app.beverageinventory.data.session.StaffSignUpRequest
 import app.beverageinventory.data.session.TokenResponse
 import app.cash.turbine.test
 import assertk.assertThat
@@ -39,10 +40,11 @@ class InviteViewModelTest : AccountTestBase() {
     }
 
     @Test
-    fun theNewStaffStepNeedsAUsernameAndAValidPassword() {
-        val full = InviteUiState(code = CODE, invite = Invite.NewStaff, username = "ana", password = password)
+    fun theNewStaffStepNeedsAnEmailAUsernameAndAValidPassword() {
+        val full = InviteUiState(CODE, Invite.NewStaff, "ana@example.com", "ana", password)
 
         assertThat(full.canSubmit).isTrue()
+        assertThat(full.copy(email = " ").canSubmit).isFalse()
         assertThat(full.copy(username = " ").canSubmit).isFalse()
         assertThat(full.copy(password = password.take(7)).canSubmit).isFalse()
         assertThat(full.copy(submitting = true).canSubmit).isFalse()
@@ -109,27 +111,42 @@ class InviteViewModelTest : AccountTestBase() {
     }
 
     @Test
-    fun aNewStaffRedeemCreatesTheAccountAndSignsIn() = runTest {
+    fun aNewStaffAccountAsksForTheEmailCode() = runTest {
         val answered = CompletableDeferred<Unit>()
-        api.confirm = {
+        api.start = {
             answered.await()
-            SessionFakes.tokenResponse(role = "staff")
+            SessionFakes.noContent()
         }
-        val sessions = sessions()
-        val viewModel = newStaffForm(AccountRepository(api, sessions))
+        val viewModel = newStaffForm(accounts())
 
         viewModel.uiState.test {
             val typed = awaitItem()
             viewModel.onSubmit()
             assertThat(awaitItem()).isEqualTo(typed.copy(submitting = true))
             answered.complete(Unit)
-            // Neither the code nor the password stays in memory once it served.
-            assertThat(awaitItem()).isEqualTo(InviteUiState())
+            // The form stays filled, for another code or a mistyped email.
+            val sent = awaitItem()
+            val signUp = api.staffSignUpStarts.single()
+            assertThat(sent).isEqualTo(typed.copy(sentCode = SentSignUpCode(signUp.id, "ana@example.com")))
         }
-        val sent = api.inviteRedeems.single()
-        assertThat(sent).isEqualTo(RedeemInviteRequest(CODE, password, sent.id, "ana"))
+        val sent = api.staffSignUpStarts.single()
+        assertThat(sent).isEqualTo(StaffSignUpRequest(CODE, sent.id, "ana", "ana@example.com", password))
         assertThat(UUID.fromString(sent.id).toString()).isEqualTo(sent.id)
-        assertThat(sessions.session.first()).isNotNull()
+        assertThat(api.inviteRedeems).isEmpty()
+    }
+
+    @Test
+    fun theCodeScreenOpensOnceAndAnotherCodeKeepsTheAccountId() = runTest {
+        api.start = { SessionFakes.noContent() }
+        val viewModel = newStaffForm(accounts())
+        viewModel.onSubmit()
+
+        viewModel.onCodeScreenOpened()
+
+        assertThat(viewModel.uiState.value.sentCode).isNull()
+        viewModel.onSubmit()
+        val (first, second) = api.staffSignUpStarts
+        assertThat(second).isEqualTo(first)
     }
 
     @Test
@@ -148,44 +165,52 @@ class InviteViewModelTest : AccountTestBase() {
     @Test
     fun eachRefusalOfTheRedeemShowsItsError() = runTest {
         assertThat(redeemErrorAfter { throw SessionFakes.httpError(400) }).isEqualTo(AccountError.RefusedInviteCode)
-        assertThat(redeemErrorAfter { throw SessionFakes.httpError(409) }).isEqualTo(AccountError.UsernameTaken)
         assertThat(redeemErrorAfter { throw IOException("offline") }).isEqualTo(AccountError.NoConnection)
         assertThat(redeemErrorAfter { throw SessionFakes.httpError(500) }).isEqualTo(AccountError.Failed)
+    }
+
+    @Test
+    fun eachRefusalOfTheAccountShowsItsErrorAndKeepsTheForm() = runTest {
+        assertThat(startErrorAfter(400)).isEqualTo(AccountError.RefusedInviteCode)
+        assertThat(startErrorAfter(400, SessionFakes.problemNaming("email"))).isEqualTo(AccountError.InvalidData)
+        assertThat(startErrorAfter(409, SessionFakes.problemNaming("username"))).isEqualTo(AccountError.UsernameTaken)
+        assertThat(startErrorAfter(409, SessionFakes.problemNaming("email"))).isEqualTo(AccountError.EmailTaken)
+        assertThat(startErrorAfter(429)).isEqualTo(AccountError.InviteEmailsUsedUp)
     }
 
     /** The server keeps the invite when the username is taken: the retry is the same account, with another username. */
     @Test
     fun aRetryAfterATakenUsernameKeepsTheAccountId() = runTest {
-        api.confirm = { throw SessionFakes.httpError(409) }
+        api.start = { SessionFakes.refusal(409, body = SessionFakes.problemNaming("username")) }
         val viewModel = newStaffForm(accounts())
         viewModel.onSubmit()
-        api.confirm = { SessionFakes.tokenResponse() }
+        api.start = { SessionFakes.noContent() }
 
         viewModel.onUsernameChange("ana.souza")
         viewModel.onSubmit()
 
-        val (taken, retry) = api.inviteRedeems
+        val (taken, retry) = api.staffSignUpStarts
         assertThat(retry).isEqualTo(taken.copy(username = "ana.souza"))
         assertThat(viewModel.uiState.value.error).isNull()
     }
 
     /**
-     * A redeem can succeed on the server and lose its answer. The next code
-     * the staff member enters must not reuse the id of that account.
+     * A confirmation can succeed on the server and lose its answer. The next
+     * invite the staff member enters must not reuse the id of that account.
      */
     @Test
-    fun anotherCodeGetsAnotherAccountId() = runTest {
-        api.confirm = { throw IOException("offline") }
+    fun anotherInviteGetsAnotherAccountId() = runTest {
+        api.start = { SessionFakes.noContent() }
         val viewModel = newStaffForm(accounts())
         viewModel.onSubmit()
+        viewModel.onCodeScreenOpened()
 
         viewModel.onBackToCode()
         viewModel.onSubmit()
-        viewModel.onUsernameChange("ana")
-        viewModel.onPasswordChange(password)
+        viewModel.typeAccount()
         viewModel.onSubmit()
 
-        val (first, second) = api.inviteRedeems
+        val (first, second) = api.staffSignUpStarts
         assertThat(second.id == first.id).isFalse()
     }
 
@@ -206,14 +231,34 @@ class InviteViewModelTest : AccountTestBase() {
         assertThat(viewModel.uiState.value.invite).isEqualTo(Invite.NewStaff)
     }
 
-    /** Leaving the step while the redeem is sent would show its answer on the code step. */
+    /** A password manager saves what the form showed once the account exists. */
     @Test
-    fun theSecondStepCannotBeLeftWhileItsRedeemIsSent() = runTest {
+    fun theAccountCannotChangeWhileItIsSent() = runTest {
+        val answered = CompletableDeferred<Unit>()
+        api.start = {
+            answered.await()
+            SessionFakes.refusal(500)
+        }
+        val viewModel = newStaffForm(accounts())
+        val typed = viewModel.uiState.value
+        viewModel.onSubmit()
+
+        viewModel.onEmailChange("bia@example.com")
+        viewModel.onUsernameChange("bia")
+        viewModel.onPasswordChange(SessionFakes.secret())
+        answered.complete(Unit)
+
+        assertThat(viewModel.uiState.value).isEqualTo(typed.copy(error = AccountError.Failed))
+    }
+
+    /** Leaving the step while the account is sent would show its answer on the code step. */
+    @Test
+    fun theSecondStepCannotBeLeftWhileItsAccountIsSent() = runTest {
         val answered = CompletableDeferred<Unit>()
         val viewModel = newStaffForm(accounts())
-        api.confirm = {
+        api.start = {
             answered.await()
-            throw SessionFakes.httpError(409)
+            SessionFakes.refusal(409, body = SessionFakes.problemNaming("username"))
         }
         viewModel.onSubmit()
 
@@ -227,7 +272,7 @@ class InviteViewModelTest : AccountTestBase() {
     @Test
     fun goingBackToTheCodeKeepsItAndDropsTheRest() = runTest {
         val viewModel = newStaffForm(accounts())
-        api.confirm = { throw SessionFakes.httpError(400) }
+        api.start = { SessionFakes.refusal(400) }
         viewModel.onSubmit()
 
         viewModel.onBackToCode()
@@ -247,9 +292,12 @@ class InviteViewModelTest : AccountTestBase() {
 
     @Test
     fun theStateLeavesTheCodeThePasswordAndThePersonalDataOutOfItsText() {
-        val text = InviteUiState(CODE, Invite.Reset("ana.souza"), "ana.souza", password).toString()
+        val state = InviteUiState(
+            CODE, Invite.Reset("ana.souza"), "ana@example.com", "ana.souza", password,
+            sentCode = SentSignUpCode("id-1", "ana@example.com"),
+        )
 
-        assertThat(listOf(CODE, password, "ana.souza").any { it in text }).isFalse()
+        assertThat(listOf(CODE, password, "ana").any { it in state.toString() }).isFalse()
     }
 
     private fun TestScope.checkErrorAfter(answer: suspend () -> InviteCheckResponse): AccountError? {
@@ -264,13 +312,23 @@ class InviteViewModelTest : AccountTestBase() {
     }
 
     private fun TestScope.redeemErrorAfter(answer: suspend () -> TokenResponse): AccountError? {
-        val viewModel = newStaffForm(accounts())
+        val viewModel = resetForm(accounts())
         api.confirm = answer
         viewModel.onSubmit()
         val state = viewModel.uiState.value
         assertThat(state.submitting).isFalse()
-        assertThat(state.invite).isEqualTo(Invite.NewStaff)
+        assertThat(state.invite).isEqualTo(Invite.Reset("ana"))
         assertThat(state.password).isEqualTo(password)
+        return state.error
+    }
+
+    private fun TestScope.startErrorAfter(status: Int, body: String = "{}"): AccountError? {
+        val viewModel = newStaffForm(accounts())
+        val typed = viewModel.uiState.value
+        api.start = { SessionFakes.refusal(status, body = body) }
+        viewModel.onSubmit()
+        val state = viewModel.uiState.value
+        assertThat(state).isEqualTo(typed.copy(error = state.error))
         return state.error
     }
 
@@ -280,9 +338,14 @@ class InviteViewModelTest : AccountTestBase() {
         return InviteViewModel(accounts).apply {
             onCodeChange(CODE)
             onSubmit()
-            onUsernameChange("ana")
-            onPasswordChange(password)
+            typeAccount()
         }
+    }
+
+    private fun InviteViewModel.typeAccount() {
+        onEmailChange("ana@example.com")
+        onUsernameChange("ana")
+        onPasswordChange(password)
     }
 
     private fun resetForm(accounts: AccountRepository): InviteViewModel {

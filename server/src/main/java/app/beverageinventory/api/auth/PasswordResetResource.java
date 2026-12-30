@@ -11,8 +11,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * The manager's password reset (#51). Open to everyone: the code sent to the
- * manager's email is the credential. Refusals are problem details
+ * The password reset by email (#51), for the manager and the staff (#137).
+ * Open to everyone: the code sent to the email is the credential. Refusals are problem details
  * (api.http.ProblemDetailsMapper).
  */
 @Path("/auth/password-reset")
@@ -25,7 +25,7 @@ public class PasswordResetResource {
         this.service = service;
     }
 
-    /** 204 for every address: the response does not tell whether it is the manager's. */
+    /** 204 for every address: the response does not tell whether an account has it. */
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     public void start(@Valid @NotNull PasswordResetStartRequest request) {

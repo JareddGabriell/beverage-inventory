@@ -9,8 +9,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -29,20 +33,42 @@ import app.beverageinventory.ui.form.FormColumn
 import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.form.FormTitle
 import app.beverageinventory.ui.form.PasswordField
+import app.beverageinventory.ui.form.notForAutofill
 import app.beverageinventory.ui.theme.AppButton
 import app.beverageinventory.ui.theme.AppTextButton
 
-/** "Tenho um convite", connected to its ViewModel. A redeem signs in, and the app root leaves this screen. */
+/**
+ * "Tenho um convite", connected to its ViewModel. A new staff member goes on to
+ * the email code; a new password signs in, and the app root leaves this screen.
+ */
 @Composable
-fun InviteRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: InviteViewModel = hiltViewModel()) {
+fun InviteRoute(
+    onCodeSent: (SentSignUpCode) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: InviteViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val autofill = LocalAutofillManager.current
+    val currentOnCodeSent by rememberUpdatedState(onCodeSent)
+    LaunchedEffect(state.sentCode) {
+        state.sentCode?.let {
+            currentOnCodeSent(it)
+            viewModel.onCodeScreenOpened()
+        }
+    }
     InviteScreen(
         state = state,
         onCodeChange = viewModel::onCodeChange,
+        onEmailChange = viewModel::onEmailChange,
         onUsernameChange = viewModel::onUsernameChange,
         onPasswordChange = viewModel::onPasswordChange,
         onSubmit = viewModel::onSubmit,
-        onBackToCode = viewModel::onBackToCode,
+        onBackToCode = {
+            // The typed account is abandoned: no password manager may offer it.
+            if (!state.submitting) autofill?.cancel()
+            viewModel.onBackToCode()
+        },
         onBack = onBack,
         modifier = modifier,
     )
@@ -57,6 +83,7 @@ fun InviteRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: In
 fun InviteScreen(
     state: InviteUiState,
     onCodeChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -69,7 +96,9 @@ fun InviteScreen(
     FormColumn(modifier) { fieldModifier ->
         when (invite) {
             null -> CodeStep(state, onCodeChange, onSubmit, fieldModifier)
-            Invite.NewStaff -> NewStaffStep(state, onUsernameChange, onPasswordChange, onSubmit, fieldModifier)
+            Invite.NewStaff -> NewStaffStep(
+                state, onEmailChange, onUsernameChange, onPasswordChange, onSubmit, fieldModifier,
+            )
             is Invite.Reset -> ResetStep(invite.username, state, onPasswordChange, onSubmit, fieldModifier)
         }
         FormError(state.error?.let { accountErrorText(it) }, fieldModifier)
@@ -100,7 +129,7 @@ private fun CodeStep(state: InviteUiState, onCodeChange: (String) -> Unit, onSub
     OutlinedTextField(
         value = state.code,
         onValueChange = onCodeChange,
-        modifier = fieldModifier,
+        modifier = fieldModifier.notForAutofill(),
         // The answer of a check is for the code that was sent.
         enabled = !state.submitting,
         textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
@@ -120,6 +149,7 @@ private fun CodeStep(state: InviteUiState, onCodeChange: (String) -> Unit, onSub
 @Composable
 private fun NewStaffStep(
     state: InviteUiState,
+    onEmailChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -127,6 +157,8 @@ private fun NewStaffStep(
 ) {
     FormTitle(stringResource(R.string.invite_new_staff_title))
     Spacer(Modifier.height(32.dp))
+    EmailField(state.email, onEmailChange, ImeAction.Next, fieldModifier)
+    Spacer(Modifier.height(16.dp))
     UsernameField(state.username, onUsernameChange, fieldModifier)
     Spacer(Modifier.height(16.dp))
     PasswordField(
@@ -134,7 +166,9 @@ private fun NewStaffStep(
         onPasswordChange = onPasswordChange,
         label = stringResource(R.string.login_password),
         onSubmit = onSubmit,
+        contentType = ContentType.NewPassword,
         modifier = fieldModifier,
+        locked = state.submitting,
         hint = stringResource(R.string.account_password_hint),
     )
 }
@@ -154,14 +188,15 @@ private fun ResetStep(
         onPasswordChange = onPasswordChange,
         label = stringResource(R.string.password_reset_new_password),
         onSubmit = onSubmit,
+        contentType = ContentType.NewPassword,
         modifier = fieldModifier,
+        locked = state.submitting,
         hint = stringResource(R.string.account_password_hint),
     )
 }
 
 private fun mainActionOf(invite: Invite?): Int = when (invite) {
-    null -> R.string.account_continue
-    Invite.NewStaff -> R.string.invite_create_account
+    null, Invite.NewStaff -> R.string.account_continue
     is Invite.Reset -> R.string.password_reset_confirm
 }
 

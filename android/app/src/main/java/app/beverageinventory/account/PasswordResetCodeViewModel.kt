@@ -30,7 +30,7 @@ data class PasswordResetCodeUiState(
 }
 
 /**
- * The last step of the manager's password reset: the code from the email and
+ * The last step of the password reset: the code from the email and
  * the new password. A success stores the session; the app root
  * (SessionViewModel) sees it and leaves the reset.
  */

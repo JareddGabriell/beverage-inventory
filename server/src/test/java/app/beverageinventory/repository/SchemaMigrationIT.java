@@ -45,7 +45,8 @@ class SchemaMigrationIT {
         assertThat(publicTables())
                 .contains("app_user", "supplier", "product", "stock_count", "stock_count_item",
                         "refresh_token_family", "refresh_token", "staff_invite",
-                        "stock_count_edit", "supplier_order", "supplier_order_item", "restaurant_settings")
+                        "stock_count_edit", "supplier_order", "supplier_order_item", "restaurant_settings",
+                        "staff_sign_up")
                 .doesNotContain("count", "count_item");
     }
 

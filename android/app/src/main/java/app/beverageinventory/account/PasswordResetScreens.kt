@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -23,7 +24,7 @@ import app.beverageinventory.ui.form.PasswordField
 import app.beverageinventory.ui.theme.AppButton
 import app.beverageinventory.ui.theme.AppTextButton
 
-/** The email step of the manager's password reset, connected to its ViewModel. */
+/** The email step of the password reset, connected to its ViewModel. */
 @Composable
 fun PasswordResetRoute(
     onCodeSent: (email: String) -> Unit,
@@ -48,7 +49,7 @@ fun PasswordResetRoute(
     )
 }
 
-/** The address to send the code to. Staff have no email: they ask the manager for an invite. */
+/** The address to send the code to. An invite from the manager is the other way, for the staff. */
 @Composable
 fun PasswordResetScreen(
     state: PasswordResetUiState,
@@ -126,7 +127,9 @@ fun PasswordResetCodeScreen(
             onPasswordChange = onNewPasswordChange,
             label = stringResource(R.string.password_reset_new_password),
             onSubmit = onSubmit,
+            contentType = ContentType.NewPassword,
             modifier = fieldModifier,
+            locked = state.submitting,
             hint = stringResource(R.string.account_password_hint),
         )
         FormError(state.error?.let { accountErrorText(it) }, fieldModifier)

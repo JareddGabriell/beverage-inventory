@@ -21,7 +21,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** The email code step of the manager sign-up. */
+/** The email code step of a sign-up, the manager's or a staff member's. */
 class SignUpCodeViewModelTest : AccountTestBase() {
 
     @Test
@@ -58,7 +58,7 @@ class SignUpCodeViewModelTest : AccountTestBase() {
             SessionFakes.tokenResponse(role = "manager")
         }
         val sessions = sessions()
-        val viewModel = SignUpCodeViewModel("id-1", AccountRepository(api, sessions))
+        val viewModel = SignUpCodeViewModel("id-1", SignUpAccount.Manager, AccountRepository(api, sessions))
         viewModel.onCodeChange("012345")
 
         viewModel.uiState.test {
@@ -81,6 +81,20 @@ class SignUpCodeViewModelTest : AccountTestBase() {
         assertThat(errorAfter { throw SessionFakes.httpError(409) }).isEqualTo(AccountError.SignUpClosed)
         assertThat(errorAfter { throw SessionFakes.httpError(500) }).isEqualTo(AccountError.Failed)
         assertThat(errorAfter { throw IOException("offline") }).isEqualTo(AccountError.NoConnection)
+    }
+
+    @Test
+    fun theCodeOfAStaffMemberConfirmsTheStaffSignUp() = runTest {
+        api.confirm = { SessionFakes.tokenResponse(role = "staff") }
+        val viewModel = viewModel(SignUpAccount.Staff)
+        viewModel.onCodeChange("012345")
+
+        viewModel.onSubmit()
+
+        // The session is written on a real thread.
+        assertThat(viewModel.uiState.first { !it.submitting }).isEqualTo(SignUpCodeUiState())
+        assertThat(api.staffSignUpConfirms).containsExactly(SignUpConfirmRequest("id-1", "012345"))
+        assertThat(api.signUpConfirms).isEmpty()
     }
 
     @Test
@@ -113,5 +127,6 @@ class SignUpCodeViewModelTest : AccountTestBase() {
         return state.error
     }
 
-    private fun TestScope.viewModel() = SignUpCodeViewModel("id-1", accounts())
+    private fun TestScope.viewModel(account: SignUpAccount = SignUpAccount.Manager) =
+        SignUpCodeViewModel("id-1", account, accounts())
 }

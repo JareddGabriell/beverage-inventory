@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Whose sign-up the code confirms: each has its own endpoint. */
+enum class SignUpAccount { Manager, Staff }
+
 data class SignUpCodeUiState(
     val code: String = "",
     val submitting: Boolean = false,
@@ -27,13 +30,14 @@ data class SignUpCodeUiState(
 }
 
 /**
- * The last step of the manager sign-up: the code from the email. The right
- * code stores the session; the app root (SessionViewModel) sees it and leaves
- * the sign-up.
+ * The last step of a sign-up, the manager's or a staff member's: the code from
+ * the email. The right code stores the session; the app root
+ * (SessionViewModel) sees it and leaves the sign-up.
  */
 @HiltViewModel(assistedFactory = SignUpCodeViewModel.Factory::class)
 class SignUpCodeViewModel @AssistedInject constructor(
     @Assisted private val signUpId: String,
+    @Assisted private val account: SignUpAccount,
     private val accounts: AccountRepository,
 ) : ViewModel() {
     private val state = MutableStateFlow(SignUpCodeUiState())
@@ -46,7 +50,10 @@ class SignUpCodeViewModel @AssistedInject constructor(
         if (!current.canSubmit) return
         state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
-            val error = accounts.confirmSignUp(signUpId, current.code)
+            val error = when (account) {
+                SignUpAccount.Manager -> accounts.confirmSignUp(signUpId, current.code)
+                SignUpAccount.Staff -> accounts.confirmStaffSignUp(signUpId, current.code)
+            }
             // The code works once: it does not stay after it served.
             state.update { if (error == null) SignUpCodeUiState() else it.copy(submitting = false, error = error) }
         }
@@ -54,6 +61,6 @@ class SignUpCodeViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(signUpId: String): SignUpCodeViewModel
+        fun create(signUpId: String, account: SignUpAccount): SignUpCodeViewModel
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -22,6 +23,7 @@ import app.beverageinventory.ui.form.FormColumn
 import app.beverageinventory.ui.form.FormError
 import app.beverageinventory.ui.form.FormTitle
 import app.beverageinventory.ui.form.PasswordField
+import app.beverageinventory.ui.form.notForAutofill
 import app.beverageinventory.ui.theme.AppButton
 import app.beverageinventory.ui.theme.AppTextButton
 
@@ -71,7 +73,7 @@ fun SignUpScreen(
         OutlinedTextField(
             value = state.installCode,
             onValueChange = onInstallCodeChange,
-            modifier = fieldModifier,
+            modifier = fieldModifier.notForAutofill(),
             label = { Text(stringResource(R.string.sign_up_install_code)) },
             supportingText = { Text(stringResource(R.string.sign_up_install_code_hint)) },
             singleLine = true,
@@ -92,7 +94,9 @@ fun SignUpScreen(
             onPasswordChange = onPasswordChange,
             label = stringResource(R.string.login_password),
             onSubmit = onSubmit,
+            contentType = ContentType.NewPassword,
             modifier = fieldModifier,
+            locked = state.submitting,
             hint = stringResource(R.string.account_password_hint),
         )
         FormError(state.error?.let { accountErrorText(it) }, fieldModifier)
@@ -105,16 +109,17 @@ fun SignUpScreen(
     }
 }
 
-/** The email code step of the manager sign-up, connected to its ViewModel. */
+/** The email code step of a sign-up, the manager's or a staff member's, connected to its ViewModel. */
 @Composable
 fun SignUpCodeRoute(
     signUpId: String,
+    account: SignUpAccount,
     email: String,
     onAnotherCode: () -> Unit,
     onBackToLogin: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SignUpCodeViewModel =
-        hiltViewModel<SignUpCodeViewModel, SignUpCodeViewModel.Factory> { it.create(signUpId) },
+        hiltViewModel<SignUpCodeViewModel, SignUpCodeViewModel.Factory> { it.create(signUpId, account) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     SignUpCodeScreen(
@@ -128,7 +133,7 @@ fun SignUpCodeRoute(
     )
 }
 
-/** The code sent to the manager's email. The right one creates the account and signs in. */
+/** The code sent to the email of the new account. The right one creates the account and signs in. */
 @Composable
 fun SignUpCodeScreen(
     state: SignUpCodeUiState,

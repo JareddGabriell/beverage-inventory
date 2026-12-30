@@ -97,7 +97,10 @@ class AccountScreensScreenshotTest {
 
     @Test
     fun inviteNewStaffUsernameTaken() = capture(darkTheme = false) {
-        InviteForm(inviteNewStaff.copy(username = "ana", error = AccountError.UsernameTaken), it)
+        InviteForm(
+            inviteNewStaff.copy(email = "ana@example.com", username = "ana", error = AccountError.UsernameTaken),
+            it,
+        )
     }
 
     @Test
@@ -164,6 +167,7 @@ class AccountScreensScreenshotTest {
     private fun InviteForm(state: InviteUiState, modifier: Modifier) = InviteScreen(
         state = state,
         onCodeChange = {},
+        onEmailChange = {},
         onUsernameChange = {},
         onPasswordChange = {},
         onSubmit = {},

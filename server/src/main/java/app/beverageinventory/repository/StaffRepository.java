@@ -25,8 +25,10 @@ public class StaffRepository {
     private static final String ACTIVE_STATE = "SELECT active FROM app_user WHERE id = ? AND role = 'staff'";
 
     // Only an active staff member changes, so deactivating again moves
-    // neither updated_at nor change_seq, and devices pull nothing new.
-    private static final String DEACTIVATE = "UPDATE app_user SET active = false, updated_at = ?"
+    // neither updated_at nor change_seq, and devices pull nothing new. The
+    // email goes: emails are unique, and a person who comes back needs a new
+    // account with the same address (#137).
+    private static final String DEACTIVATE = "UPDATE app_user SET active = false, email = NULL, updated_at = ?"
             + " WHERE id = ? AND role = 'staff' AND active";
 
     private static final String REVOKE_FAMILIES =
@@ -70,7 +72,7 @@ public class StaffRepository {
     }
 
     /**
-     * Deactivates the staff member, in one transaction, and revokes every
+     * Deactivates the staff member and clears the email, in one transaction, and revokes every
      * refresh token family and deletes the pending invite of the member, also
      * when the member was already inactive.
      *

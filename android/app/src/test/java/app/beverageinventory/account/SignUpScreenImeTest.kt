@@ -5,6 +5,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -16,6 +17,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.data.session.Invite
 import app.beverageinventory.ui.theme.BeverageInventoryTheme
 import assertk.assertThat
 import assertk.assertions.isLessThanOrEqualTo
@@ -24,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The keyboard (IME) does not cover the main action of the longest form, as
+ * The keyboard (IME) does not cover the main action of the longest forms, as
  * LoginScreenImeTest checks for the login. The other account screens share
  * its FormColumn.
  */
@@ -35,22 +37,39 @@ class SignUpScreenImeTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun theKeyboardDoesNotCoverTheMainAction() {
+    fun theKeyboardDoesNotCoverTheMainActionOfTheManagerSignUp() = assertMainActionAboveTheKeyboard { modifier ->
+        SignUpScreen(
+            state = SignUpUiState(),
+            onInstallCodeChange = {},
+            onEmailChange = {},
+            onUsernameChange = {},
+            onPasswordChange = {},
+            onSubmit = {},
+            onBack = {},
+            modifier = modifier,
+        )
+    }
+
+    @Test
+    fun theKeyboardDoesNotCoverTheMainActionOfTheStaffSignUp() = assertMainActionAboveTheKeyboard { modifier ->
+        InviteScreen(
+            state = InviteUiState(invite = Invite.NewStaff),
+            onCodeChange = {},
+            onEmailChange = {},
+            onUsernameChange = {},
+            onPasswordChange = {},
+            onSubmit = {},
+            onBackToCode = {},
+            onBack = {},
+            modifier = modifier,
+        )
+    }
+
+    private fun assertMainActionAboveTheKeyboard(screen: @Composable (Modifier) -> Unit) {
         compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
         compose.setContent {
             BeverageInventoryTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
-                    SignUpScreen(
-                        state = SignUpUiState(),
-                        onInstallCodeChange = {},
-                        onEmailChange = {},
-                        onUsernameChange = {},
-                        onPasswordChange = {},
-                        onSubmit = {},
-                        onBack = {},
-                        modifier = Modifier.padding(padding),
-                    )
-                }
+                Scaffold(modifier = Modifier.fillMaxSize()) { padding -> screen(Modifier.padding(padding)) }
             }
         }
         val rootHeight = compose.onRoot().getBoundsInRoot().bottom

@@ -65,13 +65,19 @@ object SessionFakes {
     fun noContent(): Response<Unit> = Response.success(204, Unit)
 
     /** The refusal of a start: Retrofit returns it, because the call returns a Response. */
-    fun refusal(code: Int, retryAfter: String? = null): Response<Unit> {
+    fun refusal(code: Int, retryAfter: String? = null, body: String = "{}"): Response<Unit> {
         val refused = httpError(code, retryAfter).response()!!
-        return Response.error("{}".toResponseBody(), refused.raw())
+        return Response.error(body.toResponseBody(), refused.raw())
     }
 
+    /** The problem details of a refusal that names fields, as the server sends them. */
+    fun problemNaming(vararg fields: String): String = fields.joinToString(
+        prefix = """{"title":"x","status":400,"requestId":"r-1","errors":[""",
+        postfix = "]}",
+    ) { """{"field":"$it","message":"is taken"}""" }
+
     /** The error Retrofit throws for an HTTP status that is not 2xx. */
-    fun httpError(code: Int, retryAfter: String? = null): HttpException {
+    fun httpError(code: Int, retryAfter: String? = null, body: String = "{}"): HttpException {
         val raw = okhttp3.Response.Builder()
             .request(Request.Builder().url("http://localhost/auth/login").build())
             .protocol(Protocol.HTTP_1_1)
@@ -79,7 +85,7 @@ object SessionFakes {
             .message("error")
             .apply { if (retryAfter != null) header("Retry-After", retryAfter) }
             .build()
-        return HttpException(Response.error<Any>("{}".toResponseBody(), raw))
+        return HttpException(Response.error<Any>(body.toResponseBody(), raw))
     }
 
     /**
@@ -179,7 +185,7 @@ class FakeAuthApi(var answer: suspend (LoginRequest) -> TokenResponse = { throw 
     val resetStarts = mutableListOf<PasswordResetStartRequest>()
     val resetConfirms = mutableListOf<PasswordResetConfirmRequest>()
 
-    /** Answers the start of a sign-up or of a password reset. */
+    /** Answers the start of a sign-up, the manager's or a staff member's, or of a password reset. */
     var start: suspend () -> Response<Unit> = { throw IOException("offline") }
 
     /** Answers the confirmation of a sign-up or of a password reset. */
@@ -219,6 +225,19 @@ class FakeAuthApi(var answer: suspend (LoginRequest) -> TokenResponse = { throw 
     /** Answers the redeem of an invite code, as [confirm] answers the other confirmations. */
     override suspend fun redeemInvite(request: RedeemInviteRequest): TokenResponse {
         inviteRedeems += request
+        return confirm()
+    }
+
+    val staffSignUpStarts = mutableListOf<StaffSignUpRequest>()
+    val staffSignUpConfirms = mutableListOf<SignUpConfirmRequest>()
+
+    override suspend fun startStaffSignUp(request: StaffSignUpRequest): Response<Unit> {
+        staffSignUpStarts += request
+        return start()
+    }
+
+    override suspend fun confirmStaffSignUp(request: SignUpConfirmRequest): TokenResponse {
+        staffSignUpConfirms += request
         return confirm()
     }
 }

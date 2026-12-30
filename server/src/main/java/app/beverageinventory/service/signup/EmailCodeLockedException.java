@@ -8,7 +8,7 @@ public class EmailCodeLockedException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    EmailCodeLockedException() {
+    public EmailCodeLockedException() {
         super("Too many wrong email codes", null, false, false);
     }
 }

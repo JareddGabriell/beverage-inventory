@@ -86,7 +86,14 @@ data class ManagerSignUpCodeKey(val signUpId: String, val email: String) : NavKe
     override fun toString(): String = "ManagerSignUpCodeKey(signUpId=$signUpId)"
 }
 
-/** The manager's password reset, reached from the login. */
+/** The email code of the staff sign-up [signUpId], reached from the invite; the key is as [ManagerSignUpCodeKey]. */
+@Serializable
+data class StaffSignUpCodeKey(val signUpId: String, val email: String) : NavKey {
+    /** Leaves the email out, so a log line cannot carry it (security.md). */
+    override fun toString(): String = "StaffSignUpCodeKey(signUpId=$signUpId)"
+}
+
+/** The password reset by email, reached from the login. */
 @Serializable
 data object PasswordResetKey : NavKey
 

@@ -4,7 +4,6 @@ import app.beverageinventory.domain.InviteCode;
 import app.beverageinventory.repository.PendingInvite;
 import app.beverageinventory.repository.StaffInviteRepository;
 import app.beverageinventory.repository.StaffRepository;
-import app.beverageinventory.repository.UsernameInUseException;
 import app.beverageinventory.service.auth.IssuedTokens;
 import app.beverageinventory.service.auth.PasswordHashes;
 import app.beverageinventory.service.auth.SessionService;
@@ -14,8 +13,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jboss.logging.Logger;
@@ -108,49 +105,19 @@ public class StaffInviteService {
     }
 
     /**
-     * Uses the invite: creates the staff account of a new-staff invite, or sets
-     * the new password of a reset invite and revokes every refresh token family
-     * of the member; then starts a session, as a login does.
+     * Uses a reset invite: sets the new password, revokes every refresh token
+     * family of the member and starts a session, as a login does. A new-staff
+     * invite is used by {@link StaffSignUpService} instead.
      *
-     * @param newStaff the account of a new-staff invite; ignored for a reset invite
      * @throws InviteRefusedException for any refused code, without saying why
-     * @throws InviteFieldsMissingException when a new-staff invite lacks the id or the username
-     * @throws UsernameTakenException when the username of a new staff account is taken
+     * @throws WrongInviteKindException when the code is of a new-staff invite
      */
-    public IssuedTokens redeem(String code, NewStaff newStaff, String password) {
+    public IssuedTokens redeemReset(String code, String password) {
         PendingInvite invite = verified(code);
-        return invite.staffId() == null ? redeemNewStaff(invite, newStaff, password) : redeemReset(invite, password);
-    }
-
-    private IssuedTokens redeemNewStaff(PendingInvite invite, NewStaff newStaff, String password) {
-        List<String> missing = new ArrayList<>();
-        if (newStaff.id() == null) {
-            missing.add("id");
+        if (invite.staffId() == null) {
+            LOG.infof("Invite %s not redeemed: a new staff member needs a sign-up", invite.id());
+            throw new WrongInviteKindException();
         }
-        if (isBlank(newStaff.username())) {
-            missing.add("username");
-        }
-        if (!missing.isEmpty()) {
-            LOG.infof("Invite %s not redeemed: the new staff account lacks fields", invite.id());
-            throw new InviteFieldsMissingException(missing);
-        }
-        boolean redeemed;
-        try {
-            redeemed = invites.redeemNewStaff(invite, newStaff.id(), newStaff.username(), hashes.hash(password),
-                    clock.instant());
-        } catch (UsernameInUseException e) {
-            LOG.infof("Invite %s not redeemed: the username is taken", invite.id());
-            throw new UsernameTakenException(e);
-        }
-        if (!redeemed) {
-            LOG.infof("Invite code refused for invite %s: another redeem used it meanwhile", invite.id());
-            throw new InviteRefusedException();
-        }
-        LOG.infof("Invite %s redeemed: staff member %s created", invite.id(), newStaff.id());
-        return sessions.start(new SignedInUser(newStaff.id(), newStaff.username(), "staff"));
-    }
-
-    private IssuedTokens redeemReset(PendingInvite invite, String password) {
         if (!invites.redeemReset(invite, hashes.hash(password), clock.instant())) {
             LOG.infof("Invite code refused for invite %s: used meanwhile, or user %s deactivated", invite.id(),
                     invite.staffId());
@@ -165,7 +132,7 @@ public class StaffInviteService {
      * The invite of the code, after counting an attempt on it, which is given
      * back when the secret is right.
      */
-    private PendingInvite verified(String code) {
+    PendingInvite verified(String code) {
         Optional<InviteCode.Parts> parsed = InviteCode.parse(code);
         if (parsed.isEmpty()) {
             // The same bcrypt work as a wrong secret, so the response time
@@ -192,9 +159,5 @@ public class StaffInviteService {
 
     private static InviteKind kindOf(PendingInvite invite) {
         return invite.staffId() == null ? InviteKind.NEW_STAFF : InviteKind.RESET;
-    }
-
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 }

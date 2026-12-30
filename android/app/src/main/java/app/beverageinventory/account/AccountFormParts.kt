@@ -10,8 +10,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -26,12 +29,13 @@ import app.beverageinventory.ui.theme.AppTextButton
 
 // What the sign-up, the password reset and the staff invite have in common.
 
+/** The username of a new account. */
 @Composable
 internal fun UsernameField(username: String, onUsernameChange: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = username,
         onValueChange = onUsernameChange,
-        modifier = modifier,
+        modifier = modifier.semantics { contentType = ContentType.NewUsername },
         label = { Text(stringResource(R.string.login_username)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(
@@ -53,7 +57,7 @@ internal fun EmailField(
     OutlinedTextField(
         value = email,
         onValueChange = onEmailChange,
-        modifier = modifier,
+        modifier = modifier.semantics { contentType = ContentType.EmailAddress },
         label = { Text(stringResource(R.string.account_email)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(
@@ -95,7 +99,17 @@ internal fun FormHeader(title: String, @StringRes sentence: Int, highlighted: St
     Spacer(Modifier.height(32.dp))
 }
 
-/** The code from the email: larger and centered, as DESIGN.md sets for a code. */
+/** What androidx.autofill.HintConstants calls a one-time code sent by email. */
+private val EmailCode = ContentType("emailOTPCode")
+
+/**
+ * The code from the email: larger and centered, as DESIGN.md sets for a code.
+ *
+ * LANDMINE: its content type does more than name the code. Compose commits
+ * the typed login to the password manager as soon as no field with a content
+ * type is on the screen, so without it the form of a sign-up would be offered
+ * before its account exists (SavedLoginFlowTest).
+ */
 @Composable
 internal fun CodeField(
     code: String,
@@ -107,7 +121,7 @@ internal fun CodeField(
     OutlinedTextField(
         value = code,
         onValueChange = onCodeChange,
-        modifier = modifier,
+        modifier = modifier.semantics { contentType = EmailCode },
         textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
         label = { Text(stringResource(R.string.account_code)) },
         singleLine = true,
@@ -142,6 +156,9 @@ internal fun accountErrorText(error: AccountError): String = when (error) {
     AccountError.RefusedResetCode -> stringResource(R.string.account_error_refused_reset_code)
     AccountError.RefusedInviteCode -> stringResource(R.string.account_error_refused_invite_code)
     AccountError.UsernameTaken -> stringResource(R.string.account_error_username_taken)
+    AccountError.EmailTaken -> stringResource(R.string.account_error_email_taken)
+    AccountError.AccountTaken -> stringResource(R.string.account_error_account_taken)
+    AccountError.InviteEmailsUsedUp -> stringResource(R.string.account_error_invite_emails_used_up)
     AccountError.NoConnection -> stringResource(R.string.account_error_no_connection)
     AccountError.Failed -> stringResource(R.string.account_error_failed)
 }

@@ -49,13 +49,16 @@ class SignUpViewModel @Inject constructor(private val accounts: AccountRepositor
     private val state = MutableStateFlow(SignUpUiState())
     val uiState: StateFlow<SignUpUiState> = state.asStateFlow()
 
-    fun onInstallCodeChange(installCode: String) = state.update { it.copy(installCode = installCode) }
+    fun onInstallCodeChange(installCode: String) = edit { it.copy(installCode = installCode) }
 
-    fun onEmailChange(email: String) = state.update { it.copy(email = email) }
+    fun onEmailChange(email: String) = edit { it.copy(email = email) }
 
-    fun onUsernameChange(username: String) = state.update { it.copy(username = username) }
+    fun onUsernameChange(username: String) = edit { it.copy(username = username) }
 
-    fun onPasswordChange(password: String) = state.update { it.copy(password = password) }
+    fun onPasswordChange(password: String) = edit { it.copy(password = password) }
+
+    /** The form stays as sent until the answer: a password manager saves what it shows then. */
+    private fun edit(change: (SignUpUiState) -> SignUpUiState) = state.update { if (it.submitting) it else change(it) }
 
     fun onSubmit() {
         val current = state.value

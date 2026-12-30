@@ -8,7 +8,7 @@ public class EmailCodeRefusedException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    EmailCodeRefusedException() {
+    public EmailCodeRefusedException() {
         super("The email code is not correct", null, false, false);
     }
 }
