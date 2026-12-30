@@ -28,14 +28,31 @@ class CountHistoryScreenTest {
 
         compose.onNodeWithText("14/03/2026 09:00").assertIsDisplayed()
         compose.onNodeWithText("bruno").assertIsDisplayed()
-        compose.onNodeWithText("5 itens").assertIsDisplayed()
+        compose.onNodeWithText("5 produtos").assertIsDisplayed()
     }
 
     @Test
     fun aCountWithNotesSaysSo() {
         show(item(itemCount = 1, hasNotes = true))
 
-        compose.onNodeWithText("1 item · com observações").assertIsDisplayed()
+        compose.onNodeWithText("1 produto · com observações").assertIsDisplayed()
+    }
+
+    /** One without a start is from before the reports, and shows only its end. */
+    @Test
+    fun aReportSaysItsStartAndItsEndAndIsMarkedWhenEdited() {
+        show(item(start = "14/03/2026 08:30", time = "09:00", edited = true))
+
+        compose.onNodeWithText("14/03/2026 08:30 a 09:00").assertIsDisplayed()
+        compose.onNodeWithText("Editado").assertIsDisplayed()
+    }
+
+    @Test
+    fun aReportWithoutEditsHasNoMark() {
+        show(item())
+
+        compose.onNodeWithText("5 produtos").assertIsDisplayed()
+        compose.onNodeWithText("Editado").assertDoesNotExist()
     }
 
     @Test
@@ -49,7 +66,7 @@ class CountHistoryScreenTest {
     fun anEmptyHistorySaysWhereToCount() {
         show()
 
-        compose.onNodeWithText("Nenhuma contagem ainda. Faça a primeira na aba “Contar”.").assertIsDisplayed()
+        compose.onNodeWithText("Nenhum relatório ainda. Faça a primeira contagem na aba “Contar”.").assertIsDisplayed()
     }
 
     @Test
@@ -71,5 +88,7 @@ class CountHistoryScreenTest {
         time: String = "14/03/2026 09:00",
         itemCount: Int = 5,
         hasNotes: Boolean = false,
-    ) = HistoryItem(UUID.randomUUID(), author, time, itemCount, hasNotes)
+        start: String? = null,
+        edited: Boolean = false,
+    ) = HistoryItem(UUID.randomUUID(), author, time, itemCount, hasNotes, start, edited)
 }

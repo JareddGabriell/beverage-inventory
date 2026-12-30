@@ -34,11 +34,15 @@ import androidx.navigation3.runtime.entryProvider
 import app.beverageinventory.R
 import app.beverageinventory.count.CountRoute
 import app.beverageinventory.count.DiscardCountDialog
+import app.beverageinventory.history.AddProductRoute
 import app.beverageinventory.history.CountDetailRoute
+import app.beverageinventory.history.CountEditRoute
 import app.beverageinventory.history.CountHistoryRoute
 import app.beverageinventory.navigation.AccountKey
+import app.beverageinventory.navigation.AddProductKey
 import app.beverageinventory.navigation.AppNavDisplay
 import app.beverageinventory.navigation.CountDetailKey
+import app.beverageinventory.navigation.CountEditKey
 import app.beverageinventory.navigation.CountKey
 import app.beverageinventory.navigation.DeviceQueueKey
 import app.beverageinventory.navigation.HistoryKey
@@ -213,12 +217,36 @@ private fun EntryProviderScope<NavKey>.orderEntries(navigation: TabNavigation) {
     }
 }
 
-/** The history of the counts and each count of it, the same for both roles. */
+/** The history of the reports, each report of it and, for its author and the manager, its edits. */
 private fun EntryProviderScope<NavKey>.historyEntries(navigation: TabNavigation) {
     entry<HistoryKey> {
         CountHistoryRoute(onOpen = { navigation.open(CountDetailKey(it.toString())) })
     }
-    entry<CountDetailKey> { key -> CountDetailRoute(countId = UUID.fromString(key.countId)) }
+    entry<CountDetailKey> { key ->
+        CountDetailRoute(
+            countId = UUID.fromString(key.countId),
+            onEdit = { navigation.open(CountEditKey(key.countId, it.toString())) },
+            onAddProduct = { navigation.open(AddProductKey(key.countId)) },
+        )
+    }
+    entry<AddProductKey> { key ->
+        AddProductRoute(
+            countId = UUID.fromString(key.countId),
+            onPick = { navigation.open(CountEditKey(key.countId, it.toString())) },
+            onFinished = { navigation.finish(key) },
+        )
+    }
+    entry<CountEditKey> { key ->
+        CountEditRoute(
+            countId = UUID.fromString(key.countId),
+            productId = UUID.fromString(key.productId),
+            onFinished = {
+                navigation.finish(key)
+                // A product that was picked is in the report by now, so the edit goes back to the report.
+                navigation.finish(AddProductKey(key.countId))
+            },
+        )
+    }
 }
 
 /** The title of a screen opened over the tabs, or null for a tab. */
@@ -232,6 +260,8 @@ private fun openedTitle(key: NavKey): Int? = when (key) {
     is SupplierProductsKey -> R.string.products_title
     is OrderKey -> R.string.order_title
     is CountDetailKey -> R.string.history_detail_title
+    is CountEditKey -> R.string.history_edit_title
+    is AddProductKey -> R.string.history_add_product
     is ProductEditorKey -> if (key.productId == null) R.string.product_new else R.string.product_edit
     else -> null
 }

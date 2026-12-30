@@ -70,6 +70,10 @@ interface CountDao {
     @Query("$COUNT_SUMMARY WHERE c.id = :id")
     fun observeSummary(id: UUID): Flow<CountSummary?>
 
+    /** Every edit of a count, newest first in the order of CurrentUnits, those the server refused included. */
+    @Query(COUNT_EDITS)
+    fun observeEdits(countId: UUID): Flow<List<EditSummary>>
+
     /** Read it with [observeLines], which gives the current units. */
     // LANDMINE: COLLATE LOCALIZED needs Android's own SQLite (see SupplierDao).
     @Transaction
@@ -87,13 +91,27 @@ private const val REFUSED =
  * included.
  */
 private const val COUNT_SUMMARY =
-    "SELECT c.id, c.author_id, u.username AS author_name, c.counted_at, " +
+    "SELECT c.id, c.author_id, u.username AS author_name, c.started_at, c.counted_at, " +
+        "EXISTS(SELECT 1 FROM stock_count_edit e WHERE e.stock_count_id = c.id AND NOT $REFUSED) AS edited, " +
         "(SELECT COUNT(*) FROM stock_count_item i WHERE i.stock_count_id = c.id) + " +
         "(SELECT COUNT(DISTINCT e.product_id) FROM stock_count_edit e WHERE e.stock_count_id = c.id AND NOT $REFUSED " +
         "AND NOT EXISTS(SELECT 1 FROM stock_count_item i WHERE i.stock_count_id = c.id AND i.product_id = e.product_id)) " +
         "AS item_count, " +
         "EXISTS(SELECT 1 FROM stock_count_item i WHERE i.stock_count_id = c.id AND i.note IS NOT NULL) AS has_notes " +
         "FROM stock_count c LEFT JOIN app_user u ON u.id = c.author_id"
+
+/**
+ * The edits of a count with their names, null where this phone does not have
+ * them, and with their outbox entry. The outbox keeps an entry until the
+ * server acknowledges it, so an edit without one is on the server.
+ */
+private const val COUNT_EDITS =
+    "SELECT e.id, p.name AS product_name, e.author_id, u.username AS author_name, e.old_quantity, e.new_quantity, " +
+        "e.edited_at, o.status, o.rejection_reason FROM stock_count_edit e " +
+        "LEFT JOIN product p ON p.id = e.product_id " +
+        "LEFT JOIN app_user u ON u.id = e.author_id " +
+        "LEFT JOIN outbox o ON o.entity_type = 'COUNT_EDIT' AND o.entity_id = e.id " +
+        "WHERE e.stock_count_id = :countId ORDER BY e.edited_at DESC, e.id DESC"
 
 /** The columns of an EditRow, all null for a product without an edit. */
 private const val EDIT_COLUMNS = "e.id AS edit_id, e.new_quantity AS edit_units, e.edited_at AS edit_edited_at, " +

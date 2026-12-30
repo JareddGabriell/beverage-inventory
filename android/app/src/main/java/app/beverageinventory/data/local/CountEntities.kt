@@ -80,6 +80,10 @@ data class CountSummary(
     @ColumnInfo(name = "counted_at") val countedAt: Instant,
     @ColumnInfo(name = "item_count") val itemCount: Int,
     @ColumnInfo(name = "has_notes") val hasNotes: Boolean,
+    /** Null for a count from before the reports (#133). */
+    @ColumnInfo(name = "started_at") val startedAt: Instant? = null,
+    /** It has an edit, those the server refused aside: they changed nothing. */
+    val edited: Boolean = false,
 ) {
     /** Leaves the names out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "CountSummary(id=$id)"
@@ -95,6 +99,26 @@ data class CountLine(
 ) {
     /** Leaves the texts out, so a log line cannot carry them (security.md). */
     override fun toString(): String = "CountLine(productId=$productId)"
+}
+
+/** An edit of a count as its detail lists it (#135). */
+data class EditSummary(
+    val id: UUID,
+    /** Null when this phone does not have the product. */
+    @ColumnInfo(name = "product_name") val productName: String?,
+    @ColumnInfo(name = "author_id") val authorId: UUID,
+    /** Null when the author is not in the user directory of this phone. */
+    @ColumnInfo(name = "author_name") val authorName: String?,
+    /** Null for a product that the count did not have. */
+    @ColumnInfo(name = "old_quantity") val oldQuantity: Int?,
+    @ColumnInfo(name = "new_quantity") val newQuantity: Int,
+    @ColumnInfo(name = "edited_at") val editedAt: Instant,
+    /** The state of its outbox entry, or null once the server has the edit. */
+    val status: OutboxStatus?,
+    @ColumnInfo(name = "rejection_reason") val rejectionReason: String?,
+) {
+    /** Leaves the names out, so a log line cannot carry them (security.md). */
+    override fun toString(): String = "EditSummary(id=$id, status=$status)"
 }
 
 /** A count with its items, in no particular order. */

@@ -90,6 +90,9 @@ Decided on 2026-12-30, after a second test of the app with the server. The issue
 2. **A draft** lives only on the phone of who counts, one for each person, offline, until its author finalizes it. Finalizing creates the report, which syncs (#134).
 3. **A finalized report can be edited** by its author and by the manager. Each edit is a new append-only record: who, when, product, old and new units. Nothing is overwritten (#135).
    - An edit changes the units only, not the note. It can add a product that was left out, with an empty old value, and cannot remove one.
+   - Its author and the manager see the edits in the detail, newest first, each with its send status. The other staff see the current units only. A report that the server refused cannot be edited.
+   - The units are typed in an empty field, next to the current ones. LANDMINE: a field that starts with the units of when the screen opened would undo the edit of another phone that arrives meanwhile. The same units record nothing.
+   - A product that another phone deletes while it is being added cannot be saved, and the screen says why. One that the report already has can still be corrected.
 4. **The order of each supplier is stored** and synced, linked to its report, with who sent it and when. It still leaves through a `wa.me` link, without the WhatsApp API. Only the manager sees the orders in the detail of a report (#136).
 5. **The manager chooses the header of the order message**: free text, one for all suppliers, synced, and adjustable when sending. The app adds no date to it. The rest of the message is built from the report and is no longer editable (#136).
 6. **Staff have an email**, required and confirmed by a code when they redeem the invite, and "Esqueci minha senha" is for everyone (#137).
@@ -138,7 +141,7 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - Partial counts are allowed: items without a quantity are left out, after a confirmation.
 - An optional note per item.
 - Always in units, with a button that adds one package and names its type, such as "+1 caixa (12)". A product sold by Unidade has no such button.
-- Never edited. A correction is a new count. Replaced on 2026-12-30: a finalized count is corrected by edit records (Report model). The screens still work as written here until #134 (the draft) and #135 (the edits).
+- Never edited. A correction is a new count. Replaced on 2026-12-30: a finalized count is corrected by edit records (Report model). The screens still work as written here until #134 (the draft).
 - **Count screen** (decided in #65, 2026-12-25; of the whole stock since #119, 2026-12-29):
   - The Contar tab is the count: every product that is not deleted, of every supplier, by name. Both roles count.
   - A search above the list finds the products by name, whatever the case and the accents (`NameSearch` in `:core:domain`). It only hides: what was typed for a hidden product is kept, and the save, its confirmation and the refusal of a number consider every product. A refused number that the search hides clears the search, and the list goes to the first refused product.
@@ -182,13 +185,14 @@ Replaced on 2026-12-30 (Report model), and true of the screens until #136: the f
   - A phone with neither WhatsApp nor a browser says so, and the copy still works.
 
 ### History
-- A read-only list of counts: date, author, items and notes. Replaced on 2026-12-30: the author of a report and the manager can edit it (Report model); the screens stay read-only until #135. They show the current units since #133.
-- A detail screen: quantities, notes and send status.
-- **History screens** (built in #66):
+- The list of the reports: start, end, author, number of products, notes, and "Editado" on the ones that were edited. A count made before #133 has no start and shows only its end.
+- A detail screen: current units, notes and send status and, for the author and the manager, the edits and the way to make one (Report model, #135).
+- **History screens** (built in #66, the edits in #135):
   - Every count on this phone, newest first by `counted_at`; counts made in the same millisecond follow their ids, the order the last count of a product uses too. Both roles see the counts of everyone.
-  - The list says how many items a count has and whether any has a note. The detail lists the products by name, with the units and the note of each.
+  - The list says how many products a count has and whether any has a note. The detail lists the products by name, with the units and the note of each.
   - A count keeps the names of a deleted product and of an inactive author. What this phone does not have shows as unknown, and the signed-in user's username comes from the session until the directory has it.
-  - Send status: "Aguardando envio" or "Recusada pelo servidor", with the reason, while the count is in this phone's outbox; "Enviada ao servidor" otherwise. A push whose answer was lost stays "Aguardando envio" until the resend is acknowledged.
+  - Send status: "Aguardando envio" or "Recusado pelo servidor", with the reason, while the count is in this phone's outbox; "Enviado ao servidor" otherwise. A push whose answer was lost stays "Aguardando envio" until the resend is acknowledged. An edit follows the same rule, and says nothing once the server has it.
+  - An edit that the server refused does not mark its report as edited. It stays in the detail with the reason.
 
 ### Accounts
 The sign-ups ask for a username and no name (#122).

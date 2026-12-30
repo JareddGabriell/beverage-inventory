@@ -51,6 +51,14 @@ data object HistoryKey : NavKey
 @Serializable
 data class CountDetailKey(val countId: String) : NavKey
 
+/** The edit of the units of the product [productId] in the report [countId], for its author and the manager (#135). */
+@Serializable
+data class CountEditKey(val countId: String, val productId: String) : NavKey
+
+/** The products that the report [countId] left out, to add one with an edit (#135). */
+@Serializable
+data class AddProductKey(val countId: String) : NavKey
+
 /** What this device still has to send, opened from the sync indicator (#62). */
 @Serializable
 data object DeviceQueueKey : NavKey

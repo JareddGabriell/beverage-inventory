@@ -4,12 +4,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -98,18 +100,68 @@ class HistoryFlowTest {
         val tab = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("Histórico")
         compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(tab).performClick()
-        waitFor("1 item · com observações")
+        waitFor("1 produto · com observações")
         compose.onNodeWithText("14/03/2026 12:00").performClick()
 
-        waitFor("Detalhes da contagem")
+        waitFor("Detalhes do relatório")
         waitFor("9 un")
         compose.onNodeWithText("Suco de uva").assertIsDisplayed()
         compose.onNodeWithText("2 trincadas").assertIsDisplayed()
         compose.onNodeWithText("Aguardando envio").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Voltar").performClick()
-        waitFor("1 item · com observações")
+        waitFor("1 produto · com observações")
         compose.onNode(tab).assertIsSelected()
+    }
+
+    /** The whole way of a correction by its author, offline: the last count of the product follows it (#135). */
+    @Test
+    fun theAuthorCorrectsAProductAndAddsOneThatWasLeftOut() {
+        storeAReportOfWater()
+        openTab("Histórico")
+        waitFor("14/03/2026 13:00")
+        compose.onNodeWithText("14/03/2026 13:00").performClick()
+        waitFor("Água com gás")
+        compose.onNodeWithText("Água com gás").performClick()
+        waitFor("Unidades atuais: 4")
+        compose.onNode(hasSetTextAction()).performTextInput("5")
+        compose.onNodeWithText("Salvar").performClick()
+
+        waitFor("De 4 para 5 un")
+        compose.onNodeWithText("5 un").assertIsDisplayed()
+
+        compose.onNodeWithText("Adicionar produto").performClick()
+        waitFor("Buscar produto")
+        compose.onNode(hasSetTextAction()).performTextInput("cafe")
+        waitFor("Café em grãos")
+        compose.onNodeWithText("Café em grãos").performClick()
+        waitFor("Ainda não está neste relatório.")
+        compose.onNode(hasSetTextAction()).performTextInput("2")
+        compose.onNodeWithText("Salvar").performClick()
+
+        // Back on the report, and not on the list of the products.
+        waitFor("Adicionado com 2 un")
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        waitFor("Editado")
+        openTab("Contar")
+        waitFor("Última contagem: 5 un em 14/03/2026 13:00")
+        compose.onNodeWithText("Última contagem: 2 un em 14/03/2026 13:00").assertIsDisplayed()
+    }
+
+    private fun storeAReportOfWater() = runTest {
+        val aurora = aSupplier(name = "Boreal")
+        val water = aProduct(aurora.id, name = "Água com gás")
+        database.supplierDao().upsert(aurora)
+        listOf(water, aProduct(aurora.id, name = "Café em grãos")).forEach { database.productDao().upsert(it) }
+        val count = aCount(countedAt = SessionFakes.NOW.plusSeconds(3600), authorId = UUID.fromString(session.userId))
+        CountRepository(database, OutboxWriter(database, clock), NetworkModule.json())
+            .saveCount(count, listOf(anItem(count.id, water.id, quantity = 4)))
+    }
+
+    private fun openTab(name: String) {
+        val tab = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText(name)
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(tab).performClick()
     }
 
     /** Room answers on its own thread, so the screen changes a moment after the tap. */

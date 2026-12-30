@@ -30,7 +30,7 @@ fun CountHistoryRoute(onOpen: (UUID) -> Unit, viewModel: CountHistoryViewModel =
     CountHistoryScreen(state, onOpen)
 }
 
-/** Every count, newest first. A tap opens one, to read it. */
+/** Every report, newest first. A tap opens one. */
 @Composable
 fun CountHistoryScreen(state: CountHistoryUiState, onOpen: (UUID) -> Unit) {
     val counts = state.counts ?: return
@@ -52,7 +52,7 @@ fun CountHistoryScreen(state: CountHistoryUiState, onOpen: (UUID) -> Unit) {
     }
 }
 
-/** A count in a list: when it was made, by whom and how much it has. */
+/** A report in a list: when it was made, by whom, how many products it has and whether it was edited. */
 @Composable
 internal fun HistoryListItem(count: HistoryItem, onClick: () -> Unit) {
     val items = pluralStringResource(R.plurals.history_items, count.itemCount, count.itemCount)
@@ -62,12 +62,24 @@ internal fun HistoryListItem(count: HistoryItem, onClick: () -> Unit) {
             Column {
                 Text(authorName(count.author))
                 Text(if (count.hasNotes) stringResource(R.string.history_items_with_notes, items) else items)
+                if (count.edited) {
+                    Text(
+                        text = stringResource(R.string.history_edited),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         },
     ) {
-        Text(count.time)
+        Text(periodText(count.start, count.time))
     }
 }
+
+/** When a report started and ended, the same in the list and in the detail. */
+@Composable
+internal fun periodText(start: String?, end: String): String =
+    if (start == null) end else stringResource(R.string.history_period, start, end)
 
 /** Who counted, the same in the list and in the detail. */
 @Composable
