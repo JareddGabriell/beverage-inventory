@@ -223,18 +223,37 @@
     <string name="count_discard_message">Ela ainda não foi salva. O que você digitou será perdido.</string>
 
     <!-- Count history (#66) -->
-    <string name="history_empty">Nenhuma contagem ainda. Faça a primeira na aba “Contar”.</string>
+    <string name="history_empty">Nenhum relatório ainda. Faça a primeira contagem na aba “Contar”.</string>
+    <!-- The start and the end of a report. -->
+    <string name="history_period">%1$s a %2$s</string>
     <plurals name="history_items">
-        <item quantity="one">%d item</item>
-        <item quantity="other">%d itens</item>
+        <item quantity="one">%d produto</item>
+        <item quantity="other">%d produtos</item>
     </plurals>
     <string name="history_items_with_notes">%1$s · com observações</string>
-    <string name="history_detail_title">Detalhes da contagem</string>
-    <string name="history_sent">Enviada ao servidor</string>
+    <string name="history_detail_title">Detalhes do relatório</string>
+    <string name="history_sent">Enviado ao servidor</string>
     <string name="history_pending">Aguardando envio</string>
-    <string name="history_rejected">Recusada pelo servidor</string>
+    <string name="history_rejected">Recusado pelo servidor</string>
     <string name="history_unknown_product">Produto desconhecido</string>
     <string name="history_units">%1$d un</string>
+    <!-- The edits of a report (#135) -->
+    <string name="history_edited">Editado</string>
+    <string name="history_edits">Edições</string>
+    <string name="history_products">Produtos</string>
+    <string name="history_edit_change">De %1$d para %2$d un</string>
+    <string name="history_edit_added">Adicionado com %1$d un</string>
+    <string name="history_edit_author_time">%1$s · %2$s</string>
+    <string name="history_edit_rejected">Recusada pelo servidor. As unidades não mudaram.</string>
+    <string name="history_edit_hint">Toque em um produto para corrigir as unidades.</string>
+    <string name="history_edit_title">Editar unidades</string>
+    <string name="history_edit_current">Unidades atuais: %1$d</string>
+    <string name="history_edit_left_out">Ainda não está neste relatório.</string>
+    <string name="history_edit_units">Novas unidades</string>
+    <string name="history_edit_save">Salvar</string>
+    <string name="history_edit_report_refused">O servidor recusou este relatório. Ele não pode mais ser editado.</string>
+    <string name="history_add_product">Adicionar produto</string>
+    <string name="history_add_product_empty">Todos os produtos já estão neste relatório.</string>
 
     <!-- Staff management (#68) -->
     <string name="staff_member_active">Acesso ativo</string>

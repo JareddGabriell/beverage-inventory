@@ -31,7 +31,7 @@ class OrdersScreenTest {
         show(CountHistoryUiState(listOf(newest, older)))
 
         compose.onNodeWithText("Toque na contagem que serve de base para o pedido.").assertIsDisplayed()
-        for (text in listOf("14/03/2026 12:00", "bia", "3 itens", "davi", "1 item")) {
+        for (text in listOf("14/03/2026 12:00", "bia", "3 produtos", "davi", "1 produto")) {
             compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
         }
         compose.onNodeWithText("13/03/2026 09:30").performClick()

@@ -219,6 +219,51 @@ class CountDaoTest {
         )
     }
 
+    /** The list of the reports (#135). Of the refused edits, only this phone knows, and they changed nothing. */
+    @Test
+    fun theHistorySaysTheStartAndMarksTheEditedReports() = runTest {
+        val old = aCount(countedAt = EDITED_AT.minusSeconds(120))
+        val refused = aCount(countedAt = EDITED_AT.minusSeconds(60))
+        val edited = aCount().copy(startedAt = EDITED_AT.minusSeconds(1800))
+        listOf(old, refused, edited).forEach { counts.insert(it, listOf(anItem(it.id))) }
+        val refusedEdit = anEdit(refused.id, UUID.randomUUID())
+        listOf(refusedEdit, anEdit(edited.id, UUID.randomUUID())).forEach { counts.insertEdit(it) }
+        database.outboxDao().insert(anOutboxEntry(entityId = refusedEdit.id).copy(entityType = OutboxEntityType.COUNT_EDIT))
+        database.outboxDao().reject(1, "UNKNOWN_COUNT")
+
+        val summaries = counts.observeSummaries().first()
+
+        assertThat(summaries.map { it.startedAt }).containsExactly(edited.startedAt, null, null)
+        assertThat(summaries.map { it.edited }).containsExactly(true, false, false)
+    }
+
+    /** Of two edits made at the same time, the first is the one that gives the units (CurrentUnits). */
+    @Test
+    fun theEditsOfACountAreItsOwnNewestFirstWithTheirNamesAndTheirPlaceInTheQueue() = runTest {
+        val juice = aProduct(aSupplier().id, name = "Suco de uva", deletedAt = EDITED_AT)
+        val bruno = UserEntity(UUID.randomUUID(), "bruno", active = true)
+        database.productDao().upsert(juice)
+        database.userDao().upsert(bruno)
+        val count = aCount()
+        // As signed numbers, the order of these two ids is the other one.
+        val lower = anEdit(count.id, juice.id, newQuantity = 9, authorId = bruno.id, id = UUID(1, 1))
+        val greater = anEdit(count.id, juice.id, newQuantity = 12, authorId = bruno.id, id = UUID(-1, 1))
+        val newest = anEdit(count.id, UUID.randomUUID(), newQuantity = 0, oldQuantity = null, editedAt = EDITED_AT.plusSeconds(90))
+        listOf(lower, newest, greater, anEdit(aCount().id, juice.id)).forEach { counts.insertEdit(it) }
+        listOf(lower, newest).forEach {
+            database.outboxDao().insert(anOutboxEntry(entityId = it.id).copy(entityType = OutboxEntityType.COUNT_EDIT))
+        }
+        database.outboxDao().reject(2, "UNKNOWN_PRODUCT")
+
+        assertThat(counts.observeEdits(count.id).first()).containsExactly(
+            EditSummary(
+                newest.id, null, newest.authorId, null, null, 0, newest.editedAt, OutboxStatus.REJECTED, "UNKNOWN_PRODUCT",
+            ),
+            EditSummary(greater.id, "Suco de uva", bruno.id, "bruno", 7, 12, greater.editedAt, null, null),
+            EditSummary(lower.id, "Suco de uva", bruno.id, "bruno", 7, 9, lower.editedAt, OutboxStatus.PENDING, null),
+        )
+    }
+
     // The edits of a count (#133). The rule is in CurrentUnitsTest; here, that every reader follows it.
 
     @Test

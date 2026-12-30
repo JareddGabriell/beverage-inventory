@@ -79,6 +79,23 @@ class CountHistoryViewModelTest {
         }
     }
 
+    /** The end is on the day of the start, so it is only a time. */
+    @Test
+    fun aReportSaysItsStartAndThatItWasEdited() = runTest {
+        phone.signIn(me)
+        val report = aCount(countedAt = SessionFakes.NOW, authorId = me).copy(startedAt = SessionFakes.NOW.minusSeconds(1800))
+        phone.database.countDao().insertIfAbsent(report, listOf(anItem(report.id)))
+
+        viewModel.uiState.test {
+            val plain = HistoryItem(report.id, SessionFakes.USERNAME, "09:00", 1, hasNotes = false, start = "14/03/2026 08:30")
+            assertThat(awaitLoaded().counts).isEqualTo(listOf(plain))
+
+            phone.edit(report.id, author = me)
+            // The edit adds a product to the report.
+            assertThat(awaitItem().counts).isEqualTo(listOf(plain.copy(itemCount = 2, edited = true)))
+        }
+    }
+
     @Test
     fun whatThisPhoneDoesNotKnowHasNoName() = runTest {
         phone.signIn(me)
