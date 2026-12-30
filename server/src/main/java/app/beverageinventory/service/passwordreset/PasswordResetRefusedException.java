@@ -4,7 +4,7 @@ import java.io.Serial;
 
 /**
  * A refused password reset confirmation, whatever the reason: an address that
- * is not the active manager's, a wrong, expired, used or replaced code, or a
+ * of no active account, a wrong, expired, used or replaced code, or a
  * code with no attempt left. One exception, so one response for all of them.
  */
 public class PasswordResetRefusedException extends RuntimeException {

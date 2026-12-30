@@ -11,11 +11,12 @@ import app.beverageinventory.service.signup.EmailCodeRefusedException;
 import app.beverageinventory.service.signup.InstallCodeRefusedException;
 import app.beverageinventory.service.signup.SignUpClosedException;
 import app.beverageinventory.service.signup.SignUpLockedException;
-import app.beverageinventory.service.staff.InviteFieldsMissingException;
+import app.beverageinventory.service.staff.AccountTakenException;
+import app.beverageinventory.service.staff.InviteEmailsUsedUpException;
 import app.beverageinventory.service.staff.InviteRefusedException;
 import app.beverageinventory.service.staff.StaffInactiveException;
 import app.beverageinventory.service.staff.StaffNotFoundException;
-import app.beverageinventory.service.staff.UsernameTakenException;
+import app.beverageinventory.service.staff.WrongInviteKindException;
 import app.beverageinventory.service.sync.InvalidCursorException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
@@ -166,7 +167,7 @@ public class ProblemDetailsMapper {
 
     /**
      * Every refused password reset confirmation: one response, so the client
-     * cannot tell which address is the manager's (decided on #51, 2026-12-23).
+     * cannot tell which addresses have an account (decided on #51, 2026-12-23).
      */
     @ServerExceptionMapper
     public Response passwordResetRefused(PasswordResetRefusedException exception, RoutingContext context) {
@@ -184,19 +185,29 @@ public class ProblemDetailsMapper {
                 "The invite code is not valid, or it expired or was used. Ask the manager for a new invite.", null);
     }
 
-    /** A new-staff invite redeemed without the fields of the account: listed as Bean Validation lists its own. */
+    /** The app checks the code first, which tells the kind; an app from before #137 redeems a new-staff invite. */
     @ServerExceptionMapper
-    public Response inviteFieldsMissing(InviteFieldsMissingException exception, RoutingContext context) {
-        List<InvalidField> errors = exception.fields().stream()
-                .sorted()
-                .map(field -> new InvalidField(field, "is required by a new-staff invite"))
-                .toList();
-        return problem(context, Response.Status.BAD_REQUEST, INVALID_FIELDS_DETAIL, errors);
+    public Response wrongInviteKind(WrongInviteKindException exception, RoutingContext context) {
+        return problem(context, Response.Status.BAD_REQUEST,
+                "This endpoint does not take an invite of this kind. A new-staff invite needs a sign-up with an email,"
+                        + " and a reset invite a new password.", null);
     }
 
+    /** No Retry-After: waiting does not help, only another invite does. */
     @ServerExceptionMapper
-    public Response usernameTaken(UsernameTakenException exception, RoutingContext context) {
-        return problem(context, Response.Status.CONFLICT, "The username is taken. Choose another one.", null);
+    public Response inviteEmailsUsedUp(InviteEmailsUsedUpException exception, RoutingContext context) {
+        return problem(context, Response.Status.TOO_MANY_REQUESTS,
+                "The invite sent too many emails. Ask the manager for a new invite.", null);
+    }
+
+    /** One conflict for the username and one for the email: the app tells them apart by the field in errors. */
+    @ServerExceptionMapper
+    public Response accountTaken(AccountTakenException exception, RoutingContext context) {
+        return exception.isEmail()
+                ? problem(context, Response.Status.CONFLICT, "Another account has the email. Use another one.",
+                        List.of(new InvalidField("email", "is taken")))
+                : problem(context, Response.Status.CONFLICT, "The username is taken. Choose another one.",
+                        List.of(new InvalidField("username", "is taken")));
     }
 
     @ServerExceptionMapper

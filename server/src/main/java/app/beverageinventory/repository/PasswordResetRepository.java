@@ -12,17 +12,17 @@ import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 
-/** The manager's password reset (#51), over plain JDBC: password_reset (V4) and the rows it changes. */
+/** The password reset by email (#51, #137), over plain JDBC: password_reset (V4) and the rows it changes. */
 @ApplicationScoped
 public class PasswordResetRepository {
 
-    // Only the active manager can reset a password. The email is compared
-    // whatever its case, like the unique index app_user_email_key, which
-    // serves the query.
-    private static final String ACTIVE_MANAGER = "lower(u.email) = lower(?) AND u.role = 'manager' AND u.active";
+    // Every active account with an email, whatever its role (#137). The email
+    // is compared whatever its case, like the unique index app_user_email_key,
+    // which serves the query.
+    private static final String ACTIVE_USER = "lower(u.email) = lower(?) AND u.active";
 
-    private static final String FIND_ACTIVE_MANAGER =
-            "SELECT u.id, u.email FROM app_user u WHERE " + ACTIVE_MANAGER;
+    private static final String FIND_ACTIVE_USER =
+            "SELECT u.id, u.email FROM app_user u WHERE " + ACTIVE_USER;
 
     // One pending reset per user: a new start replaces the code and its attempts.
     private static final String REPLACE_PENDING =
@@ -33,8 +33,8 @@ public class PasswordResetRepository {
     // Counts the attempt before the code is checked, in one statement, so
     // parallel confirmations cannot try more codes than the limit.
     private static final String COUNT_ATTEMPT = "UPDATE password_reset r SET attempts = r.attempts + 1"
-            + " FROM app_user u WHERE u.id = r.user_id AND " + ACTIVE_MANAGER
-            + " AND r.attempts < ? AND r.expires_at > ? RETURNING r.user_id, u.username, r.code_hash";
+            + " FROM app_user u WHERE u.id = r.user_id AND " + ACTIVE_USER
+            + " AND r.attempts < ? AND r.expires_at > ? RETURNING r.user_id, u.username, u.role, r.code_hash";
 
     // LANDMINE: the code hash in the condition is what makes a code work once.
     // Of two confirmations with the right code, the second DELETE waits for
@@ -43,7 +43,10 @@ public class PasswordResetRepository {
     // turn this into a DELETE by user only, or a SELECT followed by a DELETE.
     private static final String DELETE_USED = "DELETE FROM password_reset WHERE user_id = ? AND code_hash = ?";
 
-    private static final String STORE_NEW_HASH = "UPDATE app_user SET password_hash = ?, updated_at = ? WHERE id = ?";
+    // The manager can deactivate a staff member between the check of the code
+    // and this update.
+    private static final String STORE_NEW_HASH =
+            "UPDATE app_user SET password_hash = ?, updated_at = ? WHERE id = ? AND active";
 
     private static final String REVOKE_FAMILIES =
             "UPDATE refresh_token_family SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL";
@@ -54,19 +57,19 @@ public class PasswordResetRepository {
         this.dataSource = dataSource;
     }
 
-    /** The active manager with this email, whatever its case; empty for anyone else. */
-    public Optional<ManagerContact> findActiveManager(String email) {
+    /** The active user with this email, whatever its case; empty when there is none. */
+    public Optional<UserContact> findActiveUser(String email) {
         try (Connection connection = dataSource.getConnection();
-                PreparedStatement select = connection.prepareStatement(FIND_ACTIVE_MANAGER)) {
+                PreparedStatement select = connection.prepareStatement(FIND_ACTIVE_USER)) {
             select.setString(1, email);
             try (ResultSet row = select.executeQuery()) {
                 if (!row.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new ManagerContact(row.getObject("id", UUID.class), row.getString("email")));
+                return Optional.of(new UserContact(row.getObject("id", UUID.class), row.getString("email")));
             }
         } catch (SQLException e) {
-            throw failure("find the manager by email", e);
+            throw failure("find a user by email", e);
         }
     }
 
@@ -86,11 +89,11 @@ public class PasswordResetRepository {
     }
 
     /**
-     * Counts one more attempt on the pending reset of the active manager with
+     * Counts one more attempt on the pending reset of the active user with
      * this email, while it has fewer than {@code maxAttempts} and has not expired.
      *
-     * @return the reset; empty, and nothing changed, when the address is not
-     *         the active manager's, or the reset does not exist, has expired or
+     * @return the reset; empty, and nothing changed, when the address is of
+     *         no active user, or the reset does not exist, has expired or
      *         has used up its attempts
      */
     @Transactional
@@ -105,7 +108,7 @@ public class PasswordResetRepository {
                     return Optional.empty();
                 }
                 return Optional.of(new PendingReset(row.getObject("user_id", UUID.class), row.getString("username"),
-                        row.getString("code_hash")));
+                        row.getString("role"), row.getString("code_hash")));
             }
         } catch (SQLException e) {
             throw failure("count a password reset attempt", e);
@@ -117,7 +120,9 @@ public class PasswordResetRepository {
      * hash and revokes every refresh token family of the user.
      *
      * @return false, and nothing changed, when the reset with this code is
-     *         gone: another confirmation used it, or a new start replaced it
+     *         gone: another confirmation used it, or a new start replaced it.
+     *         Also false when the user is no longer active; the password is
+     *         then unchanged
      */
     @Transactional
     public boolean complete(UUID userId, String codeHash, String passwordHash, Instant now) {
@@ -133,7 +138,9 @@ public class PasswordResetRepository {
                 update.setString(1, passwordHash);
                 update.setTimestamp(2, Timestamp.from(now));
                 update.setObject(3, userId);
-                update.executeUpdate();
+                if (update.executeUpdate() == 0) {
+                    return false;
+                }
             }
             try (PreparedStatement revoke = connection.prepareStatement(REVOKE_FAMILIES)) {
                 revoke.setTimestamp(1, Timestamp.from(now));

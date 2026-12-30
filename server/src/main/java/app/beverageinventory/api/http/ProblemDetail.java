@@ -7,7 +7,8 @@ import java.util.List;
  * An error response in the RFC 9457 format (which replaces RFC 7807 and keeps
  * its members), sent as application/problem+json. {@code requestId} and
  * {@code errors} are extension members: the request id of the X-Request-Id
- * header, and the invalid fields of a 400 caused by Bean Validation.
+ * header, and the invalid fields of a 400 caused by Bean Validation or the
+ * taken field of a 409.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ProblemDetail(
@@ -31,7 +32,7 @@ public record ProblemDetail(
      */
     static final String ABOUT_BLANK = "about:blank";
 
-    /** One field that failed Bean Validation, named by its path in the request body. */
+    /** One field that failed Bean Validation or is taken, named by its path in the request body. */
     public record InvalidField(String field, String message) {
     }
 }

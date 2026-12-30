@@ -1,5 +1,6 @@
 package app.beverageinventory.service.signup;
 
+import app.beverageinventory.domain.EmailCode;
 import app.beverageinventory.domain.LoginAttempts;
 import app.beverageinventory.repository.ManagerSignUpRepository;
 import app.beverageinventory.repository.PendingSignUp;
@@ -14,7 +15,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.jboss.logging.Logger;
@@ -27,12 +27,6 @@ import org.jboss.logging.Logger;
  */
 @ApplicationScoped
 public class ManagerSignUpService {
-
-    /** The email code: 6 digits, valid for 15 minutes (decided on #50, 2026-12-23). */
-    static final Duration CODE_VALIDITY = Duration.ofMinutes(15);
-
-    /** The 5th wrong email code invalidates it (decided on #50, 2026-12-23). */
-    static final int MAX_CODE_ATTEMPTS = 5;
 
     /** 5 wrong install codes in a row lock the start for 15 minutes (decided on #50, 2026-12-23). */
     static final int MAX_INSTALL_CODE_FAILURES = 5;
@@ -87,11 +81,11 @@ public class ManagerSignUpService {
         }
         installCodeAttempts.succeeded(INSTALL_CODE_KEY);
 
-        String code = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
+        String code = EmailCode.generate(random);
         Instant now = clock.instant();
         repository.replacePending(new PendingSignUp(manager.id(), manager.email(), manager.username(),
-                hashes.hash(manager.password()), hashes.hash(code), now, now.plus(CODE_VALIDITY), 0));
-        email.send(manager.email(), EmailTemplates.signUpCode(code, CODE_VALIDITY));
+                hashes.hash(manager.password()), hashes.hash(code), now, now.plus(EmailCode.VALIDITY), 0));
+        email.send(manager.email(), EmailTemplates.signUpCode(code, EmailCode.VALIDITY));
         LOG.infof("Sign-up started for user %s: email code sent", manager.id());
     }
 
@@ -112,13 +106,13 @@ public class ManagerSignUpService {
             throw new SignUpClosedException();
         }
         Instant now = clock.instant();
-        Optional<PendingSignUp> counted = repository.countAttempt(id, MAX_CODE_ATTEMPTS, now);
+        Optional<PendingSignUp> counted = repository.countAttempt(id, EmailCode.MAX_ATTEMPTS, now);
         if (counted.isEmpty()) {
             throw refusal(id);
         }
         PendingSignUp signUp = counted.get();
         if (!hashes.matches(code, signUp.codeHash())) {
-            if (signUp.attempts() >= MAX_CODE_ATTEMPTS) {
+            if (signUp.attempts() >= EmailCode.MAX_ATTEMPTS) {
                 LOG.infof("Sign-up confirmation refused for user %s: wrong code, no attempt left", id);
                 throw new EmailCodeLockedException();
             }
@@ -141,7 +135,7 @@ public class ManagerSignUpService {
             return new SignUpClosedException();
         }
         Optional<PendingSignUp> pending = repository.find(id);
-        if (pending.isPresent() && pending.get().attempts() >= MAX_CODE_ATTEMPTS) {
+        if (pending.isPresent() && pending.get().attempts() >= EmailCode.MAX_ATTEMPTS) {
             LOG.infof("Sign-up confirmation refused for user %s: no attempt left", id);
             return new EmailCodeLockedException();
         }

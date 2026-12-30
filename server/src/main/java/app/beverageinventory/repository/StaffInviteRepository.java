@@ -12,13 +12,16 @@ import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 
-/** Staff invites (#52), over plain JDBC: staff_invite (V6) and the app_user rows a redeem writes. */
+/** Staff invites (#52), over plain JDBC: staff_invite (V6) and the app_user row a reset changes. */
 @ApplicationScoped
 public class StaffInviteRepository {
 
     // Expired invites are deleted when a new one is stored, so their lookups
-    // are free again and the table holds only the few pending invites.
-    private static final String DELETE_EXPIRED = "DELETE FROM staff_invite WHERE expires_at <= ?";
+    // are free again and the table holds only the few pending invites. One
+    // with a sign-up whose email code still works stays until that code expires
+    // too (#137): the sign-up goes with its invite.
+    private static final String DELETE_EXPIRED = "DELETE FROM staff_invite i WHERE i.expires_at <= ?"
+            + " AND NOT EXISTS (SELECT 1 FROM staff_sign_up s WHERE s.invite_id = i.id AND s.expires_at > ?)";
 
     private static final String DELETE_PENDING_RESET = "DELETE FROM staff_invite WHERE staff_id = ?";
 
@@ -49,15 +52,7 @@ public class StaffInviteRepository {
     // transaction, then finds no row and deletes nothing, so the second redeem
     // is refused. A replaced invite is a new row with a new id, so the old id
     // matches nothing either. Do not split this into a SELECT and a DELETE.
-    private static final String DELETE_USED_NEW = "DELETE FROM staff_invite WHERE id = ? AND staff_id IS NULL";
-
     private static final String DELETE_USED_RESET = "DELETE FROM staff_invite WHERE id = ? AND staff_id = ?";
-
-    // A username is taken whatever its case, by the unique index
-    // app_user_username_key on lower(username), the arbiter here.
-    private static final String INSERT_STAFF = "INSERT INTO app_user"
-            + " (id, username, role, active, password_hash, created_at, updated_at)"
-            + " VALUES (?, ?, 'staff', true, ?, ?, ?) ON CONFLICT ((lower(username))) DO NOTHING";
 
     private static final String STORE_NEW_HASH = "UPDATE app_user SET password_hash = ?, updated_at = ?"
             + " WHERE id = ? AND role = 'staff' AND active";
@@ -83,6 +78,7 @@ public class StaffInviteRepository {
         try (Connection connection = dataSource.getConnection()) {
             try (PreparedStatement expired = connection.prepareStatement(DELETE_EXPIRED)) {
                 expired.setTimestamp(1, Timestamp.from(now));
+                expired.setTimestamp(2, Timestamp.from(now));
                 expired.executeUpdate();
             }
             if (staffId != null) {
@@ -141,40 +137,6 @@ public class StaffInviteRepository {
             update.executeUpdate();
         } catch (SQLException e) {
             throw failure("give back a staff invite attempt", e);
-        }
-    }
-
-    /**
-     * Uses a new-staff invite, in one transaction: deletes it and creates the
-     * active staff account.
-     *
-     * @return false, and nothing changed, when the invite is gone: another
-     *         redeem used it
-     * @throws UsernameInUseException when the username is taken, and nothing changed
-     */
-    @Transactional
-    public boolean redeemNewStaff(PendingInvite invite, UUID id, String username, String passwordHash, Instant now) {
-        try (Connection connection = dataSource.getConnection()) {
-            try (PreparedStatement delete = connection.prepareStatement(DELETE_USED_NEW)) {
-                delete.setObject(1, invite.id());
-                if (delete.executeUpdate() == 0) {
-                    return false;
-                }
-            }
-            try (PreparedStatement insert = connection.prepareStatement(INSERT_STAFF)) {
-                insert.setObject(1, id);
-                insert.setString(2, username);
-                insert.setString(3, passwordHash);
-                insert.setTimestamp(4, Timestamp.from(now));
-                insert.setTimestamp(5, Timestamp.from(now));
-                if (insert.executeUpdate() == 0) {
-                    // Rolls the transaction back, so the invite is pending again.
-                    throw new UsernameInUseException();
-                }
-            }
-            return true;
-        } catch (SQLException e) {
-            throw failure("redeem a new-staff invite", e);
         }
     }
 

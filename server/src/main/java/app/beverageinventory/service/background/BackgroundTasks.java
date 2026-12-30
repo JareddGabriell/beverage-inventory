@@ -12,7 +12,7 @@ import org.jboss.logging.MDC;
 /**
  * Runs work after the response, on one thread, in the order it was handed
  * over (#51). The password reset start uses it so that its response time does
- * not depend on whether the address is the manager's.
+ * not depend on whether an account has the address.
  *
  * <p>A task keeps the request id of the request that handed it over, so its
  * log lines match the request. A failure is logged here, once, and goes

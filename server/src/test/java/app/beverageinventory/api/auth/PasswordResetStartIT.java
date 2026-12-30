@@ -21,9 +21,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * POST /auth/password-reset (#51): an email address. The response is the same
- * 204 whether or not the address is the active manager's, so it does not tell
- * which address that is; only the manager's address gets a code. At most 5
- * starts per address in 15 minutes send an email (decided on #51, 2026-12-23).
+ * 204 whether or not the address is of an active account, so it does not tell
+ * which addresses are; only those get a code, the manager's and the staff's
+ * alike (#137). At most 5 starts per address in 15 minutes send an email
+ * (decided on #51, 2026-12-23).
  */
 @QuarkusTest
 class PasswordResetStartIT {
@@ -89,12 +90,26 @@ class PasswordResetStartIT {
     }
 
     @Test
-    void aStaffAddressGetsNothing() throws SQLException {
+    void aStaffAddressGetsACodeToo() throws SQLException {
         String staff = uniqueEmail("equipe");
         users.create(TestUsers.uniqueUsername("equipe"), TestUsers.randomPassword(), "staff", true, staff);
 
-        PasswordResetRequests.start(staff).then().statusCode(204);
+        Response response = PasswordResetRequests.start(staff);
 
+        response.then().statusCode(204);
+        assertThat(response.asString()).isEmpty();
+        awaitCode(mailbox, staff, 1);
+    }
+
+    @Test
+    void theAddressOfAnInactiveAccountGetsTheSameResponseAndNothingIsSent() throws SQLException {
+        String inactive = uniqueEmail("inativo");
+        users.create(TestUsers.uniqueUsername("inativo"), TestUsers.randomPassword(), "staff", false, inactive);
+
+        Response response = PasswordResetRequests.start(inactive);
+
+        response.then().statusCode(204);
+        assertThat(response.asString()).isEmpty();
         assertNothingSentBeforeTheNextStart();
     }
 

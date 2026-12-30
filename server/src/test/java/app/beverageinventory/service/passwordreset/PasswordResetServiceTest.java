@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import app.beverageinventory.repository.ManagerContact;
+import app.beverageinventory.repository.UserContact;
 import app.beverageinventory.repository.PasswordResetRepository;
 import app.beverageinventory.service.auth.PasswordHashes;
 import app.beverageinventory.service.auth.SessionService;
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The start of a password reset does not wait for the email (#51): its
- * response time must not tell whether the address is the manager's, and an
+ * response time must not tell whether an account has the address, and an
  * SMTP server takes far longer than the lookup of an unknown address. The
  * repository and the SMTP connection are mocked: they are the edges here,
  * and PasswordResetStartIT runs the same start on PostgreSQL.
@@ -34,8 +34,8 @@ class PasswordResetServiceTest {
     @Test
     void theStartReturnsWhileTheEmailIsStillBeingSent() throws InterruptedException {
         PasswordResetRepository repository = mock(PasswordResetRepository.class);
-        when(repository.findActiveManager(ADDRESS))
-                .thenReturn(Optional.of(new ManagerContact(UUID.randomUUID(), ADDRESS)));
+        when(repository.findActiveUser(ADDRESS))
+                .thenReturn(Optional.of(new UserContact(UUID.randomUUID(), ADDRESS)));
         CountDownLatch smtpAnswers = new CountDownLatch(1);
         CountDownLatch sent = new CountDownLatch(1);
         EmailSender slowSmtp = (recipient, email) -> {

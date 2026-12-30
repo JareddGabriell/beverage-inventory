@@ -26,6 +26,22 @@ class EmailTemplatesTest {
     }
 
     @Test
+    void theStaffSignUpCodeEmail() {
+        Email email = EmailTemplates.staffSignUpCode("316048", Duration.ofMinutes(15));
+
+        assertThat(email.subject()).isEqualTo("Código de confirmação do cadastro");
+        assertThat(email.text()).isEqualTo("""
+                Olá!
+
+                Use este código para confirmar o seu e-mail no cadastro da equipe:
+
+                316048
+
+                O código vale por 15 minutos. Se você não pediu este cadastro, ignore este e-mail.
+                """);
+    }
+
+    @Test
     void thePasswordResetCodeEmail() {
         Email email = EmailTemplates.passwordResetCode("705162", Duration.ofMinutes(30));
 
@@ -33,7 +49,7 @@ class EmailTemplatesTest {
         assertThat(email.text()).isEqualTo("""
                 Olá!
 
-                Use este código para redefinir a sua senha de gerente:
+                Use este código para redefinir a sua senha:
 
                 705162
 

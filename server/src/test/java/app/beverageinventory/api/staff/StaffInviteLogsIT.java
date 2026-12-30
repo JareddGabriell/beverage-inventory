@@ -4,14 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.beverageinventory.api.auth.TestUsers;
 import app.beverageinventory.api.http.CapturedLogs;
+import app.beverageinventory.api.staff.StaffSignUpRequests.Newcomer;
 import app.beverageinventory.service.auth.PasswordHashes;
+import io.quarkus.mailer.MockMailbox;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Invites (#52) are logged by invite and user id only: no line carries a
- * code or a part of one, a name, a username, a password or a token
+ * code or a part of one, a name, a username, an email, a password or a token
  * (security.md), whether the request succeeds or is refused.
  */
 @QuarkusTest
@@ -31,6 +32,9 @@ class StaffInviteLogsIT {
 
     @Inject
     PasswordHashes hashes;
+
+    @Inject
+    MockMailbox mailbox;
 
     private TestUsers users;
     private StaffRequests requests;
@@ -52,13 +56,11 @@ class StaffInviteLogsIT {
         String staffUsername = TestUsers.uniqueUsername("equipe");
         String staffPassword = TestUsers.randomPassword();
         UUID staff = users.create(staffUsername, staffPassword, "staff", true);
-        String newUsername = TestUsers.uniqueUsername("convidada");
-        String newPassword = TestUsers.randomPassword();
+        Newcomer newcomer = Newcomer.invented();
         String resetPassword = TestUsers.randomPassword();
-        UUID newId = UUID.randomUUID();
-        users.deleteAfterwards(newId);
-        List<String> secrets = new ArrayList<>(List.of(staffUsername, staffPassword, newUsername,
-                newUsername.toUpperCase(Locale.ROOT), newPassword, resetPassword, TestUsers.NAME));
+        users.deleteAfterwards(newcomer.id());
+        List<String> secrets = new ArrayList<>(List.of(staffUsername, staffPassword,
+                newcomer.username(), newcomer.email(), newcomer.password(), resetPassword, TestUsers.NAME));
 
         List<CapturedLogs.Line> lines;
         try (CapturedLogs logs = CapturedLogs.install()) {
@@ -72,9 +74,12 @@ class StaffInviteLogsIT {
             StaffRequests.check(wrong).then().statusCode(400);
             StaffRequests.check(code).then().statusCode(200);
             StaffRequests.check(reset).then().statusCode(200);
-            StaffRequests.redeemNew(code, UUID.randomUUID(), staffUsername.toUpperCase(Locale.ROOT),
-                    newPassword).then().statusCode(409);
-            Response created = StaffRequests.redeemNew(code, newId, newUsername, newPassword);
+            StaffSignUpRequests.start(code, newcomer.withUsername(staffUsername)).then().statusCode(409);
+            String emailCode = StaffSignUpRequests.startAndReadCode(mailbox, code, newcomer);
+            secrets.add(emailCode);
+            StaffSignUpRequests.confirm(newcomer.id(), StaffSignUpRequests.otherThan(emailCode))
+                    .then().statusCode(400);
+            Response created = StaffSignUpRequests.confirm(newcomer.id(), emailCode);
             created.then().statusCode(200);
             Response resetSession = StaffRequests.redeemReset(reset, resetPassword);
             resetSession.then().statusCode(200);

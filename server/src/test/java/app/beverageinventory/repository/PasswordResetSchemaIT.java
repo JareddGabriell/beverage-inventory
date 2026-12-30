@@ -40,7 +40,7 @@ class PasswordResetSchemaIT {
         rows = SchemaRows.open(dataSource);
         // A staff row: the one-manager index spans the table, and a manager
         // committed by another test class would collide. The schema does not
-        // look at the role; the service resets only the manager's password.
+        // look at the role, and neither does the service (#137).
         user = rows.user("reset-user", "reset-user@example.com", "staff", PLACEHOLDER_HASH);
     }
 

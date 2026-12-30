@@ -2,6 +2,7 @@ package app.beverageinventory.api.staff;
 
 import static app.beverageinventory.api.http.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import app.beverageinventory.api.auth.TestUsers;
 import app.beverageinventory.service.auth.PasswordHashes;
@@ -119,6 +120,19 @@ class StaffListIT {
         StaffRequests.deactivate(StaffRequests.managerToken(), staff).then().statusCode(204);
 
         assertProblem(StaffRequests.check(code), 400, "Bad Request", StaffRequests.CHECK);
+    }
+
+    /** Emails are unique, and a person who comes back needs a new account: the address must be free again (#137). */
+    @Test
+    void deactivationFreesTheEmailForANewAccount() throws SQLException {
+        String email = TestUsers.uniqueUsername("equipe") + "@example.com";
+        UUID staff = users.create(TestUsers.uniqueUsername("equipe"), TestUsers.randomPassword(), "staff", true,
+                email);
+
+        StaffRequests.deactivate(StaffRequests.managerToken(), staff).then().statusCode(204);
+
+        assertThatCode(() -> users.create(TestUsers.uniqueUsername("equipe"), TestUsers.randomPassword(), "staff",
+                true, email)).doesNotThrowAnyException();
     }
 
     @Test

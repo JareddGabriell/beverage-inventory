@@ -3,8 +3,8 @@ package app.beverageinventory.service.email;
 import java.time.Duration;
 
 /**
- * The emails the server sends (#49), as plain text. The manager reads them,
- * so the subjects and bodies are in pt-BR: the second exception to English in
+ * The emails the server sends (#49), as plain text. The manager and the staff
+ * read them, so the subjects and bodies are in pt-BR: the second exception to English in
  * the repository, after the Android strings (AGENTS.md). Comments and names
  * stay in English.
  */
@@ -26,12 +26,25 @@ public final class EmailTemplates {
                 """, code, validity);
     }
 
-    /** The code that resets the manager's password (#51). */
+    /** The code that confirms the email of a new staff member (#137). */
+    public static Email staffSignUpCode(String code, Duration validity) {
+        return fill("Código de confirmação do cadastro", """
+                Olá!
+
+                Use este código para confirmar o seu e-mail no cadastro da equipe:
+
+                {code}
+
+                O código vale por {validity}. Se você não pediu este cadastro, ignore este e-mail.
+                """, code, validity);
+    }
+
+    /** The code that resets a password (#51): the manager's or, since #137, a staff member's. */
     public static Email passwordResetCode(String code, Duration validity) {
         return fill("Código para redefinir a senha", """
                 Olá!
 
-                Use este código para redefinir a sua senha de gerente:
+                Use este código para redefinir a sua senha:
 
                 {code}
 

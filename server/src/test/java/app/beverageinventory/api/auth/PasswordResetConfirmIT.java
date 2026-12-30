@@ -121,6 +121,42 @@ class PasswordResetConfirmIT {
     }
 
     @Test
+    void aStaffMemberSignsInWithTheirOwnRoleAndTheirOtherSessionsEnd() throws SQLException, ParseException {
+        String staffUsername = TestUsers.uniqueUsername("equipe");
+        String staffPassword = TestUsers.randomPassword();
+        String staffEmail = uniqueEmail("equipe");
+        UUID staff = users.create(staffUsername, staffPassword, "staff", true, staffEmail);
+        String otherDevice = AuthRequests.login(staffUsername, staffPassword).jsonPath().getString("refreshToken");
+        String managersDevice = refreshTokenOfANewLogin();
+        PasswordResetRequests.start(staffEmail).then().statusCode(204);
+        String newPassword = TestUsers.randomPassword();
+
+        Response response = PasswordResetRequests.confirm(staffEmail, awaitCode(mailbox, staffEmail, 1), newPassword);
+
+        response.then().statusCode(200);
+        JsonPath body = response.jsonPath();
+        assertThat(parser.parse(body.getString("accessToken")).getGroups()).containsExactly("staff");
+        assertThat(body.getMap("user")).isEqualTo(
+                Map.of("id", staff.toString(), "username", staffUsername, "role", "staff"));
+        AuthRequests.refresh(otherDevice).then().statusCode(401);
+        AuthRequests.refresh(managersDevice).then().statusCode(200);
+        AuthRequests.login(staffUsername, newPassword).then().statusCode(200);
+        AuthRequests.login(staffUsername, staffPassword).then().statusCode(401);
+    }
+
+    @Test
+    void anAccountDeactivatedAfterTheStartIsRefusedAsAWrongCodeIs() throws SQLException {
+        String staffEmail = uniqueEmail("equipe");
+        UUID staff = users.create(TestUsers.uniqueUsername("equipe"), TestUsers.randomPassword(), "staff", true,
+                staffEmail);
+        PasswordResetRequests.start(staffEmail).then().statusCode(204);
+        String code = awaitCode(mailbox, staffEmail, 1);
+        users.deactivate(staff);
+
+        assertRefused(PasswordResetRequests.confirm(staffEmail, code, TestUsers.randomPassword()));
+    }
+
+    @Test
     void aWrongCodeIsRefusedAndTheRightOneStillWorks() {
         String code = startAndReadCode();
 
