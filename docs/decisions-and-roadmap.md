@@ -88,6 +88,8 @@ Decided on 2026-12-30, after a second test of the app with the server. The issue
 
 1. **A count is a report**, with its author, start, end and every product counted. In code and in the databases it stays `COUNT` and `stock_count`; "relatório" is the word of the screens.
 2. **A draft** lives only on the phone of who counts, one for each person, offline, until its author finalizes it. Finalizing creates the report, which syncs (#134).
+   - The start is the moment of the first value typed, not of opening the tab. Discarding the draft, or emptying its last value, ends it, and the next value starts another.
+   - The end is the moment of finalizing. When the clock of the phone moved back meanwhile, the start becomes the end, because the server refuses a start after the end.
 3. **A finalized report can be edited** by its author and by the manager. Each edit is a new append-only record: who, when, product, old and new units. Nothing is overwritten (#135).
    - An edit changes the units only, not the note. It can add a product that was left out, with an empty old value, and cannot remove one.
 4. **The order of each supplier is stored** and synced, linked to its report, with who sent it and when. It still leaves through a `wa.me` link, without the WhatsApp API. Only the manager sees the orders in the detail of a report (#136).
@@ -138,18 +140,18 @@ Decided in the planning session of 2026-12-08. The work is planned in the [MVP m
 - Partial counts are allowed: items without a quantity are left out, after a confirmation.
 - An optional note per item.
 - Always in units, with a button that adds one package and names its type, such as "+1 caixa (12)". A product sold by Unidade has no such button.
-- Never edited. A correction is a new count. Replaced on 2026-12-30: a finalized count is corrected by edit records (Report model). The screens still work as written here until #134 (the draft) and #135 (the edits).
+- Never edited. A correction is a new count. Replaced on 2026-12-30: a finalized count is corrected by edit records (Report model). The screens offer no edit until #135.
 - **Count screen** (decided in #65, 2026-12-25; of the whole stock since #119, 2026-12-29):
   - The Contar tab is the count: every product that is not deleted, of every supplier, by name. Both roles count.
-  - A search above the list finds the products by name, whatever the case and the accents (`NameSearch` in `:core:domain`). It only hides: what was typed for a hidden product is kept, and the save, its confirmation and the refusal of a number consider every product. A refused number that the search hides clears the search, and the list goes to the first refused product.
+  - A search above the list finds the products by name, whatever the case and the accents (`NameSearch` in `:core:domain`). It only hides: what was typed for a hidden product is kept, and finalizing, its confirmation and the refusal of a number consider every product. A refused number that the search hides clears the search, and the list goes to the first refused product.
   - Each product shows its supplier below its name, because two suppliers can sell a product of the same name. The search is by the name of the product only.
   - Each product shows its last count, by any phone. The last count is the newest by `counted_at`; of two made in the same millisecond, the one the history lists first.
-  - Units are read as in the product editor (`CountRules`): "1,5" is refused at the save and never read as 15. Zero is a count, and an empty field is not.
-  - A product without units is left out with its note, and the confirmation says so. A count with nothing typed cannot be saved, because the server refuses a count without items.
-  - A change of the catalog that arrives during a count (a new name, another package) shows at once and keeps what was typed. A product deleted meanwhile leaves the count.
-  - After the save, the tab says "Contagem salva." and the next count starts empty.
-  - What is typed, the search included, survives the end of the process by Android (saved state), and a save goes on when the user leaves the screen. When the process ends after a save, what was saved does not come back as typed.
-  - Another tab, or a screen opened over the tabs, keeps what is typed and asks nothing. What would lose it asks "Descartar esta contagem?" first: the back of the system on the tab, and signing out. Back on the first tab, which leaves the app, returns to the count that is not saved.
+  - Units are read as in the product editor (`CountRules`): "1,5" is refused when the count is finalized and never read as 15. Zero is a count, and an empty field is not.
+  - A product without units is left out with its note, and the confirmation says so. A count with no units cannot be finalized, because the server refuses a count without items.
+  - A change of the catalog that arrives during a count (a new name, another package) shows at once and keeps what was typed. A product deleted meanwhile leaves the draft, and one that comes back, because the server refused the deletion, has its value again while the draft lasts.
+  - A line below the search tells whether there is a draft, "Em andamento desde 14/03/2026 14:30", with "Descartar" beside it, which asks first. After "Finalizar contagem" it says "Contagem finalizada." and the next count starts empty (#134).
+  - Every value typed is written to Room at once, so the draft survives the end of the process, a restart of the phone and an update of the app (#134). The search is of the screen, and only the end of the process by Android keeps it (saved state).
+  - Another tab, an opened screen, the back of the system and signing out keep the draft and ask nothing. It is of who typed it: on a shared phone, the next user does not see it, and its author finds it again.
 
 ### Orders
 Built from a count since #121 (2026-12-29). Before, the app suggested an order from the minimum and the target stock.
@@ -275,7 +277,7 @@ The sign-ups ask for a username and no name (#122).
   - LANDMINE: the number is taken when the row is written, not when its transaction commits, so a cursor on `change_seq` alone skips a change that commits late. Resolved in #58: V5 records the writing transaction in `change_xid` on every synced table, and the pull orders by `(change_xid, change_seq)` below the oldest transaction still in progress (see Pull above). A new synced table needs both columns.
 - **Local database:** Room (`AppDatabase`, version 4) has the synced tables under the server's names, `app_user` as a directory of id, username and active, `outbox` and the single-row `sync_cursor` (decided in #45, 2026-12-23).
   - Version 3 (#118) is migrated by hand (`Migration2To3.kt`). It keeps the queue as it was written and clears the pull cursor, because the usernames did not change on the server and only a pull from the start brings them.
-  - Version 4 (#133) is migrated by hand too (`Migration3To4.kt`) and only adds: the start of a count and the tables of the edits, the orders, the settings and the draft. `count_draft` and `count_draft_item` have no use until #134. It clears the pull cursor.
+  - Version 4 (#133) is migrated by hand too (`Migration3To4.kt`) and only adds: the start of a count and the tables of the edits, the orders, the settings and the draft. It clears the pull cursor.
     - LANDMINE: an older build leaves out a type it does not know, but still moves its cursor past it. With the old cursor, an updated phone would never get the edits, orders and settings it skipped. A version that starts to read a new type has to clear the cursor.
   - An outbox entry holds one changed entity as JSON, a count or an order with its items, copied when the change is made. Entries are sent in the order of a local id that is never reused, not by the clock of the phone.
   - Ids are stored as 16-byte BLOBs (Room's default for `UUID`), which a hand-written migration or raw query must follow.

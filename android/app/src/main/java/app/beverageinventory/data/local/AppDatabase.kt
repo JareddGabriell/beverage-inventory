@@ -45,6 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun supplierDao(): SupplierDao
     abstract fun productDao(): ProductDao
     abstract fun countDao(): CountDao
+    abstract fun countDraftDao(): CountDraftDao
     abstract fun supplierOrderDao(): SupplierOrderDao
     abstract fun restaurantSettingsDao(): RestaurantSettingsDao
     abstract fun userDao(): UserDao

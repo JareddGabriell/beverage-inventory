@@ -1,7 +1,8 @@
-# Offline count flow (#65, #119): the manager creates a supplier with two
-# products, finds them in the count of the whole stock by the name, counts one
-# in airplane mode and confirms the incomplete count. The count survives a
-# restart of the app and is sent once the connection is back.
+# Offline count flow (#65, #119, #134): the manager creates a supplier with two
+# products, finds them in the count of the whole stock by the name and counts
+# one in airplane mode. The draft survives leaving the tab and a restart of the
+# app. The incomplete count is confirmed, survives a restart too and is sent
+# once the connection is back.
 # How to run it: android/maestro/README.md.
 # LANDMINE: the texts below are string resources (login_*, supplier_*,
 # product_*, package_type_*, tab_count, count_*, sync_offline, sync_synced,
@@ -61,19 +62,26 @@ appId: app.beverageinventory
     index: 0
 - inputText: "3"
 - hideKeyboard
-# Going back with units typed asks first, and the count stays.
+# Going back asks nothing, and the draft stays, also once the app was stopped.
+- assertVisible: "Em andamento desde .*"
 - back
-- assertVisible: "Descartar esta contagem\\?"
-- tapOn: "Cancelar"
+- assertVisible: "Novo fornecedor"
+- stopApp
+- launchApp
+- tapOn: "Contar"
+- assertVisible: "Em andamento desde .*"
+- tapOn: "Buscar produto"
+- inputText: ${output.search}
+- hideKeyboard
 - tapOn:
     text: "\\+1 caixa \\(6\\)"
     index: 0
 - scrollUntilVisible:
-    element: "Salvar contagem"
-- tapOn: "Salvar contagem"
-- assertVisible: "Salvar contagem incompleta\\?"
-- tapOn: "Salvar"
-- assertVisible: "Contagem salva\\."
+    element: "Finalizar contagem"
+- tapOn: "Finalizar contagem"
+- assertVisible: "Finalizar contagem incompleta\\?"
+- tapOn: "Finalizar"
+- assertVisible: "Contagem finalizada\\."
 - assertVisible: "Offline · 1 na fila"
 
 - stopApp

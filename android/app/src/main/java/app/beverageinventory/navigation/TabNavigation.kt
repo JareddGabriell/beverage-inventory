@@ -3,12 +3,10 @@ package app.beverageinventory.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -25,14 +23,7 @@ class TabNavigation(
     private val selected: MutableIntState,
     private val opened: MutableList<NavKey>,
     private val settled: MutableState<NavKey?>,
-    unsavedCount: MutableState<Boolean>,
 ) {
-    /**
-     * Something typed in the count is not saved. Another tab or an opened
-     * screen keeps it; leaving the app or signing out would lose it.
-     */
-    var unsavedCount: Boolean by unsavedCount
-
     /** The selected tab, shown or under an opened screen. */
     val tab: NavKey get() = tabs[selected.intValue]
 
@@ -85,8 +76,8 @@ class TabNavigation(
 
     /**
      * The entries to show, the last one on top. Every tab keeps its state and
-     * its ViewModel while another one shows, so a look at another tab loses
-     * nothing that was typed.
+     * its ViewModel while another one shows, so a look at another tab
+     * changes nothing on it.
      */
     @Composable
     fun entries(entryProvider: (NavKey) -> NavEntry<NavKey>): List<NavEntry<NavKey>> {
@@ -112,6 +103,5 @@ fun rememberTabNavigation(tabs: List<NavKey>): TabNavigation {
     val selected = rememberSaveable { mutableIntStateOf(0) }
     val opened = rememberNavBackStack()
     val settled = remember { mutableStateOf<NavKey?>(null) }
-    val unsavedCount = rememberSaveable { mutableStateOf(false) }
-    return TabNavigation(tabs, selected, opened, settled, unsavedCount)
+    return TabNavigation(tabs, selected, opened, settled)
 }

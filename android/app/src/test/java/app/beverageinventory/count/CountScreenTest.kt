@@ -5,6 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -12,9 +16,11 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -38,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The count of the whole stock: what each product shows and what can be typed. */
 @RunWith(AndroidJUnit4::class)
@@ -130,14 +137,14 @@ class CountScreenTest {
         show(state(juice.copy(units = "7"), water).copy(search = "vinho"))
 
         compose.onNodeWithText("Nenhum produto com esse nome.").assertIsDisplayed()
-        compose.onNodeWithText("Salvar contagem").assertIsEnabled()
+        compose.onNodeWithText("Finalizar contagem").assertIsEnabled()
     }
 
     /** The search stays in reach however far down the list is. */
     @Test
     fun theSearchStaysOnTheScreenAndItsResultStartsAtTheTop() {
         show(state(*Array(30) { juice.copy(productId = UUID.randomUUID(), name = if (it < 6) "Suco $it" else "Vinho $it") }))
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finalizar contagem"))
 
         compose.onNode(field("Buscar produto")).performTextInput("suco")
 
@@ -149,7 +156,7 @@ class CountScreenTest {
         val items = Array(30) { juice.copy(productId = UUID.randomUUID(), name = "Suco $it", units = "7") }
         items[2] = items[2].copy(units = "1,5", refused = true)
         show(state(*items))
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finalizar contagem"))
         compose.onNodeWithText("Suco 2").assertDoesNotExist()
 
         compose.runOnIdle { current = current.copy(reveal = items[2].productId) }
@@ -180,7 +187,7 @@ class CountScreenTest {
         val last = compose.onAllNodes(field("Unidades")).onLast()
         last.performClick()
 
-        compose.runOnIdle { current = current.copy(saved = true, startOver = true) }
+        compose.runOnIdle { current = current.copy(finalized = true, startOver = true) }
 
         compose.onNodeWithText("Suco 0").assertIsDisplayed()
         compose.onAllNodes(isFocused()).assertCountEquals(0)
@@ -191,7 +198,7 @@ class CountScreenTest {
     @Test
     fun theListStaysWhereItWasOnceTheNextCountStarted() {
         val shows = mutableStateOf(true)
-        current = state(*Array(30) { juice.copy(productId = UUID.randomUUID(), name = "Suco $it") }).copy(saved = true)
+        current = state(*Array(30) { juice.copy(productId = UUID.randomUUID(), name = "Suco $it") }).copy(finalized = true)
         compose.setContent {
             val holder = rememberSaveableStateHolder()
             if (shows.value) holder.SaveableStateProvider("count") { Shown() }
@@ -216,10 +223,53 @@ class CountScreenTest {
 
     /** The screen stays open, so it has to say that the count left it. */
     @Test
-    fun aSavedCountIsTold() {
-        show(state(juice).copy(saved = true))
+    fun aFinalizedCountIsTold() {
+        show(state(juice).copy(finalized = true))
 
-        compose.onNodeWithText("Contagem salva.").assertIsDisplayed()
+        compose.onNodeWithText("Contagem finalizada.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDraftTellsWhenItStartedAndIsDiscardedFromThere() {
+        show(state(juice.copy(units = "7")).copy(startedAt = "14/03/2026 12:00"))
+
+        compose.onNodeWithText("Em andamento desde 14/03/2026 12:00").assertIsDisplayed()
+        compose.onNodeWithText("Descartar").performClick()
+
+        assertThat(events).containsExactly("ask")
+    }
+
+    @Test
+    fun withoutADraftThereIsNothingToDiscard() {
+        show(juice)
+
+        // Told aloud too: it is what is left on the screen after a discard.
+        compose.onNodeWithText("Nenhuma contagem em andamento.").assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithText("Descartar").assertDoesNotExist()
+    }
+
+    /** The list would jump under the finger that types. The native mode measures the text as a phone does. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theFirstValueDoesNotMoveTheList() {
+        show(juice)
+        val before = compose.onNodeWithText("Suco de uva").getBoundsInRoot().top
+
+        compose.runOnIdle { current = current.copy(startedAt = "14/03/2026 12:00") }
+
+        assertThat(compose.onNodeWithText("Suco de uva").getBoundsInRoot().top).isEqualTo(before)
+    }
+
+    @Test
+    fun discardingIsConfirmedOrTakenBack() {
+        show(state(juice.copy(units = "7")).copy(startedAt = "14/03/2026 12:00", discarding = true))
+
+        compose.onNodeWithText("Descartar esta contagem?").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNode(hasText("Descartar") and hasAnyAncestor(isDialog())).performClick()
+
+        assertThat(events).containsExactly("keep", "discard")
     }
 
     @Test
@@ -268,29 +318,29 @@ class CountScreenTest {
     }
 
     @Test
-    fun aCountIsSavedOnceSomethingIsTyped() {
+    fun aCountIsFinalizedOnceSomethingIsTyped() {
         show(juice.copy(units = "7"))
 
-        compose.onNodeWithText("Salvar contagem").assertIsEnabled().performClick()
+        compose.onNodeWithText("Finalizar contagem").assertIsEnabled().performClick()
 
-        assertThat(events).containsExactly("save")
+        assertThat(events).containsExactly("finalize")
     }
 
     @Test
-    fun nothingTypedCannotBeSaved() {
+    fun nothingTypedCannotBeFinalized() {
         show(juice)
 
-        compose.onNodeWithText("Salvar contagem").assertIsNotEnabled()
+        compose.onNodeWithText("Finalizar contagem").assertIsNotEnabled()
     }
 
     @Test
     fun anIncompleteCountIsConfirmedOrTakenBack() {
         show(state(juice.copy(units = "7"), water).copy(leftOut = 1))
 
-        compose.onNodeWithText("Salvar contagem incompleta?").assertIsDisplayed()
+        compose.onNodeWithText("Finalizar contagem incompleta?").assertIsDisplayed()
         compose.onNodeWithText("1 produto está sem quantidade.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Cancelar").performClick()
-        compose.onNodeWithText("Salvar").performClick()
+        compose.onNodeWithText("Finalizar").performClick()
 
         assertThat(events).containsExactly("dismiss", "confirm")
     }
@@ -301,7 +351,7 @@ class CountScreenTest {
 
         compose.onNodeWithText("Nenhum produto ainda.", substring = true).assertIsDisplayed()
         compose.onNode(field("Buscar produto")).assertDoesNotExist()
-        compose.onNodeWithText("Salvar contagem").assertDoesNotExist()
+        compose.onNodeWithText("Finalizar contagem").assertDoesNotExist()
     }
 
     /** It would flash on every opening of the screen. */
@@ -316,10 +366,10 @@ class CountScreenTest {
     fun theButtonIsBelowTheLastProductOfALongList() {
         show(state(*Array(30) { juice.copy(productId = UUID.randomUUID(), name = "Suco $it", units = "7") }))
 
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Salvar contagem"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finalizar contagem"))
 
         compose.onNodeWithText("Suco 29").assertIsDisplayed()
-        compose.onNodeWithText("Salvar contagem").assertIsDisplayed()
+        compose.onNodeWithText("Finalizar contagem").assertIsDisplayed()
         assertThat(compose.onAllNodesWithText("Suco 0").fetchSemanticsNodes()).containsExactly()
     }
 
@@ -365,9 +415,12 @@ class CountScreenTest {
                         events += "scrolled"
                         current = current.copy(reveal = null, startOver = false)
                     },
-                    onSave = { events += "save" },
+                    onFinalize = { events += "finalize" },
                     onConfirmIncomplete = { events += "confirm" },
                     onDismissIncomplete = { events += "dismiss" },
+                    onAskDiscard = { events += "ask" },
+                    onDiscard = { events += "discard" },
+                    onKeepDraft = { events += "keep" },
                 ),
             )
         }
