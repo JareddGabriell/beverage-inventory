@@ -46,7 +46,8 @@ public sealed interface PulledChange {
         }
     }
 
-    record Count(PullCursor position, UUID id, UUID authorId, Instant countedAt, List<Line> lines)
+    /** The start is null for a count from before the reports (#133). */
+    record Count(PullCursor position, UUID id, UUID authorId, Instant startedAt, Instant countedAt, List<Line> lines)
             implements PulledChange {
 
         public Count {
@@ -56,6 +57,39 @@ public sealed interface PulledChange {
         @Override
         public String toString() {
             return "Count[id=" + id + ", lines=" + lines.size() + "]";
+        }
+    }
+
+    /** An edit of a count (#133). The old quantity is null for a product that the count did not have. */
+    record CountEdit(PullCursor position, UUID id, UUID countId, UUID productId, UUID authorId, Integer oldQuantity,
+            int newQuantity, Instant editedAt) implements PulledChange {
+
+        @Override
+        public String toString() {
+            return "CountEdit[id=" + id + ", countId=" + countId + ", productId=" + productId + "]";
+        }
+    }
+
+    /** An order with its lines, by product (#133). */
+    record Order(PullCursor position, UUID id, UUID countId, UUID supplierId, UUID authorId, Instant orderedAt,
+            String message, List<OrderLine> lines) implements PulledChange {
+
+        public Order {
+            lines = List.copyOf(lines);
+        }
+
+        @Override
+        public String toString() {
+            return "Order[id=" + id + ", countId=" + countId + ", lines=" + lines.size() + "]";
+        }
+    }
+
+    /** The settings of the restaurant (#133). */
+    record Settings(PullCursor position, UUID id, String orderHeader, Instant updatedAt) implements PulledChange {
+
+        @Override
+        public String toString() {
+            return "Settings[id=" + id + ", updatedAt=" + updatedAt + "]";
         }
     }
 

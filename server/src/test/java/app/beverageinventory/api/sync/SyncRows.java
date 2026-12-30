@@ -1,5 +1,6 @@
 package app.beverageinventory.api.sync;
 
+import app.beverageinventory.domain.RestaurantSettings;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -82,6 +83,22 @@ final class SyncRows implements AutoCloseable {
         }
     }
 
+    /** The lines of an order, each as product|packages|type|units per package, by product. */
+    List<String> orderLines(UUID orderId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement("SELECT product_id, packages, package_type,"
+                        + " units_per_package FROM supplier_order_item WHERE supplier_order_id = ? ORDER BY product_id")) {
+            select.setObject(1, orderId);
+            try (ResultSet row = select.executeQuery()) {
+                List<String> lines = new ArrayList<>();
+                while (row.next()) {
+                    lines.add(row.getString(1) + "|" + row.getInt(2) + "|" + row.getString(3) + "|" + row.getInt(4));
+                }
+                return lines;
+            }
+        }
+    }
+
     long rowsWithId(String table, UUID id) throws SQLException {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement select = connection.prepareStatement(
@@ -108,6 +125,14 @@ final class SyncRows implements AutoCloseable {
     @Override
     public void close() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
+            deleteAll(connection, "DELETE FROM supplier_order_item WHERE supplier_order_id IN"
+                    + " (SELECT id FROM supplier_order WHERE stock_count_id = ? OR supplier_id = ?)", counts, suppliers);
+            deleteAll(connection, "DELETE FROM supplier_order WHERE stock_count_id = ? OR supplier_id = ?",
+                    counts, suppliers);
+            deleteAll(connection, "DELETE FROM stock_count_edit WHERE stock_count_id = ? OR product_id = ?",
+                    counts, products);
+            deleteAll(connection, "DELETE FROM restaurant_settings WHERE id = ? OR id = ?",
+                    List.of(RestaurantSettings.ID), List.of());
             deleteAll(connection, "DELETE FROM stock_count_item WHERE stock_count_id = ? OR product_id = ?",
                     counts, products);
             deleteAll(connection, "DELETE FROM stock_count WHERE id = ? OR supplier_id = ?", counts, suppliers);

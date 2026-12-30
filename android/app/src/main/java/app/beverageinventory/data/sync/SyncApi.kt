@@ -75,7 +75,10 @@ data class PullResponse(val changes: List<PulledChange>, val cursor: String, val
     override fun toString(): String = "PullResponse(changes=${changes.size}, hasMore=$hasMore)"
 }
 
-/** The current version of a row: USER, SUPPLIER, PRODUCT or COUNT, with the payload shape of a push item. */
+/**
+ * The current version of a row: USER, or a type of OutboxEntityType, with the
+ * payload shape of a push item.
+ */
 @Serializable
 data class PulledChange(val type: String, val payload: JsonObject) {
     /** Leaves the payload out: it holds personal data (security.md). */

@@ -5,6 +5,7 @@ import app.beverageinventory.data.local.EDITED_AT
 import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.OutboxStatus
+import app.beverageinventory.data.local.RestaurantSettingsEntity
 import app.beverageinventory.data.local.aCount
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
@@ -371,5 +372,139 @@ class OutboxSenderTest {
         assertThat(phone.sender.send()).isEqualTo(SendResult.TryAgain)
 
         assertThat(phone.pendingIds()).containsExactly(supplier.id)
+    }
+
+    // Edits, orders and settings (#133).
+
+    @Test
+    fun theManagerSendsEverythingInTheOrderItWasMade() = runTest {
+        phone.signIn(manager, role = "manager")
+        val count = phone.count(manager)
+        phone.edit(count, manager)
+        phone.order(count, manager)
+        phone.settings.save("Olá!", EDITED_AT, manager)
+
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+
+        assertThat(phone.pushes.single().items.map { it.type }).containsExactly("COUNT", "COUNT_EDIT", "ORDER", "SETTINGS")
+        assertThat(phone.queue()).isEmpty()
+    }
+
+    /** The server goes by who sends, and would refuse them for good. */
+    @Test
+    fun whatStaffCannotSendWaitsForItsAuthorOrTheManager() = runTest {
+        val count = phone.count(staff)
+        val ofStaff = phone.edit(count, staff)
+        val ofTheManager = phone.edit(count, manager)
+        val order = phone.order(count, manager)
+        phone.settings.save("Olá!", EDITED_AT, manager)
+        val other = UUID.randomUUID()
+
+        phone.signIn(other)
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+        assertThat(phone.pushedIds()).containsExactly(listOf("$count"))
+
+        phone.signIn(staff)
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+        assertThat(phone.pushedIds().last()).containsExactly("$ofStaff")
+        assertThat(phone.pendingIds()).containsExactly(ofTheManager, order, RestaurantSettingsEntity.ID)
+
+        phone.signIn(manager, role = "manager")
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+        assertThat(phone.pushedIds().last()).containsExactly("$ofTheManager", "$order", "${RestaurantSettingsEntity.ID}")
+        assertThat(phone.queue()).isEmpty()
+    }
+
+    @Test
+    fun theManagerSendsTheEditOfStaff() = runTest {
+        val edit = phone.edit(phone.count(staff), staff)
+        phone.signIn(manager, role = "manager")
+
+        phone.sender.send()
+
+        assertThat(phone.pushedIds().single().last()).isEqualTo("$edit")
+        assertThat(phone.queue()).isEmpty()
+    }
+
+    /** The count waits for a product of the manager, so the server does not have it yet. */
+    @Test
+    fun anEditOfACountThatWaitsForTheManagerWaitsWithIt() = runTest {
+        val product = aProduct(supplierId = UUID.randomUUID())
+        phone.catalog.saveProduct(product, manager)
+        val count = phone.count(staff, productId = product.id)
+        val edit = phone.edit(count, staff)
+        phone.signIn(staff)
+        phone.resultOf = { it.answered("invalid", if (it.type == "COUNT") "UNKNOWN_PRODUCT" else "UNKNOWN_COUNT") }
+
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+        assertThat(phone.pendingIds()).containsExactly(product.id, count, edit)
+        assertThat(phone.sender.entriesWaitingForManager.value.size).isEqualTo(2)
+
+        phone.resultOf = phone::appliedOnce
+        phone.signIn(manager, role = "manager")
+        phone.sender.send()
+        assertThat(phone.queue()).isEmpty()
+    }
+
+    @Test
+    fun anEditThatAddsAProductThatWaitsForTheManagerWaitsToo() = runTest {
+        val product = aProduct(supplierId = UUID.randomUUID())
+        phone.catalog.saveProduct(product, manager)
+        val count = phone.count(staff)
+        val edit = phone.edit(count, staff, productId = product.id)
+        phone.signIn(staff)
+        phone.resultOf = { if (it.type == "COUNT") phone.appliedOnce(it) else it.answered("invalid", "UNKNOWN_PRODUCT") }
+
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+
+        assertThat(phone.pendingIds()).containsExactly(product.id, edit)
+    }
+
+    /** The answer about the count does not match it, so it goes again, and the rest with it. */
+    @Test
+    fun anEditAndAnOrderOfACountThatIsNotSettledYetAreSentAgainWithIt() = runTest {
+        phone.signIn(manager, role = "manager")
+        val count = phone.count(manager)
+        val edit = phone.edit(count, manager)
+        val order = phone.order(count, manager)
+        phone.resultOf = { if (it.type == "COUNT") it.answered("postponed") else it.answered("invalid", "UNKNOWN_COUNT") }
+
+        assertThat(phone.sender.send()).isEqualTo(SendResult.TryAgain)
+        assertThat(phone.pendingIds()).containsExactly(count, edit, order)
+
+        phone.resultOf = phone::appliedOnce
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+        assertThat(phone.queue()).isEmpty()
+    }
+
+    /** A refused count never goes again, so what belongs to it would wait forever. */
+    @Test
+    fun theEditOfARefusedCountIsRefusedToo() = runTest {
+        phone.signIn(staff)
+        phone.edit(phone.count(staff), staff)
+        phone.resultOf = { it.answered("invalid", if (it.type == "COUNT") "COUNTED_AT_IN_FUTURE" else "UNKNOWN_COUNT") }
+
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+
+        assertThat(phone.queue().map { it.rejectionReason }).containsExactly("COUNTED_AT_IN_FUTURE", "UNKNOWN_COUNT")
+    }
+
+    /** The answer to the first push is lost, and the second one tells that the server has them. */
+    @Test
+    fun aResendOfEditsOrdersAndSettingsEmptiesTheQueue() = runTest {
+        phone.signIn(manager, role = "manager")
+        val count = phone.count(manager)
+        phone.edit(count, manager)
+        phone.order(count, manager)
+        phone.settings.save("Olá!", EDITED_AT, manager)
+        phone.losesAnswers = true
+        assertThat(phone.sender.send()).isEqualTo(SendResult.TryAgain)
+        assertThat(phone.queue().size).isEqualTo(4)
+
+        phone.losesAnswers = false
+        assertThat(phone.sender.send()).isEqualTo(SendResult.Done)
+
+        assertThat(phone.pushes[1]).isEqualTo(phone.pushes[0])
+        assertThat(phone.queue()).isEmpty()
     }
 }

@@ -213,9 +213,94 @@ class CountDaoTest {
         counts.insert(other, listOf(anItem(other.id, juice.id)))
 
         assertThat(counts.observeLines(count.id).first()).containsExactly(
-            CountLine(ofWater.id, "Água com gás", quantity = 0, note = "2 trincadas"),
-            CountLine(ofJuice.id, "Suco de uva", quantity = 12, note = null),
-            CountLine(unknown.id, productName = null, quantity = 1, note = null),
+            CountLine(water.id, water, quantity = 0, note = "2 trincadas"),
+            CountLine(juice.id, juice, quantity = 12, note = null),
+            CountLine(unknown.productId, product = null, quantity = 1, note = null),
+        )
+    }
+
+    // The edits of a count (#133). The rule is in CurrentUnitsTest; here, that every reader follows it.
+
+    @Test
+    fun anEditedProductShowsTheUnitsOfItsNewestEditEverywhere() = runTest {
+        val juice = aProduct(aSupplier().id, name = "Suco de uva")
+        val water = aProduct(aSupplier().id, name = "Água com gás")
+        listOf(juice, water).forEach { database.productDao().upsert(it) }
+        val count = aCount()
+        val other = aCount(countedAt = EDITED_AT.minusSeconds(60))
+        counts.insert(count, listOf(anItem(count.id, juice.id, quantity = 7, note = "2 trincadas"), anItem(count.id, water.id, quantity = 3)))
+        counts.insert(other, listOf(anItem(other.id, juice.id, quantity = 5)))
+
+        // The newest first: a pull can bring the edits of two phones in any order.
+        counts.insertEdit(anEdit(count.id, juice.id, newQuantity = 0, editedAt = EDITED_AT.plusSeconds(90)))
+        counts.insertEdit(anEdit(count.id, juice.id, newQuantity = 40, editedAt = EDITED_AT.plusSeconds(30)))
+        counts.insertEdit(anEdit(other.id, juice.id, newQuantity = 50, editedAt = EDITED_AT.plusSeconds(120)))
+
+        assertThat(counts.observeLines(count.id).first()).containsExactly(
+            CountLine(water.id, water, quantity = 3, note = null),
+            CountLine(juice.id, juice, quantity = 0, note = "2 trincadas"),
+        )
+        assertThat(counts.observeLastCounts().first()).containsExactlyInAnyOrder(
+            LastCount(juice.id, quantity = 0, countedAt = count.countedAt),
+            LastCount(water.id, quantity = 3, countedAt = count.countedAt),
+        )
+        assertThat(counts.observeAll().first().first().items.map { it.quantity }).containsExactlyInAnyOrder(7, 3)
+    }
+
+    @Test
+    fun aProductAddedByAnEditIsPartOfTheCount() = runTest {
+        val juice = aProduct(aSupplier().id, name = "Suco de uva")
+        val water = aProduct(aSupplier().id, name = "Água com gás")
+        listOf(juice, water).forEach { database.productDao().upsert(it) }
+        val older = aCount(countedAt = EDITED_AT.minusSeconds(60))
+        val count = aCount()
+        counts.insert(older, listOf(anItem(older.id, water.id, quantity = 1)))
+        counts.insert(count, listOf(anItem(count.id, juice.id, quantity = 7)))
+
+        counts.insertEdit(anEdit(count.id, water.id, newQuantity = 4, oldQuantity = null, editedAt = EDITED_AT.plusSeconds(1)))
+        counts.insertEdit(anEdit(count.id, water.id, newQuantity = 5, oldQuantity = 4, editedAt = EDITED_AT.plusSeconds(2)))
+
+        assertThat(counts.observeLines(count.id).first()).containsExactly(
+            CountLine(water.id, water, quantity = 5, note = null),
+            CountLine(juice.id, juice, quantity = 7, note = null),
+        )
+        assertThat(counts.observeSummary(count.id).first()?.itemCount).isEqualTo(2)
+        assertThat(counts.observeLastCounts().first()).containsExactlyInAnyOrder(
+            LastCount(juice.id, quantity = 7, countedAt = count.countedAt),
+            LastCount(water.id, quantity = 5, countedAt = count.countedAt),
+        )
+    }
+
+    /** No other phone has them, so this one goes back to the units before them. */
+    @Test
+    fun theEditsThatTheServerRefusedCountNowhere() = runTest {
+        val juice = aProduct(aSupplier().id, name = "Suco de uva")
+        val water = aProduct(aSupplier().id, name = "Água com gás")
+        listOf(juice, water).forEach { database.productDao().upsert(it) }
+        val older = aCount(countedAt = EDITED_AT.minusSeconds(60))
+        val count = aCount()
+        counts.insert(older, listOf(anItem(older.id, water.id, quantity = 1)))
+        counts.insert(count, listOf(anItem(count.id, juice.id, quantity = 7)))
+        val changed = anEdit(count.id, juice.id, newQuantity = 12)
+        val added = anEdit(count.id, water.id, newQuantity = 4, oldQuantity = null)
+        listOf(changed, added).forEach {
+            counts.insertEdit(it)
+            database.outboxDao().insert(anOutboxEntry(entityId = it.id).copy(entityType = OutboxEntityType.COUNT_EDIT))
+        }
+
+        counts.observeLines(count.id).test {
+            assertThat(awaitItem().map { it.quantity }).containsExactly(4, 12)
+
+            database.outboxDao().reject(1, "UNKNOWN_COUNT")
+            assertThat(awaitItem().map { it.quantity }).containsExactly(4, 7)
+
+            database.outboxDao().reject(2, "UNKNOWN_COUNT")
+            assertThat(awaitItem().map { it.quantity }).containsExactly(7)
+        }
+        assertThat(counts.observeSummary(count.id).first()?.itemCount).isEqualTo(1)
+        assertThat(counts.observeLastCounts().first()).containsExactlyInAnyOrder(
+            LastCount(juice.id, quantity = 7, countedAt = count.countedAt),
+            LastCount(water.id, quantity = 1, countedAt = older.countedAt),
         )
     }
 }

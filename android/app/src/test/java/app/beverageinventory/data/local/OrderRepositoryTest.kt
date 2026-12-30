@@ -1,6 +1,7 @@
 package app.beverageinventory.data.local
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.beverageinventory.data.network.NetworkModule
 import app.beverageinventory.domain.PackageType
 import app.beverageinventory.domain.Product
 import app.beverageinventory.domain.Supplier
@@ -8,6 +9,7 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -20,7 +22,7 @@ import org.junit.runner.RunWith
 class OrderRepositoryTest {
 
     private val database = inMemoryDatabase()
-    private val orders = OrderRepository(database)
+    private val orders = OrderRepository(database, OutboxWriter(database, Clock.systemUTC()), NetworkModule.json())
 
     private val aurora = aSupplier(name = "Aurora")
     private val boreal = aSupplier(name = "Boreal")
@@ -84,6 +86,18 @@ class OrderRepositoryTest {
 
             assertThat(awaitItem().suppliers.map { it.id to it.isDeleted }).containsExactly(aurora.id to true)
         }
+    }
+
+    /** An order starts from the units of now (#133). */
+    @Test
+    fun anEditedCountHasItsCurrentUnits() = runTest {
+        store(listOf(aurora), listOf(juice, water))
+        val count = count(juice to 7)
+        database.countDao().insertEdit(anEdit(count, juice.id, newQuantity = 12))
+        database.countDao().insertEdit(anEdit(count, water.id, newQuantity = 4, oldQuantity = null))
+
+        assertThat(orders.observeCount(count).first().lines.map { it.productId to it.units })
+            .containsExactly(water.id to 4, juice.id to 12)
     }
 
     private suspend fun store(suppliers: List<SupplierEntity>, products: List<ProductEntity>) {

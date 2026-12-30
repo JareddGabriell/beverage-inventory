@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
@@ -38,13 +39,28 @@ interface CountDao {
     @Query("SELECT * FROM stock_count ORDER BY counted_at DESC, id")
     fun observeAll(): Flow<List<CountWithItems>>
 
+    /** Fails when the edit is already stored. */
+    @Insert
+    suspend fun insertEdit(edit: StockCountEditEntity)
+
+    /** An edit from the server: one already stored is the same edit and is left as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEditIfAbsent(edit: StockCountEditEntity)
+
     /**
-     * The latest count of each product, products deleted or never counted
-     * left out. Of two counts made at the same time, it is the
-     * one the history ([observeSummaries]) lists first.
+     * When the newest edit of a product in a count was made, or null when it
+     * has none. One that the server refused is left out: its time may be the
+     * reason, and the next edit would take it over.
      */
+    @Query(
+        "SELECT MAX(e.edited_at) FROM stock_count_edit e " +
+            "WHERE e.stock_count_id = :countId AND e.product_id = :productId AND NOT $REFUSED",
+    )
+    suspend fun newestEditAt(countId: UUID, productId: UUID): Instant?
+
+    /** Read it with [observeLastCounts], which gives the current units. */
     @Query(LAST_COUNTS)
-    fun observeLastCounts(): Flow<List<LastCount>>
+    fun observeLastCountRows(): Flow<List<LastCountRow>>
 
     /** Every count as the history lists it, in the order of [observeAll]. */
     @Query("$COUNT_SUMMARY ORDER BY c.counted_at DESC, c.id")
@@ -54,40 +70,55 @@ interface CountDao {
     @Query("$COUNT_SUMMARY WHERE c.id = :id")
     fun observeSummary(id: UUID): Flow<CountSummary?>
 
-    /** The items of a count by product name, those of products that are not stored last. */
+    /** Read it with [observeLines], which gives the current units. */
     // LANDMINE: COLLATE LOCALIZED needs Android's own SQLite (see SupplierDao).
-    @Query(
-        "SELECT i.id, p.name AS product_name, i.quantity, i.note " +
-            "FROM stock_count_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.stock_count_id = :countId " +
-            "ORDER BY p.name IS NULL, p.name COLLATE LOCALIZED, i.id",
-    )
-    fun observeLines(countId: UUID): Flow<List<CountLine>>
-
-    /** The items of a count in the same order, each with its product, a deleted one included. */
     @Transaction
-    @Query(
-        "SELECT i.* FROM stock_count_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.stock_count_id = :countId " +
-            "ORDER BY p.name IS NULL, p.name COLLATE LOCALIZED, i.id",
-    )
-    fun observeItems(countId: UUID): Flow<List<CountItemWithProduct>>
+    @Query(COUNT_LINES)
+    fun observeLineRows(countId: UUID): Flow<List<CountLineRow>>
 }
+
+/** Whether the server refused the edit e. Only the outbox of this phone knows. */
+private const val REFUSED =
+    "EXISTS(SELECT 1 FROM outbox o WHERE o.entity_type = 'COUNT_EDIT' AND o.entity_id = e.id AND o.status = 'REJECTED')"
 
 /**
  * A count with the username of its author, null while the directory of this
- * phone does not have them.
+ * phone does not have them, and its number of products, those an edit added
+ * included.
  */
 private const val COUNT_SUMMARY =
     "SELECT c.id, c.author_id, u.username AS author_name, c.counted_at, " +
-        "(SELECT COUNT(*) FROM stock_count_item i WHERE i.stock_count_id = c.id) AS item_count, " +
+        "(SELECT COUNT(*) FROM stock_count_item i WHERE i.stock_count_id = c.id) + " +
+        "(SELECT COUNT(DISTINCT e.product_id) FROM stock_count_edit e WHERE e.stock_count_id = c.id AND NOT $REFUSED " +
+        "AND NOT EXISTS(SELECT 1 FROM stock_count_item i WHERE i.stock_count_id = c.id AND i.product_id = e.product_id)) " +
+        "AS item_count, " +
         "EXISTS(SELECT 1 FROM stock_count_item i WHERE i.stock_count_id = c.id AND i.note IS NOT NULL) AS has_notes " +
         "FROM stock_count c LEFT JOIN app_user u ON u.id = c.author_id"
+
+/** The columns of an EditRow, all null for a product without an edit. */
+private const val EDIT_COLUMNS = "e.id AS edit_id, e.new_quantity AS edit_units, e.edited_at AS edit_edited_at, " +
+    "CASE WHEN e.id IS NOT NULL THEN $REFUSED END AS edit_refused"
+
+/** The products of a count, by name, those this phone does not have last. */
+private const val COUNT_LINES =
+    "SELECT l.product_id, l.counted, l.note, $EDIT_COLUMNS FROM (" +
+        "SELECT product_id, quantity AS counted, note FROM stock_count_item WHERE stock_count_id = :countId " +
+        "UNION ALL SELECT DISTINCT added.product_id, NULL, NULL FROM stock_count_edit added " +
+        "WHERE added.stock_count_id = :countId AND NOT EXISTS(SELECT 1 FROM stock_count_item i " +
+        "WHERE i.stock_count_id = :countId AND i.product_id = added.product_id)) l " +
+        "LEFT JOIN stock_count_edit e ON e.stock_count_id = :countId AND e.product_id = l.product_id " +
+        "LEFT JOIN product p ON p.id = l.product_id " +
+        "ORDER BY p.name IS NULL, p.name COLLATE LOCALIZED, l.product_id"
 
 /** The latest count of each product that is not deleted. */
 // LANDMINE: no window function (ROW_NUMBER): the SQLite of Android 8 to 10 has none.
 private const val LAST_COUNTS =
-    "SELECT i.product_id, i.quantity, c.counted_at FROM product p " +
-        "JOIN stock_count_item i ON i.id = (" +
-        "SELECT own.id FROM stock_count_item own JOIN stock_count of_own ON of_own.id = own.stock_count_id " +
-        "WHERE own.product_id = p.id ORDER BY of_own.counted_at DESC, of_own.id LIMIT 1) " +
-        "JOIN stock_count c ON c.id = i.stock_count_id " +
+    "SELECT p.id AS product_id, i.quantity AS counted, c.counted_at, $EDIT_COLUMNS FROM product p " +
+        "JOIN stock_count c ON c.id = (" +
+        "SELECT own.id FROM stock_count own WHERE own.id IN (" +
+        "SELECT stock_count_id FROM stock_count_item WHERE product_id = p.id " +
+        "UNION ALL SELECT e.stock_count_id FROM stock_count_edit e WHERE e.product_id = p.id AND NOT $REFUSED) " +
+        "ORDER BY own.counted_at DESC, own.id LIMIT 1) " +
+        "LEFT JOIN stock_count_item i ON i.stock_count_id = c.id AND i.product_id = p.id " +
+        "LEFT JOIN stock_count_edit e ON e.stock_count_id = c.id AND e.product_id = p.id " +
         "WHERE p.deleted_at IS NULL"

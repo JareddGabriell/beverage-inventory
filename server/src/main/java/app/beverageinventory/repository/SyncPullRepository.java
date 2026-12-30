@@ -1,5 +1,6 @@
 package app.beverageinventory.repository;
 
+import app.beverageinventory.domain.OrderLine;
 import app.beverageinventory.domain.PackageType;
 import app.beverageinventory.domain.PullCursor;
 import app.beverageinventory.domain.PulledChange;
@@ -23,7 +24,7 @@ import javax.sql.DataSource;
 
 /**
  * The changes read by GET /sync/pull (#58), over plain JDBC: users,
- * suppliers, products and counts, in (change_xid, change_seq) order, deleted
+ * suppliers, products, settings, counts, their edits and the orders, in (change_xid, change_seq) order, deleted
  * rows included (offline-sync.md). V5 explains the order and the horizon.
  */
 @ApplicationScoped
@@ -43,7 +44,10 @@ public class SyncPullRepository {
             + " SELECT 'USER' AS kind, id, change_xid, change_seq FROM app_user"
             + " UNION ALL SELECT 'SUPPLIER', id, change_xid, change_seq FROM supplier"
             + " UNION ALL SELECT 'PRODUCT', id, change_xid, change_seq FROM product"
+            + " UNION ALL SELECT 'SETTINGS', id, change_xid, change_seq FROM restaurant_settings"
             + " UNION ALL SELECT 'COUNT', id, change_xid, change_seq FROM stock_count"
+            + " UNION ALL SELECT 'COUNT_EDIT', id, change_xid, change_seq FROM stock_count_edit"
+            + " UNION ALL SELECT 'ORDER', id, change_xid, change_seq FROM supplier_order"
             + ") AS change"
             + " WHERE change_xid < CAST(? AS xid8) AND (change_xid, change_seq) > (CAST(? AS xid8), ?)"
             + " ORDER BY change_xid, change_seq LIMIT ?";
@@ -56,11 +60,23 @@ public class SyncPullRepository {
     private static final String PRODUCTS = "SELECT id, supplier_id, name, description, package_type,"
             + " units_per_package, updated_at, deleted_at FROM product WHERE id = ANY (?)";
 
-    private static final String COUNTS = "SELECT id, author_id, counted_at FROM stock_count"
+    private static final String COUNTS = "SELECT id, author_id, started_at, counted_at FROM stock_count"
             + " WHERE id = ANY (?)";
 
     private static final String LINES = "SELECT stock_count_id, id, product_id, quantity, note"
             + " FROM stock_count_item WHERE stock_count_id = ANY (?) ORDER BY change_seq";
+
+    private static final String EDITS = "SELECT id, stock_count_id, product_id, author_id, old_quantity,"
+            + " new_quantity, edited_at FROM stock_count_edit WHERE id = ANY (?)";
+
+    private static final String ORDERS = "SELECT id, stock_count_id, supplier_id, author_id, ordered_at, message"
+            + " FROM supplier_order WHERE id = ANY (?)";
+
+    private static final String ORDER_LINES = "SELECT supplier_order_id, product_id, packages, package_type,"
+            + " units_per_package FROM supplier_order_item WHERE supplier_order_id = ANY (?) ORDER BY product_id";
+
+    private static final String SETTINGS = "SELECT id, order_header, updated_at FROM restaurant_settings"
+            + " WHERE id = ANY (?)";
 
     private final DataSource dataSource;
 
@@ -87,7 +103,10 @@ public class SyncPullRepository {
             users(connection, of(positions, "USER"), rows);
             suppliers(connection, of(positions, "SUPPLIER"), rows);
             products(connection, of(positions, "PRODUCT"), rows);
+            settings(connection, of(positions, "SETTINGS"), rows);
             counts(connection, of(positions, "COUNT"), rows);
+            edits(connection, of(positions, "COUNT_EDIT"), rows);
+            orders(connection, of(positions, "ORDER"), rows);
             return positions.stream()
                     .map(position -> Objects.requireNonNull(rows.get(new Key(position.kind(), position.id()))))
                     .toList();
@@ -166,7 +185,7 @@ public class SyncPullRepository {
             while (row.next()) {
                 UUID id = row.getObject("id", UUID.class);
                 rows.put(new Key("COUNT", id), new PulledChange.Count(positions.get(id), id,
-                        row.getObject("author_id", UUID.class), instant(row, "counted_at"),
+                        row.getObject("author_id", UUID.class), instant(row, "started_at"), instant(row, "counted_at"),
                         lines.getOrDefault(id, List.of())));
             }
         }
@@ -184,6 +203,57 @@ public class SyncPullRepository {
             }
         }
         return lines;
+    }
+
+    private static void edits(Connection connection, Map<UUID, PullCursor> positions, Map<Key, PulledChange> rows)
+            throws SQLException {
+        try (PreparedStatement select = byIds(connection, EDITS, positions.keySet()); ResultSet row = select.executeQuery()) {
+            while (row.next()) {
+                UUID id = row.getObject("id", UUID.class);
+                rows.put(new Key("COUNT_EDIT", id), new PulledChange.CountEdit(positions.get(id), id,
+                        row.getObject("stock_count_id", UUID.class), row.getObject("product_id", UUID.class),
+                        row.getObject("author_id", UUID.class), row.getObject("old_quantity", Integer.class),
+                        row.getInt("new_quantity"), instant(row, "edited_at")));
+            }
+        }
+    }
+
+    private static void orders(Connection connection, Map<UUID, PullCursor> positions, Map<Key, PulledChange> rows)
+            throws SQLException {
+        Map<UUID, List<OrderLine>> lines = orderLines(connection, positions.keySet());
+        try (PreparedStatement select = byIds(connection, ORDERS, positions.keySet()); ResultSet row = select.executeQuery()) {
+            while (row.next()) {
+                UUID id = row.getObject("id", UUID.class);
+                rows.put(new Key("ORDER", id), new PulledChange.Order(positions.get(id), id,
+                        row.getObject("stock_count_id", UUID.class), row.getObject("supplier_id", UUID.class),
+                        row.getObject("author_id", UUID.class), instant(row, "ordered_at"), row.getString("message"),
+                        lines.getOrDefault(id, List.of())));
+            }
+        }
+    }
+
+    private static Map<UUID, List<OrderLine>> orderLines(Connection connection, Collection<UUID> orderIds)
+            throws SQLException {
+        Map<UUID, List<OrderLine>> lines = new HashMap<>();
+        try (PreparedStatement select = byIds(connection, ORDER_LINES, orderIds); ResultSet row = select.executeQuery()) {
+            while (row.next()) {
+                lines.computeIfAbsent(row.getObject("supplier_order_id", UUID.class), id -> new ArrayList<>())
+                        .add(new OrderLine(row.getObject("product_id", UUID.class), row.getInt("packages"),
+                                PackageType.valueOf(row.getString("package_type")), row.getInt("units_per_package")));
+            }
+        }
+        return lines;
+    }
+
+    private static void settings(Connection connection, Map<UUID, PullCursor> positions, Map<Key, PulledChange> rows)
+            throws SQLException {
+        try (PreparedStatement select = byIds(connection, SETTINGS, positions.keySet()); ResultSet row = select.executeQuery()) {
+            while (row.next()) {
+                UUID id = row.getObject("id", UUID.class);
+                rows.put(new Key("SETTINGS", id), new PulledChange.Settings(positions.get(id), id,
+                        row.getString("order_header"), instant(row, "updated_at")));
+            }
+        }
     }
 
     private static PreparedStatement byIds(Connection connection, String sql, Collection<UUID> ids)

@@ -18,7 +18,7 @@ object DatabaseModule {
     const val DATABASE_NAME = "beverage-inventory.db"
 
     /** Those written by hand; the automatic ones are in [AppDatabase]. */
-    internal val migrations: Array<Migration> = arrayOf(MIGRATION_2_3)
+    internal val migrations: Array<Migration> = arrayOf(MIGRATION_2_3, MIGRATION_3_4)
 
     // LANDMINE: the backup rules (res/xml) exclude this file by name, because it
     // holds personal data. BackupRulesTest fails if only one of them changes.

@@ -8,6 +8,8 @@ Order: the manager sees each product of a count with its counted units and types
 
 This model was decided on 2026-12-29 and built in #118 to #123. `docs/decisions-and-roadmap.md` ("Whole-stock model") says what each issue changes.
 
+Since 2026-12-30 a count is a report that its author and the manager can correct with edit records, and the orders are stored. It is being built in #133 to #137; the same document ("Report model") says what is decided and what the screens still do the old way.
+
 ## Stack
 
 | Module | Technology |

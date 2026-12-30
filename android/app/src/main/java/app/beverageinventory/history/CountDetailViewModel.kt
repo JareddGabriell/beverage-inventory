@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** The units of one product in a count. */
+/** The current units of one product in a count. [id] is of the product. */
 data class CountedProduct(
     val id: UUID,
     /** Null when this phone does not know the product. */
@@ -61,7 +61,7 @@ class CountDetailViewModel @AssistedInject constructor(
         author = summary.authorName,
         time = time.format(summary.countedAt),
         status = status,
-        products = lines.map { CountedProduct(it.id, it.productName, it.quantity, it.note) },
+        products = lines.map { CountedProduct(it.productId, it.product?.name, it.quantity, it.note) },
     )
 
     @AssistedFactory

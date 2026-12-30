@@ -7,12 +7,18 @@ import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import app.beverageinventory.data.local.CatalogSave
 import app.beverageinventory.data.local.EDITED_AT
+import app.beverageinventory.data.local.OrderWithItems
+import app.beverageinventory.data.local.RestaurantSettingsEntity
 import app.beverageinventory.data.local.SyncCursorEntity
 import app.beverageinventory.data.local.UserEntity
 import app.beverageinventory.data.local.aCount
-import app.beverageinventory.data.local.anItem
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
+import app.beverageinventory.data.local.anEdit
+import app.beverageinventory.data.local.anItem
+import app.beverageinventory.data.local.anOrder
+import app.beverageinventory.data.local.anOrderItem
+import app.beverageinventory.data.local.observeLines
 import app.beverageinventory.data.session.FakeAuthServer
 import assertk.assertThat
 import assertk.assertions.containsExactly
@@ -183,6 +189,108 @@ class ChangePullerTest {
 
         assertThat(phone.database.countDao().observeAll().first().map { it.count }).containsExactly(sent.count)
         assertThat(phone.cursor()).isEqualTo("c1")
+    }
+
+    // The reports (#133).
+
+    @Test
+    fun aCountKeepsItsStart() = runTest {
+        phone.signIn()
+        val count = aCount().copy(startedAt = EDITED_AT.minusSeconds(900))
+        phone.pullAnswer = { page(listOf(count.pulled(listOf(anItem(count.id)))), cursor = "c1") }
+
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.success())
+
+        assertThat(phone.database.countDao().observeAll().first().map { it.count }).containsExactly(count)
+    }
+
+    /** A page may end between a count and its edits, or start with them after a pull from the start. */
+    @Test
+    fun editsAndOrdersAreStoredAlsoBeforeTheirCount() = runTest {
+        phone.signIn()
+        val count = aCount()
+        val item = anItem(count.id, quantity = 7)
+        val older = anEdit(count.id, item.productId, newQuantity = 9, editedAt = EDITED_AT.plusSeconds(1))
+        val newer = anEdit(count.id, item.productId, newQuantity = 12, editedAt = EDITED_AT.plusSeconds(2))
+        val added = anEdit(count.id, UUID.randomUUID(), newQuantity = 3, oldQuantity = null)
+        val order = anOrder(count.id)
+        val items = listOf(anOrderItem(order.id), anOrderItem(order.id, packages = 5))
+        phone.pullAnswer = { since ->
+            if (since == null) {
+                page(listOf(newer.pulled(), order.pulled(items), added.pulled()), cursor = "p1", hasMore = true)
+            } else {
+                page(listOf(count.pulled(listOf(item)), older.pulled()), cursor = "p2")
+            }
+        }
+
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.success())
+
+        val lines = phone.database.countDao().observeLines(count.id).first()
+        assertThat(lines.map { it.productId to it.quantity })
+            .containsExactlyInAnyOrder(item.productId to 12, added.productId to 3)
+        val stored = phone.database.supplierOrderDao().observeOfCount(count.id).first().single()
+        assertThat(stored.order).isEqualTo(order)
+        assertThat(stored.items).containsExactlyInAnyOrder(*items.toTypedArray())
+    }
+
+    /** Append-only, as the counts: the copy from the server is the same edit and the same order. */
+    @Test
+    fun anEditAndAnOrderThisPhoneSentComeBackInThePullWithoutAnError() = runTest {
+        phone.signIn(manager, role = "manager")
+        val count = phone.count(manager)
+        val edit = anEdit(count, UUID.randomUUID(), authorId = manager)
+        val order = anOrder(count, authorId = manager)
+        val items = listOf(anOrderItem(order.id))
+        phone.counts.saveEdit(edit)
+        phone.orders.saveOrder(order, items)
+        phone.pullAnswer = { page(listOf(edit.pulled(), order.pulled(items)), cursor = "c1") }
+
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.success())
+
+        assertThat(phone.cursor()).isEqualTo("c1")
+        assertThat(phone.database.supplierOrderDao().observeOfCount(count).first()).containsExactly(OrderWithItems(order, items))
+    }
+
+    @Test
+    fun theSettingsOfTheServerAreStoredAndANewerVersionReplacesThem() = runTest {
+        phone.signIn()
+        val first = RestaurantSettingsEntity("Olá!", EDITED_AT)
+        val second = RestaurantSettingsEntity("Bom dia! 50% gelado", EDITED_AT.plusSeconds(60))
+        phone.pullAnswer = { since -> page(listOf((if (since == null) first else second).pulled()), cursor = "c${since.orEmpty()}") }
+
+        sync()
+        assertThat(phone.settings.observe().first()).isEqualTo(first)
+
+        sync()
+        assertThat(phone.settings.observe().first()).isEqualTo(second)
+    }
+
+    @Test
+    fun aPendingChangeOfTheSettingsIsKeptAgainstAnOlderServerVersion() = runTest {
+        phone.signIn(manager, role = "manager")
+        phone.settings.save("O meu", EDITED_AT.plusSeconds(60), manager)
+        phone.losesAnswers = true
+        phone.pullAnswer = { page(listOf(RestaurantSettingsEntity("O do servidor", EDITED_AT).pulled()), cursor = "c1") }
+
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.retry())
+
+        assertThat(phone.settings.observe().first()?.orderHeader).isEqualTo("O meu")
+        assertThat(phone.pendingIds()).containsExactly(RestaurantSettingsEntity.ID)
+        assertThat(phone.cursor()).isEqualTo("c1")
+    }
+
+    /** Last-write-wins: the server will answer stale to the pending change. */
+    @Test
+    fun newerSettingsOfTheServerReplaceAnOlderPendingChange() = runTest {
+        phone.signIn(manager, role = "manager")
+        phone.settings.save("O meu", EDITED_AT, manager)
+        phone.losesAnswers = true
+        val newer = RestaurantSettingsEntity("O do servidor", EDITED_AT.plusSeconds(60))
+        phone.pullAnswer = { page(listOf(newer.pulled()), cursor = "c1") }
+
+        sync()
+
+        assertThat(phone.settings.observe().first()).isEqualTo(newer)
     }
 
     @Test

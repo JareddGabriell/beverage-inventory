@@ -9,6 +9,7 @@ import app.beverageinventory.data.local.EDITED_AT
 import app.beverageinventory.data.local.OutboxEntityType
 import app.beverageinventory.data.local.OutboxStatus
 import app.beverageinventory.data.local.OutboxWriter
+import app.beverageinventory.data.local.RestaurantSettingsEntity
 import app.beverageinventory.data.local.SupplierEntity
 import app.beverageinventory.data.local.aProduct
 import app.beverageinventory.data.local.aSupplier
@@ -20,6 +21,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -261,6 +263,37 @@ class RefusedCatalogEditTest {
 
         assertThat(suppliers()).containsExactly(newer)
         assertThat(phone.pulls.last()).isEqualTo("c1")
+    }
+
+    // The settings of the restaurant go back in the same way (#133).
+
+    @Test
+    fun aRefusedChangeOfTheSettingsGivesWayToTheServersVersion() = runTest {
+        phone.signIn(manager, role = "manager")
+        val onServer = RestaurantSettingsEntity("Olá!", EDITED_AT)
+        serverHas(onServer.pulled())
+        sync()
+        phone.settings.save("", EDITED_AT.plusSeconds(60), manager)
+        phone.resultOf = { it.answered("invalid", "TEXT_REQUIRED") }
+
+        assertThat(sync()).isEqualTo(ListenableWorker.Result.success())
+
+        assertThat(phone.settings.observe().first()).isEqualTo(onServer)
+        assertThat(phone.queue().map { it.status }).containsExactly(OutboxStatus.REJECTED)
+    }
+
+    /** The server has no settings yet, so the phone has none either, and the app shows its default. */
+    @Test
+    fun theFirstSettingsRefusedLeaveThePhoneWithNone() = runTest {
+        phone.signIn(manager, role = "manager")
+        serverHas()
+        sync()
+        phone.settings.save("", EDITED_AT, manager)
+        phone.resultOf = { it.answered("invalid", "TEXT_REQUIRED") }
+
+        sync()
+
+        assertThat(phone.settings.observe().first()).isNull()
     }
 
     private fun dropped(): MockResponse = MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()

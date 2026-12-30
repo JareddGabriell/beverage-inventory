@@ -7,14 +7,20 @@ import static app.beverageinventory.api.sync.SyncPulls.last;
 import static app.beverageinventory.api.sync.SyncPulls.page;
 import static app.beverageinventory.api.sync.SyncPulls.pullAll;
 import static app.beverageinventory.api.sync.SyncRequests.count;
+import static app.beverageinventory.api.sync.SyncRequests.countEdit;
 import static app.beverageinventory.api.sync.SyncRequests.line;
 import static app.beverageinventory.api.sync.SyncRequests.now;
+import static app.beverageinventory.api.sync.SyncRequests.order;
+import static app.beverageinventory.api.sync.SyncRequests.orderLine;
 import static app.beverageinventory.api.sync.SyncRequests.product;
 import static app.beverageinventory.api.sync.SyncRequests.push;
+import static app.beverageinventory.api.sync.SyncRequests.settings;
 import static app.beverageinventory.api.sync.SyncRequests.supplier;
+import static app.beverageinventory.api.sync.SyncRequests.with;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.beverageinventory.api.auth.TestUsers;
+import app.beverageinventory.domain.RestaurantSettings;
 import app.beverageinventory.service.auth.PasswordHashes;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -95,10 +101,51 @@ class SyncPullIT {
         assertThat(pulledCount).containsAllEntriesOf(Map.of(
                 "id", count.toString(),
                 "authorId", actors.otherStaff().toString(), "countedAt", at.toString()))
-                .hasSize(4);
+                .containsEntry("startedAt", null)
+                .hasSize(5);
         assertThat(pulledCount.get("items")).asInstanceOf(InstanceOfAssertFactories.LIST)
                 .containsExactly(Map.of("id", line.toString(), "productId", product.toString(), "quantity", 6,
                         "note", "Duas latas amassadas"));
+    }
+
+    /** Every phone gets the reports with their edits and orders, staff included; the screens decide who sees them (#133). */
+    @Test
+    void aPullBringsTheEditsTheOrdersAndTheSettings() {
+        UUID supplier = rows.newSupplier();
+        UUID product = rows.newProduct();
+        UUID count = rows.newCount();
+        Instant at = now();
+        push(actors.managerToken(), List.of(supplier(supplier, "Distribuidora Teste", at, null),
+                product(product, supplier, "Refrigerante Teste", at))).then().statusCode(200);
+        String since = currentCursor(actors.staffToken());
+        UUID edit = UUID.randomUUID();
+        UUID order = UUID.randomUUID();
+        Instant started = at.minusSeconds(900);
+        push(actors.managerToken(), List.of(
+                order(order, count, supplier, actors.manager(), at, List.of(orderLine(product, 2, "BUNDLE", 12))),
+                countEdit(edit, count, product, actors.manager(), null, 8, at),
+                with(count(count, actors.staff(), at, List.of(line(UUID.randomUUID(), product, 6))), "startedAt",
+                        started.toString()),
+                settings("Bom dia!", at))).then().statusCode(200);
+
+        List<Map<String, Object>> changes = pullAll(actors.staffToken(), since).changes();
+
+        assertThat(keys(changes)).containsExactly("SETTINGS:" + RestaurantSettings.ID, "COUNT:" + count,
+                "COUNT_EDIT:" + edit, "ORDER:" + order);
+        assertThat(last(changes, "COUNT", count)).containsEntry("startedAt", started.toString());
+        assertThat(last(changes, "COUNT_EDIT", edit)).containsAllEntriesOf(Map.of(
+                "id", edit.toString(), "countId", count.toString(), "productId", product.toString(),
+                "authorId", actors.manager().toString(), "newQuantity", 8, "editedAt", at.toString()))
+                .containsEntry("oldQuantity", null)
+                .hasSize(7);
+        assertThat(last(changes, "ORDER", order)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "id", order.toString(), "countId", count.toString(), "supplierId", supplier.toString(),
+                "authorId", actors.manager().toString(), "orderedAt", at.toString(),
+                "message", "Pedido secreto\n• Refrigerante Teste: 2 fardos (24 un)\nObrigado!",
+                "items", List.of(Map.of("productId", product.toString(), "packages", 2, "packageType", "BUNDLE",
+                        "unitsPerPackage", 12))));
+        assertThat(last(changes, "SETTINGS", RestaurantSettings.ID)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "id", RestaurantSettings.ID.toString(), "orderHeader", "Bom dia!", "updatedAt", at.toString()));
     }
 
     @Test

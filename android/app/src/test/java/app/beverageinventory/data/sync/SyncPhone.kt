@@ -3,10 +3,15 @@ package app.beverageinventory.data.sync
 import app.beverageinventory.data.local.AppDatabase
 import app.beverageinventory.data.local.CatalogRepository
 import app.beverageinventory.data.local.CountRepository
+import app.beverageinventory.data.local.OrderRepository
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.OutboxWriter
+import app.beverageinventory.data.local.RestaurantSettingsRepository
 import app.beverageinventory.data.local.aCount
+import app.beverageinventory.data.local.anEdit
 import app.beverageinventory.data.local.anItem
+import app.beverageinventory.data.local.anOrder
+import app.beverageinventory.data.local.anOrderItem
 import app.beverageinventory.data.local.inMemoryDatabase
 import app.beverageinventory.data.network.NetworkModule
 import app.beverageinventory.data.session.FakeAuthServer
@@ -59,6 +64,11 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
     lateinit var counts: CountRepository
         private set
     lateinit var catalog: CatalogRepository
+        private set
+
+    lateinit var orders: OrderRepository
+        private set
+    lateinit var settings: RestaurantSettingsRepository
         private set
 
     /** The clock of the puller: when the pull got stuck. */
@@ -120,6 +130,8 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
         val outbox = OutboxWriter(database, SessionFakes.clock)
         counts = CountRepository(database, outbox, json)
         catalog = CatalogRepository(database, outbox, json)
+        orders = OrderRepository(database, outbox, json)
+        settings = RestaurantSettingsRepository(database, outbox, json)
         sender = OutboxSender(database, sessions, api, json)
         puller = ChangePuller(database, sessions, api, json, clock)
     }
@@ -153,6 +165,20 @@ class SyncPhone(private val openDatabase: () -> AppDatabase = ::inMemoryDatabase
         val count = aCount(authorId = author)
         counts.saveCount(count, listOf(anItem(count.id, productId = productId)))
         return count.id
+    }
+
+    /** Saves an edit of a count, which queues it. Returns its id. */
+    suspend fun edit(countId: UUID, author: UUID, productId: UUID = UUID.randomUUID()): UUID {
+        val edit = anEdit(countId, productId, authorId = author)
+        counts.saveEdit(edit)
+        return edit.id
+    }
+
+    /** Saves an order made from a count, which queues it. Returns its id. */
+    suspend fun order(countId: UUID, author: UUID): UUID {
+        val order = anOrder(countId, authorId = author)
+        orders.saveOrder(order, listOf(anOrderItem(order.id)))
+        return order.id
     }
 
     /** Every entry on the phone, rejected ones included. */

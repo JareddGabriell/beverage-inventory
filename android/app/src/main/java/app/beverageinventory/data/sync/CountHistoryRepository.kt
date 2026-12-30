@@ -5,6 +5,7 @@ import app.beverageinventory.data.local.CountLine
 import app.beverageinventory.data.local.CountSummary
 import app.beverageinventory.data.local.OutboxEntryEntity
 import app.beverageinventory.data.local.OutboxStatus
+import app.beverageinventory.data.local.observeLines
 import app.beverageinventory.data.session.Session
 import app.beverageinventory.data.session.SessionRepository
 import java.util.UUID

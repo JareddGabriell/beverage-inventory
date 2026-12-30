@@ -53,6 +53,8 @@ cd infra && docker compose --profile prod up -d --build
 
 Flyway applies the new migrations when the server starts. The database volume `db-data` stays.
 
+LANDMINE: update the server before the app on the phones. An older server answers `MALFORMED_ITEM` to a type of change that it does not know (the edits, orders and settings of #133, for example). The app then keeps the change as rejected and does not send it again, also after the server is updated.
+
 ## Backups
 
 The `backup` service runs `infra/backup/schedule.sh`. Every 15 minutes it calls `backup.sh --if-due`, which writes a dump when the newest one is 24 hours old or more. The first check after the machine starts catches up, so a machine that is off at night still gets its daily dump.

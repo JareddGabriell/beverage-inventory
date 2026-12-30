@@ -28,7 +28,9 @@ class ChangeSequenceIT {
             "supplier", "SELECT change_seq FROM supplier WHERE id = ?",
             "product", "SELECT change_seq FROM product WHERE id = ?",
             "stock_count", "SELECT change_seq FROM stock_count WHERE id = ?",
-            "stock_count_item", "SELECT change_seq FROM stock_count_item WHERE id = ?");
+            "stock_count_item", "SELECT change_seq FROM stock_count_item WHERE id = ?",
+            "stock_count_edit", "SELECT change_seq FROM stock_count_edit WHERE id = ?",
+            "supplier_order", "SELECT change_seq FROM supplier_order WHERE id = ?");
 
     /** Whether the row was written by the current transaction, which wrote every row of a test. */
     private static final Map<String, String> WRITTEN_BY_THIS_TRANSACTION = Map.of(
@@ -37,7 +39,11 @@ class ChangeSequenceIT {
             "product", "SELECT count(*) FROM product WHERE id = ? AND change_xid = pg_current_xact_id()",
             "stock_count", "SELECT count(*) FROM stock_count WHERE id = ? AND change_xid = pg_current_xact_id()",
             "stock_count_item",
-            "SELECT count(*) FROM stock_count_item WHERE id = ? AND change_xid = pg_current_xact_id()");
+            "SELECT count(*) FROM stock_count_item WHERE id = ? AND change_xid = pg_current_xact_id()",
+            "stock_count_edit",
+            "SELECT count(*) FROM stock_count_edit WHERE id = ? AND change_xid = pg_current_xact_id()",
+            "supplier_order",
+            "SELECT count(*) FROM supplier_order WHERE id = ? AND change_xid = pg_current_xact_id()");
 
     @Inject
     DataSource dataSource;
@@ -61,13 +67,17 @@ class ChangeSequenceIT {
         UUID product = rows.product(supplier);
         UUID count = rows.stockCount(supplier, user, user);
         UUID item = rows.stockCountItem(count, product, 3);
+        UUID edit = rows.countEdit(count, product, user, 3, 4);
+        UUID order = rows.supplierOrder(count, supplier, user);
 
         List<Long> inInsertOrder = List.of(
                 changeSeq("app_user", user),
                 changeSeq("supplier", supplier),
                 changeSeq("product", product),
                 changeSeq("stock_count", count),
-                changeSeq("stock_count_item", item));
+                changeSeq("stock_count_item", item),
+                changeSeq("stock_count_edit", edit),
+                changeSeq("supplier_order", order));
 
         assertThat(inInsertOrder).allSatisfy(value -> assertThat(value).isPositive());
         assertThat(inInsertOrder).as("one sequence across the tables, in write order").isSorted().doesNotHaveDuplicates();
@@ -112,9 +122,11 @@ class ChangeSequenceIT {
         UUID product = rows.product(supplier);
         UUID count = rows.stockCount(supplier, user, user);
         UUID item = rows.stockCountItem(count, product, 3);
+        UUID edit = rows.countEdit(count, product, user, 3, 4);
+        UUID order = rows.supplierOrder(count, supplier, user);
 
         Map<String, UUID> written = Map.of("app_user", user, "supplier", supplier, "product", product,
-                "stock_count", count, "stock_count_item", item);
+                "stock_count", count, "stock_count_item", item, "stock_count_edit", edit, "supplier_order", order);
         for (Map.Entry<String, UUID> row : written.entrySet()) {
             assertThat(rows.longValue(WRITTEN_BY_THIS_TRANSACTION.get(row.getKey()), row.getValue()))
                     .as(row.getKey()).isOne();

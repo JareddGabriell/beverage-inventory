@@ -33,6 +33,10 @@ interface ProductDao {
     @Query("SELECT * FROM product WHERE deleted_at IS NULL ORDER BY name COLLATE LOCALIZED, id")
     fun observeAll(): Flow<List<ProductEntity>>
 
+    /** Every product this phone has, the deleted ones too, in no particular order. */
+    @Query("SELECT * FROM product")
+    fun observeAllWithDeleted(): Flow<List<ProductEntity>>
+
     /** The products of a supplier that are not deleted, by name, read once. */
     @Query(
         "SELECT * FROM product WHERE supplier_id = :supplierId AND deleted_at IS NULL " +
