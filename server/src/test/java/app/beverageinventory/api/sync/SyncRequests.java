@@ -2,6 +2,7 @@ package app.beverageinventory.api.sync;
 
 import static io.restassured.RestAssured.given;
 
+import app.beverageinventory.domain.RestaurantSettings;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import java.time.Instant;
@@ -82,6 +83,50 @@ final class SyncRequests {
         payload.put("countedAt", time(countedAt));
         payload.put("items", lines);
         return item("COUNT", payload);
+    }
+
+    /** An edit of a count (#133); the old quantity is null for a product that the count did not have. */
+    static Map<String, Object> countEdit(UUID id, UUID countId, UUID productId, UUID authorId, Integer oldQuantity,
+            int newQuantity, Instant editedAt) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", id.toString());
+        payload.put("countId", countId.toString());
+        payload.put("productId", productId.toString());
+        payload.put("authorId", authorId.toString());
+        payload.put("oldQuantity", oldQuantity);
+        payload.put("newQuantity", newQuantity);
+        payload.put("editedAt", time(editedAt));
+        return item("COUNT_EDIT", payload);
+    }
+
+    static Map<String, Object> order(UUID id, UUID countId, UUID supplierId, UUID authorId, Instant orderedAt,
+            List<Map<String, Object>> lines) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", id.toString());
+        payload.put("countId", countId.toString());
+        payload.put("supplierId", supplierId.toString());
+        payload.put("authorId", authorId.toString());
+        payload.put("orderedAt", time(orderedAt));
+        payload.put("message", "Pedido secreto\n• Refrigerante Teste: 2 fardos (24 un)\nObrigado!");
+        payload.put("items", lines);
+        return item("ORDER", payload);
+    }
+
+    static Map<String, Object> orderLine(UUID productId, int packages, String packageType, int unitsPerPackage) {
+        Map<String, Object> line = new LinkedHashMap<>();
+        line.put("productId", productId.toString());
+        line.put("packages", packages);
+        line.put("packageType", packageType);
+        line.put("unitsPerPackage", unitsPerPackage);
+        return line;
+    }
+
+    static Map<String, Object> settings(String orderHeader, Instant updatedAt) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", RestaurantSettings.ID.toString());
+        payload.put("orderHeader", orderHeader);
+        payload.put("updatedAt", time(updatedAt));
+        return item("SETTINGS", payload);
     }
 
     /** The item with one field of its payload replaced or added, or left out when the value is null. */

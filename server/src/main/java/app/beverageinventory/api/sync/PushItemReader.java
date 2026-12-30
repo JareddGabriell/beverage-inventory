@@ -1,7 +1,9 @@
 package app.beverageinventory.api.sync;
 
+import app.beverageinventory.domain.OrderLine;
 import app.beverageinventory.domain.PackageType;
 import app.beverageinventory.domain.PushItem;
+import app.beverageinventory.domain.RestaurantSettings;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -45,7 +47,10 @@ class PushItemReader {
             return switch (request.type() == null ? "" : request.type()) {
                 case "SUPPLIER" -> supplier(payload(request, SupplierPayload.class));
                 case "PRODUCT" -> product(payload(request, ProductPayload.class));
+                case "SETTINGS" -> settings(payload(request, SettingsPayload.class));
                 case "COUNT" -> count(payload(request, CountPayload.class));
+                case "COUNT_EDIT" -> countEdit(payload(request, CountEditPayload.class));
+                case "ORDER" -> order(payload(request, OrderPayload.class));
                 default -> malformed(request);
             };
         } catch (MalformedException | JacksonException e) {
@@ -81,8 +86,35 @@ class PushItemReader {
             lines.add(new PushItem.Line(uuid(line.id()), uuid(line.productId()), required(line.quantity()),
                     line.note()));
         }
-        return new PushItem.Count(uuid(payload.id()), uuid(payload.authorId()), instant(payload.countedAt()),
-                lines);
+        return new PushItem.Count(uuid(payload.id()), uuid(payload.authorId()), optionalInstant(payload.startedAt()),
+                instant(payload.countedAt()), lines);
+    }
+
+    private static PushItem.CountEdit countEdit(CountEditPayload payload) {
+        return new PushItem.CountEdit(uuid(payload.id()), uuid(payload.countId()), uuid(payload.productId()),
+                uuid(payload.authorId()), payload.oldQuantity(), required(payload.newQuantity()),
+                instant(payload.editedAt()));
+    }
+
+    private static PushItem.Order order(OrderPayload payload) {
+        List<OrderLine> lines = new ArrayList<>();
+        for (OrderItemPayload line : required(payload.items())) {
+            if (line == null) {
+                throw new MalformedException();
+            }
+            lines.add(new OrderLine(uuid(line.productId()), required(line.packages()),
+                    knownPackageType(required(line.packageType())), required(line.unitsPerPackage())));
+        }
+        return new PushItem.Order(uuid(payload.id()), uuid(payload.countId()), uuid(payload.supplierId()),
+                uuid(payload.authorId()), instant(payload.orderedAt()), payload.message(), lines);
+    }
+
+    /** One record only (RestaurantSettings): another id is not the settings. */
+    private static PushItem.Settings settings(SettingsPayload payload) {
+        if (!uuid(payload.id()).equals(RestaurantSettings.ID)) {
+            throw new MalformedException();
+        }
+        return new PushItem.Settings(payload.orderHeader(), instant(payload.updatedAt()));
     }
 
     /** The id in the payload, when it is a string, so the result can name the refused item. */
@@ -106,9 +138,10 @@ class PushItemReader {
 
     /** Without a type, an edit that the app queued before the types (#118): it goes by its units. */
     private static PackageType packageType(String text, int unitsPerPackage) {
-        if (text == null) {
-            return PackageType.defaultFor(unitsPerPackage);
-        }
+        return text == null ? PackageType.defaultFor(unitsPerPackage) : knownPackageType(text);
+    }
+
+    private static PackageType knownPackageType(String text) {
         try {
             return PackageType.valueOf(text);
         } catch (IllegalArgumentException e) {
@@ -145,8 +178,23 @@ class PushItemReader {
             Integer unitsPerPackage, String updatedAt, String deletedAt) {
     }
 
-    /** A count queued before #118 also has a supplierId, which is ignored. */
-    record CountPayload(String id, String authorId, String countedAt, List<CountItemPayload> items) {
+    /** A count queued before #118 also has a supplierId, which is ignored; one queued before #133 has no startedAt. */
+    record CountPayload(String id, String authorId, String startedAt, String countedAt,
+            List<CountItemPayload> items) {
+    }
+
+    record CountEditPayload(String id, String countId, String productId, String authorId, Integer oldQuantity,
+            Integer newQuantity, String editedAt) {
+    }
+
+    record OrderPayload(String id, String countId, String supplierId, String authorId, String orderedAt,
+            String message, List<OrderItemPayload> items) {
+    }
+
+    record OrderItemPayload(String productId, Integer packages, String packageType, Integer unitsPerPackage) {
+    }
+
+    record SettingsPayload(String id, String orderHeader, String updatedAt) {
     }
 
     record CountItemPayload(String id, String productId, Integer quantity, String note) {

@@ -14,7 +14,7 @@ import java.util.UUID;
  */
 public sealed interface PushItem {
 
-    /** The type as the client sent it: SUPPLIER, PRODUCT, COUNT, or anything for a malformed item. */
+    /** The type as the client sent it: SUPPLIER, PRODUCT, SETTINGS, COUNT, COUNT_EDIT, ORDER, or anything for a malformed item. */
     String type();
 
     /** The id as the client sent it, for the result; null when there was none. */
@@ -58,8 +58,14 @@ public sealed interface PushItem {
         }
     }
 
-    /** A count of the whole stock (#118): its products can be of any supplier. */
-    record Count(UUID id, UUID authorId, Instant countedAt, List<Line> lines) implements PushItem {
+    /**
+     * A count of the whole stock (#118): its products can be of any supplier.
+     *
+     * @param startedAt when the count began, null in one queued before the reports (#133)
+     * @param countedAt when it ended
+     */
+    record Count(UUID id, UUID authorId, Instant startedAt, Instant countedAt, List<Line> lines)
+            implements PushItem {
 
         public Count {
             lines = List.copyOf(lines);
@@ -87,6 +93,73 @@ public sealed interface PushItem {
         @Override
         public String toString() {
             return "Line[id=" + id + ", productId=" + productId + "]";
+        }
+    }
+
+    /**
+     * A correction of one product of a count (#133). The count itself never changes.
+     *
+     * @param oldQuantity what the author saw, null for a product that the count did not have
+     */
+    record CountEdit(UUID id, UUID countId, UUID productId, UUID authorId, Integer oldQuantity, int newQuantity,
+            Instant editedAt) implements PushItem {
+
+        @Override
+        public String type() {
+            return "COUNT_EDIT";
+        }
+
+        @Override
+        public String idText() {
+            return id.toString();
+        }
+
+        @Override
+        public String toString() {
+            return "CountEdit[id=" + id + ", countId=" + countId + ", productId=" + productId + "]";
+        }
+    }
+
+    /** The order of one supplier, made from a count, with the text that left for WhatsApp (#133). */
+    record Order(UUID id, UUID countId, UUID supplierId, UUID authorId, Instant orderedAt, String message,
+            List<OrderLine> lines) implements PushItem {
+
+        public Order {
+            lines = List.copyOf(lines);
+        }
+
+        @Override
+        public String type() {
+            return "ORDER";
+        }
+
+        @Override
+        public String idText() {
+            return id.toString();
+        }
+
+        @Override
+        public String toString() {
+            return "Order[id=" + id + ", countId=" + countId + ", lines=" + lines.size() + "]";
+        }
+    }
+
+    /** The settings of the restaurant (#133): one record, {@link RestaurantSettings#ID}. */
+    record Settings(String orderHeader, Instant updatedAt) implements PushItem {
+
+        @Override
+        public String type() {
+            return "SETTINGS";
+        }
+
+        @Override
+        public String idText() {
+            return RestaurantSettings.ID.toString();
+        }
+
+        @Override
+        public String toString() {
+            return "Settings[updatedAt=" + updatedAt + "]";
         }
     }
 

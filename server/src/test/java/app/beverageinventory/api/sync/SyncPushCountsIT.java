@@ -215,6 +215,44 @@ class SyncPushCountsIT {
         assertThat(rows.rowsWithId("stock_count", second)).isZero();
     }
 
+    /** A count is a report with a start and an end (#133). */
+    @Test
+    void aCountKeepsItsStartAndItsEnd() throws SQLException {
+        UUID count = rows.newCount();
+        Instant ended = now().minusSeconds(30);
+        Instant started = ended.minusSeconds(1200);
+
+        Response response = push(actors.staffToken(), List.of(with(count(count, actors.staff(), ended,
+                List.of(line(UUID.randomUUID(), product, 9))), "startedAt", started.toString())));
+
+        assertThat(results(response)).containsExactly("applied");
+        assertThat(rows.row("stock_count", count)).containsEntry("started_at", started)
+                .containsEntry("counted_at", ended);
+    }
+
+    /** A queue filled by a build from before the reports (#133). */
+    @Test
+    void aCountQueuedWithoutAStartIsAccepted() throws SQLException {
+        UUID count = rows.newCount();
+
+        Response response = push(actors.staffToken(),
+                List.of(count(count, actors.staff(), now(), List.of(line(UUID.randomUUID(), product, 9)))));
+
+        assertThat(results(response)).containsExactly("applied");
+        assertThat(rows.row("stock_count", count)).containsEntry("started_at", null);
+    }
+
+    @Test
+    void aCountThatStartsAfterItsEndIsInvalid() {
+        Instant ended = now().minusSeconds(30);
+
+        Response response = push(actors.staffToken(), List.of(with(count(rows.newCount(), actors.staff(), ended,
+                List.of(line(UUID.randomUUID(), product, 9))), "startedAt", ended.plusMillis(1).toString())));
+
+        assertThat(results(response)).containsExactly("invalid");
+        assertThat(response.jsonPath().getList("results.reason")).containsExactly("STARTED_AFTER_END");
+    }
+
     private UUID productOfAnotherSupplier() {
         UUID otherSupplier = rows.newSupplier();
         UUID otherProduct = rows.newProduct();

@@ -95,6 +95,31 @@ final class SchemaRows implements AutoCloseable {
         return id;
     }
 
+    /** An edit of a count (#133); the old quantity is null for a product that the count did not have. */
+    UUID countEdit(UUID stockCount, UUID product, UUID author, Integer oldQuantity, int newQuantity)
+            throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO stock_count_edit (id, stock_count_id, product_id, author_id, sender_id, old_quantity,"
+                + " new_quantity, edited_at) VALUES (?, ?, ?, ?, ?, CAST(? AS integer), ?, ?)",
+                id, stockCount, product, author, author, oldQuantity, newQuantity, AT);
+        return id;
+    }
+
+    UUID supplierOrder(UUID stockCount, UUID supplier, UUID author) throws SQLException {
+        UUID id = UUID.randomUUID();
+        update("INSERT INTO supplier_order (id, stock_count_id, supplier_id, author_id, sender_id, ordered_at,"
+                + " message) VALUES (?, ?, ?, ?, ?, ?, 'Pedido de teste')",
+                id, stockCount, supplier, author, author, AT);
+        return id;
+    }
+
+    void supplierOrderItem(UUID order, UUID product, int packages, String packageType, int unitsPerPackage)
+            throws SQLException {
+        update("INSERT INTO supplier_order_item (supplier_order_id, product_id, packages, package_type,"
+                + " units_per_package) VALUES (?, ?, ?, ?, ?)", order, product, packages, packageType,
+                unitsPerPackage);
+    }
+
     UUID refreshTokenFamily(UUID user) throws SQLException {
         UUID id = UUID.randomUUID();
         update("INSERT INTO refresh_token_family (id, user_id, created_at) VALUES (?, ?, ?)", id, user, AT);

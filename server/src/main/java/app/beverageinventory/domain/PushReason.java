@@ -16,14 +16,30 @@ public enum PushReason {
     OLDER_THAN_STORED,
     /** forbidden: only the manager edits suppliers and products. */
     STAFF_CANNOT_EDIT_CATALOG,
+    /** forbidden: only the manager changes the settings (#133). */
+    STAFF_CANNOT_CHANGE_SETTINGS,
+    /** forbidden: only the manager orders (#133). */
+    STAFF_CANNOT_ORDER,
+    /** forbidden: an edit made by someone who is neither the author of the count nor the manager (#133). */
+    ONLY_AUTHOR_OR_MANAGER_EDITS,
+    /** forbidden: an edit sent by someone who neither made it nor is the manager (#133). */
+    SENT_BY_SOMEONE_ELSE,
     /** invalid: an unknown type, or a payload without a required field or with an unreadable id or time. */
     MALFORMED_ITEM,
     UPDATED_AT_IN_FUTURE,
     DELETED_AT_IN_FUTURE,
     COUNTED_AT_IN_FUTURE,
+    EDITED_AT_IN_FUTURE,
+    ORDERED_AT_IN_FUTURE,
+    /** A count whose start is after its end. */
+    STARTED_AFTER_END,
     NAME_REQUIRED,
+    /** An order without its message, or settings without the header of the message. */
+    TEXT_REQUIRED,
     TEXT_TOO_LONG,
     UNITS_PER_PACKAGE_BELOW_ONE,
+    /** A line of an order without a package. */
+    PACKAGES_BELOW_ONE,
     /** A product sold by the unit with more than one unit per package. */
     UNIT_HOLDS_ONE,
     UNKNOWN_SUPPLIER,
@@ -31,10 +47,12 @@ public enum PushReason {
     SUPPLIER_DELETED,
     NO_ITEMS,
     QUANTITY_NEGATIVE,
-    /** Two lines of one count for the same product. */
+    /** Two lines of one count, or of one order, for the same product. */
     PRODUCT_REPEATED,
     UNKNOWN_AUTHOR,
     UNKNOWN_PRODUCT,
+    /** An edit or an order of a count that the server does not have. */
+    UNKNOWN_COUNT,
     /** A count line whose id belongs to a line of another count. */
     ITEM_ID_IN_USE
 }

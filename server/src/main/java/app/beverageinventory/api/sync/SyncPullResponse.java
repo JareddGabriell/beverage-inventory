@@ -24,7 +24,7 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
         changes = List.copyOf(changes);
     }
 
-    /** One change: USER, SUPPLIER, PRODUCT or COUNT, and the current version of the row. */
+    /** One change: USER, SUPPLIER, PRODUCT, SETTINGS, COUNT, COUNT_EDIT or ORDER, and the current version of the row. */
     public record Change(String type, Payload payload) {
     }
 
@@ -44,8 +44,9 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
             int unitsPerPackage, String updatedAt, String deletedAt) implements Payload {
     }
 
-    public record CountPayload(String id, String authorId, String countedAt, List<CountItemPayload> items)
-            implements Payload {
+    /** startedAt is null for a count from before the reports (#133). */
+    public record CountPayload(String id, String authorId, String startedAt, String countedAt,
+            List<CountItemPayload> items) implements Payload {
 
         public CountPayload {
             items = List.copyOf(items);
@@ -53,6 +54,25 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
     }
 
     public record CountItemPayload(String id, String productId, int quantity, String note) {
+    }
+
+    /** oldQuantity is null for a product that the count did not have. */
+    public record CountEditPayload(String id, String countId, String productId, String authorId, Integer oldQuantity,
+            int newQuantity, String editedAt) implements Payload {
+    }
+
+    public record OrderPayload(String id, String countId, String supplierId, String authorId, String orderedAt,
+            String message, List<OrderItemPayload> items) implements Payload {
+
+        public OrderPayload {
+            items = List.copyOf(items);
+        }
+    }
+
+    public record OrderItemPayload(String productId, int packages, String packageType, int unitsPerPackage) {
+    }
+
+    public record SettingsPayload(String id, String orderHeader, String updatedAt) implements Payload {
     }
 
     /** Leaves the changes out: they hold personal data (security.md). */
@@ -79,9 +99,22 @@ public record SyncPullResponse(String version, List<Change> changes, String curs
                             time(product.updatedAt()), time(product.deletedAt())));
             case PulledChange.Count count -> new Change("COUNT",
                     new CountPayload(count.id().toString(), count.authorId().toString(),
-                            time(count.countedAt()),
+                            time(count.startedAt()), time(count.countedAt()),
                             count.lines().stream().map(line -> new CountItemPayload(line.id().toString(),
                                     line.productId().toString(), line.quantity(), line.note())).toList()));
+            case PulledChange.CountEdit edit -> new Change("COUNT_EDIT",
+                    new CountEditPayload(edit.id().toString(), edit.countId().toString(),
+                            edit.productId().toString(), edit.authorId().toString(), edit.oldQuantity(),
+                            edit.newQuantity(), time(edit.editedAt())));
+            case PulledChange.Order order -> new Change("ORDER",
+                    new OrderPayload(order.id().toString(), order.countId().toString(),
+                            order.supplierId().toString(), order.authorId().toString(), time(order.orderedAt()),
+                            order.message(),
+                            order.lines().stream().map(line -> new OrderItemPayload(line.productId().toString(),
+                                    line.packages(), line.packageType().name(), line.unitsPerPackage())).toList()));
+            case PulledChange.Settings settings -> new Change("SETTINGS",
+                    new SettingsPayload(settings.id().toString(), settings.orderHeader(),
+                            time(settings.updatedAt())));
         };
     }
 
